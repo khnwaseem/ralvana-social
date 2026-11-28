@@ -2,15 +2,15 @@
 // Settings → Connected social accounts. Facebook Pages and the Instagram professional accounts
 // linked to them connect in one Facebook login. LinkedIn connects a personal profile now, and
 // company Pages once LinkedIn approves the Community Management API. YouTube connects one channel per
-// Google sign-in. Other networks follow.
+// Google sign-in, and Pinterest one account per sign-in. Other networks follow.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectYouTubeUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectPinterestUrl, connectYouTubeUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
 
-const LATER = ["X", "TikTok", "Pinterest", "Threads"];
+const LATER = ["X", "TikTok"];
 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
@@ -19,6 +19,10 @@ const expiringSoon = (a: SocialAccount) => !!a.expiresAt && new Date(a.expiresAt
 function Result() {
   const p = useSearchParams();
   const c = p.get("connect");
+  if (p.get("network") === "pinterest") {
+    if (c === "ok") return <p className="notice ok" role="status">Connected the Pinterest account {p.get("account") ?? ""}. You pick a board for each Pin in Compose.</p>;
+    if (c === "cancelled") return <p className="notice" role="status">Pinterest connection cancelled. Nothing was changed.</p>;
+  }
   if (p.get("network") === "youtube") {
     if (c === "ok") return <p className="notice ok" role="status">Connected the YouTube channel {p.get("channel") ?? ""}. To add another channel, connect again and pick it on Google&apos;s screen.</p>;
     if (c === "cancelled") return <p className="notice" role="status">YouTube connection cancelled. Nothing was changed.</p>;
@@ -63,7 +67,7 @@ export function ConnectedAccounts() {
       <Result />
       {msg && <p className="notice ok" role="status">{msg}</p>}
       {error && <p className="error">{error}</p>}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. Ralvana never sees your passwords.</p>
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest you allow access for the account you&apos;re signed in to. Ralvana never sees your passwords.</p>
 
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
@@ -94,6 +98,7 @@ export function ConnectedAccounts() {
             <button className="btn primary" disabled title="Confirm your email first">Connect Facebook &amp; Instagram</button>
             <button className="btn" disabled title="Confirm your email first">Connect LinkedIn</button>
             <button className="btn" disabled title="Confirm your email first">Connect YouTube</button>
+            <button className="btn" disabled title="Confirm your email first">Connect Pinterest</button>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
@@ -109,6 +114,9 @@ export function ConnectedAccounts() {
           {available?.youtube
             ? <a className="btn" href={connectYouTubeUrl(w.id)}>{accounts?.some((a) => a.network === "youtube") ? "Connect another YouTube channel" : "Connect YouTube channel"}</a>
             : <button className="btn" disabled title="Coming soon">YouTube</button>}
+          {available?.pinterest
+            ? <a className="btn" href={connectPinterestUrl(w.id)}>{accounts?.some((a) => a.network === "pinterest") ? "Connect another Pinterest account" : "Connect Pinterest"}</a>
+            : <button className="btn" disabled title="Coming soon">Pinterest</button>}
           {LATER.map((n) => <button key={n} className="btn" disabled title="Coming soon">{n}</button>)}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}

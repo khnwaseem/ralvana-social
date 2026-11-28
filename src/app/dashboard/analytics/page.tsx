@@ -10,8 +10,8 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { NETWORK_LABEL, accountKind, type Network, type SocialAccount } from "@/lib/social";
 
-type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; views?: number | null; engagement: number; viaRalvana: boolean };
-type Totals = { posts: number; likes: number | null; comments: number | null; shares: number | null; views?: number | null; engagement: number; perPost: number; rate: number | null };
+type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; views?: number | null; saves?: number | null; clicks?: number | null; engagement: number; viaRalvana: boolean };
+type Totals = { posts: number; likes: number | null; comments: number | null; shares: number | null; views?: number | null; saves?: number | null; clicks?: number | null; engagement: number; perPost: number; rate: number | null };
 type AAccount = {
   accountId: string; network: Network; kind?: SocialAccount["kind"]; name: string; username: string; pictureUrl: string; status: string; error: string; note?: string; fetchedAt: string | null; missing?: string[];
   followers: number | null; following: number | null; mediaCount: number | null; followerChange?: number | null;
@@ -117,7 +117,12 @@ export default function AnalyticsPage() {
   const postCount = sum("posts"), engagement = sum("engagement");
   const hasFb = ok.some((a) => a.network === "facebook");
   const hasYT = ok.some((a) => a.network === "youtube");
+  // Views: YouTube video views and Pinterest impressions. Saves and clicks: Pinterest business accounts.
+  const hasViews = ok.some((a) => a.totals?.views != null);
+  const hasSaves = ok.some((a) => a.totals?.saves != null);
   const views = ok.reduce((s, a) => s + (a.totals?.views ?? 0), 0);
+  const saves = ok.reduce((s, a) => s + (a.totals?.saves ?? 0), 0);
+  const clicks = ok.reduce((s, a) => s + (a.totals?.clicks ?? 0), 0);
   // Follower history: one account → its line; all accounts → the sum on the days every account has a count.
   const history = useMemo(() => {
     if (ok.length === 1) return ok[0].history;
@@ -133,7 +138,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page or a YouTube channel to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -176,15 +181,17 @@ export default function AnalyticsPage() {
           {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
             <div className="card stack" style={{ alignItems: "flex-start" }}>
               <h2>No numbers for these accounts</h2>
-              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page or a YouTube channel to see followers and engagement here.</p>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers and engagement here.</p>
               <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
             </div>
           ) : (<>
           <section className="grid">
             <Stat label={hasYT && ok.every((a) => a.network === "youtube") ? "Subscribers" : "Followers"} value={n(followers)} note={change != null ? `${signed(change)} in this period` : hasYT ? "YouTube subscribers count as followers" : "Growth shows from the second day"} />
-            {hasYT && <Stat label="Video views" value={n(views)} note={`Views of YouTube videos from the last ${days} days`} />}
+            {hasViews && <Stat label={hasYT && !hasSaves ? "Video views" : hasSaves && !hasYT ? "Impressions" : "Views"} value={n(views)}
+              note={hasYT && hasSaves ? `YouTube video views and Pinterest impressions, last ${days} days` : hasSaves ? `How often your Pins were seen, last ${days} days` : `Views of YouTube videos from the last ${days} days`} />}
+            {hasSaves && <Stat label="Saves" value={n(saves)} note={`Pinterest saves; ${n(clicks)} clicks`} />}
             <Stat label="Posts" value={n(postCount)} note={`In the last ${days} days`} />
-            <Stat label="Engagement" value={n(engagement)} note={hasFb ? "Reactions, likes, comments and shares" : "Likes and comments"} />
+            <Stat label="Engagement" value={n(engagement)} note={[ok.every((a) => a.network === "pinterest") ? "" : hasFb ? "Reactions, likes, comments and shares" : "Likes and comments", hasSaves ? "Pinterest saves and clicks" : ""].filter(Boolean).join("; ")} />
             <Stat label="Per post" value={postCount ? (Math.round((engagement / postCount) * 10) / 10).toLocaleString() : "–"}
               note={followers && postCount ? `${(Math.round((engagement / postCount / followers) * 10000) / 100).toLocaleString()}% of followers engage per post` : "Average engagement"} />
           </section>
@@ -198,7 +205,7 @@ export default function AnalyticsPage() {
             <h2>By account</h2>
             <div className="table-box">
               <table className="t">
-                <thead><tr><th>Account</th><th className="num">Followers</th><th className="num">Change</th><th className="num">Posts</th><th className="num">Likes</th><th className="num">Comments</th><th className="num">Shares</th>{hasYT && <th className="num">Views</th>}<th className="num">Per post</th><th className="num">Rate</th></tr></thead>
+                <thead><tr><th>Account</th><th className="num">Followers</th><th className="num">Change</th><th className="num">Posts</th><th className="num">Likes</th><th className="num">Comments</th><th className="num">Shares</th>{hasSaves && <th className="num">Saves</th>}{hasViews && <th className="num">Views</th>}<th className="num">Per post</th><th className="num">Rate</th></tr></thead>
                 <tbody>
                   {shown.map((a) => (
                     <tr key={a.accountId}>
@@ -209,7 +216,8 @@ export default function AnalyticsPage() {
                       <td className="num">{n(a.totals?.likes)}</td>
                       <td className="num">{n(a.totals?.comments)}</td>
                       <td className="num">{a.network !== "facebook" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
-                      {hasYT && <td className="num">{a.network === "youtube" ? n(a.totals?.views) : <span className="muted">n/a</span>}</td>}
+                      {hasSaves && <td className="num">{a.totals?.saves != null ? n(a.totals.saves) : <span className="muted">n/a</span>}</td>}
+                      {hasViews && <td className="num">{a.totals?.views != null ? n(a.totals.views) : <span className="muted">n/a</span>}</td>}
                       <td className="num">{a.totals ? a.totals.perPost.toLocaleString() : "–"}</td>
                       <td className="num">{a.totals?.rate != null ? `${a.totals.rate}%` : "–"}</td>
                     </tr>
@@ -245,7 +253,9 @@ export default function AnalyticsPage() {
                       </span>
                       {p.text ? <p className="text">{p.text}</p> : <p className="muted">No caption</p>}
                       <span className="row mono" style={{ gap: 14, fontSize: 13 }}>
-                        {p.views != null && <span><b>{n(p.views)}</b> views</span>}
+                        {p.views != null && <span><b>{n(p.views)}</b> {p.acct.network === "pinterest" ? "impressions" : "views"}</span>}
+                        {p.saves != null && <span><b>{n(p.saves)}</b> saves</span>}
+                        {p.clicks != null && <span><b>{n(p.clicks)}</b> clicks</span>}
                         {p.likes != null && <span><b>{n(p.likes)}</b> {p.acct.network === "facebook" ? "reactions" : "likes"}</span>}
                         {p.comments != null && <span><b>{n(p.comments)}</b> comments</span>}
                         {p.shares != null && <span><b>{n(p.shares)}</b> shares</span>}
@@ -264,7 +274,7 @@ export default function AnalyticsPage() {
 
           <section className="card flat stack">
             <h2>Coming later: reach and impressions</h2>
-            <p className="muted">These need extra permissions from Meta, LinkedIn and YouTube that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
+            <p className="muted">These need extra permissions from Meta, LinkedIn, YouTube and Pinterest that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
             <ul className="later">
               {data.later.map((l) => <li key={l.metric}><b>{l.metric}</b><span className="muted mono" style={{ fontSize: 12.5 }}>{l.permission}</span></li>)}
             </ul>

@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, ApiError, api } from "./api";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest";
 export type SocialAccount = {
   id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
+  /** Pinterest: "BUSINESS" or "PINNER" (personal). */
+  accountType?: string;
   /** LinkedIn only: the day the connection runs out (LinkedIn allows 60 days), or null if it renews itself. */
   expiresAt: string | null;
 };
@@ -15,7 +17,11 @@ export type Available = {
   meta: boolean; linkedin: boolean; linkedinPages: boolean;
   /** YouTube can be connected; audited: YouTube has approved Ralvana, so uploads aren't kept Private. */
   youtube?: boolean; youtubeAudited?: boolean; videoMaxMb?: number;
+  /** Pinterest can be connected; sandbox: Pinterest hasn't approved Ralvana yet, so Pins go to its test area. */
+  pinterest?: boolean; pinterestSandbox?: boolean;
 };
+export type Board = { id: string; name: string; privacy: string; pinCount: number | null; imageUrl: string };
+export type PinterestOptions = { title: string; link: string; altText: string; boards: Record<string, { id: string; name: string }> };
 export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled";
@@ -23,21 +29,26 @@ export type Target = {
   accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null;
   /** Something worth knowing about a published post (e.g. YouTube kept it Private). */
   note?: string;
-  /** A YouTube upload under way: 0 to 1. */
+  /** A video upload under way: 0 to 1. */
   progress?: number | null;
+  /** "uploading", or "processing" while Pinterest prepares a video. */
+  stage?: string | null;
 };
 export type Post = {
   id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
-  video?: { id: string; name: string; bytes: number } | null; youtube?: YouTubeOptions | null;
+  video?: { id: string; name: string; bytes: number } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube" };
-/** Most characters each network accepts in one post (YouTube: the video description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000 };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest" };
+/** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800 };
 export const YT_TITLE_MAX = 100;
+export const PIN_TITLE_MAX = 100;
+/** Networks a video can go to. */
+export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest"];
 /** How an account is shown in lists: Instagram by @handle, everything else by name. */
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
-/** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel". */
+/** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
   a.network === "facebook" ? "Facebook Page" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = { scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled" };
@@ -51,9 +62,11 @@ export const connectLinkedInUrl = (workspaceId: string, kind: "person" | "pages"
   `${API_BASE}/social/connect/linkedin?workspaceId=${encodeURIComponent(workspaceId)}&kind=${kind}`;
 /** The API sends the person to Google to pick a YouTube channel. */
 export const connectYouTubeUrl = (workspaceId: string) => `${API_BASE}/social/connect/youtube?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** The API sends the person to Pinterest to allow access. */
+export const connectPinterestUrl = (workspaceId: string) => `${API_BASE}/social/connect/pinterest?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** Where "Reconnect" goes for an account. */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);
@@ -70,6 +83,12 @@ export function useAccounts(workspaceId?: string) {
   useEffect(() => { reload(); }, [reload]);
   return { accounts, available, error, reload };
 }
+
+/** A Pinterest account's boards. */
+export const listBoards = async (workspaceId: string, accountId: string) =>
+  (await api<{ boards: Board[] }>(`/social/${workspaceId}/accounts/${encodeURIComponent(accountId)}/boards`)).boards;
+export const createBoard = async (workspaceId: string, accountId: string, name: string, secret = false) =>
+  (await api<{ board: Board }>(`/social/${workspaceId}/accounts/${encodeURIComponent(accountId)}/boards`, { body: { name, secret } })).board;
 
 export function usePosts(workspaceId?: string, range?: { from?: string; to?: string }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
