@@ -1,18 +1,30 @@
 "use client";
 // Settings → Connected social accounts. Facebook Pages and the Instagram professional accounts
-// linked to them connect in one Facebook login. Other networks follow.
+// linked to them connect in one Facebook login. LinkedIn connects a personal profile now, and
+// company Pages once LinkedIn approves the Community Management API. Other networks follow.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { NETWORK_LABEL, canPost, connectFacebookUrl, useAccounts } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
 
-const LATER = ["LinkedIn", "X", "YouTube", "TikTok", "Pinterest", "Threads"];
+const LATER = ["X", "YouTube", "TikTok", "Pinterest", "Threads"];
+
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+/** LinkedIn connections without auto-renewal: due within 7 days (or past). */
+const expiringSoon = (a: SocialAccount) => !!a.expiresAt && new Date(a.expiresAt).getTime() - Date.now() < 7 * 864e5;
 
 function Result() {
   const p = useSearchParams();
   const c = p.get("connect");
+  if (p.get("network") === "linkedin") {
+    if (c === "ok") {
+      const pages = Number(p.get("pages") ?? 0);
+      return <p className="notice ok" role="status">{pages ? `Connected ${pages} LinkedIn Page${pages === 1 ? "" : "s"}.` : `Connected the LinkedIn profile of ${p.get("profile") ?? "your account"}.`} LinkedIn asks you to reconnect every 60 days; we&apos;ll email you a week before.</p>;
+    }
+    if (c === "cancelled") return <p className="notice" role="status">LinkedIn connection cancelled. Nothing was changed.</p>;
+  }
   if (c === "ok") {
     const pages = Number(p.get("pages") ?? 0), ig = Number(p.get("instagram") ?? 0);
     return <p className="notice ok" role="status">Connected {pages} Facebook Page{pages === 1 ? "" : "s"}{ig ? ` and ${ig} Instagram account${ig === 1 ? "" : "s"}` : ""}.{!ig && " To post to Instagram, link a Business or Creator account to your Page and connect again."}</p>;
@@ -27,7 +39,8 @@ export function ConnectedAccounts() {
   const w = current!;
   const allowed = canPost(w.role);
   const verified = !!user?.emailVerified;
-  const { accounts, error, reload } = useAccounts(w.id);
+  const { accounts, available, error, reload } = useAccounts(w.id);
+  const hasMeta = !!accounts?.some((a) => a.network === "facebook" || a.network === "instagram");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
 
@@ -45,7 +58,7 @@ export function ConnectedAccounts() {
       <Result />
       {msg && <p className="notice ok" role="status">{msg}</p>}
       {error && <p className="error">{error}</p>}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on Facebook&apos;s own page and choose which Pages to share. Instagram Business and Creator accounts linked to those Pages connect too. Ralvana never sees your passwords.</p>
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. Ralvana never sees your passwords.</p>
 
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
@@ -53,12 +66,15 @@ export function ConnectedAccounts() {
             <li key={a.id}>
               <Avatar src={a.pictureUrl} name={a.name} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
-                <b>{a.network === "instagram" && a.username ? `@${a.username}` : a.name}</b>
-                <span className="muted" style={{ fontSize: 13 }}>{NETWORK_LABEL[a.network]}{a.network === "facebook" ? " Page" : ""} · connected by {a.connectedByName}</span>
+                <b>{accountLabel(a)}</b>
+                <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}</span>
                 {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
+                {a.status === "active" && a.expiresAt && (
+                  <span className={expiringSoon(a) ? "error" : "muted"} style={{ fontSize: 13 }}>LinkedIn connection lasts until {fmtDay(a.expiresAt)}. Reconnect before then to keep posting.</span>
+                )}
               </span>
               <span className="row" style={{ gap: 8, marginLeft: "auto" }}>
-                {a.status === "needs_reconnect" && allowed && verified && <a className="btn sm primary" href={connectFacebookUrl(w.id)}>Reconnect</a>}
+                {(a.status === "needs_reconnect" || expiringSoon(a)) && allowed && verified && <a className="btn sm primary" href={reconnectUrl(w.id, a)}>Reconnect</a>}
                 {allowed && <button className="btn sm" disabled={busy === a.id} onClick={() => disconnect(a.id, a.name)}>Disconnect</button>}
               </span>
             </li>
@@ -69,12 +85,21 @@ export function ConnectedAccounts() {
 
       {allowed && !verified ? (
         <div className="stack" style={{ gap: 8, alignItems: "flex-start" }}>
-          <button className="btn primary" disabled title="Confirm your email first">Connect Facebook &amp; Instagram</button>
+          <div className="row">
+            <button className="btn primary" disabled title="Confirm your email first">Connect Facebook &amp; Instagram</button>
+            <button className="btn" disabled title="Confirm your email first">Connect LinkedIn</button>
+          </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
       ) : allowed ? (
         <div className="row">
-          <a className="btn primary" href={connectFacebookUrl(w.id)}>{accounts?.length ? "Connect more Pages" : "Connect Facebook & Instagram"}</a>
+          {available?.meta !== false && <a className="btn primary" href={connectFacebookUrl(w.id)}>{hasMeta ? "Connect more Pages" : "Connect Facebook & Instagram"}</a>}
+          {available?.linkedin
+            ? <a className={available.meta === false ? "btn primary" : "btn"} href={connectLinkedInUrl(w.id)}>Connect LinkedIn profile</a>
+            : <button className="btn" disabled title="Coming soon">LinkedIn</button>}
+          {available?.linkedinPages
+            ? <a className="btn" href={connectLinkedInUrl(w.id, "pages")}>Connect LinkedIn Pages</a>
+            : available?.linkedin && <button className="btn" disabled title="Waiting for LinkedIn to approve company Page access">LinkedIn Pages (soon)</button>}
           {LATER.map((n) => <button key={n} className="btn" disabled title="Coming soon">{n}</button>)}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}
