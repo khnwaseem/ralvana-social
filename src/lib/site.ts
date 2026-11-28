@@ -1,11 +1,22 @@
+import type { PlatformId } from "@/components/PlatformLogo";
 export const SITE_NAME = "Ralvana Social";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://social.ralvana.com";
 export const COMPANY_URL = "https://ralvana.com";
-export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube and Pinterest, right on time.";
+export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, right on time.";
 // Networks we publish to through each network's official API and sign-in.
-export const NETWORKS = ["Instagram", "Facebook", "LinkedIn", "YouTube", "Pinterest"];
-// Being built; shown as "coming soon", never as available.
-export const COMING_SOON = ["Bluesky", "X", "TikTok"];
+// Keep this in step with what the dashboard can really connect.
+export type Platform = { id: PlatformId; name: string; status: "live" | "soon"; what: string; note?: string };
+export const PLATFORMS: Platform[] = [
+  { id: "facebook", name: "Facebook", status: "live", what: "Pages: text and image posts." },
+  { id: "instagram", name: "Instagram", status: "live", what: "Business and creator accounts: image posts." },
+  { id: "linkedin", name: "LinkedIn", status: "live", what: "Personal profiles: text and image posts.", note: "Company Pages coming soon" },
+  { id: "youtube", name: "YouTube", status: "live", what: "Channels: videos and Shorts, with title and privacy." },
+  { id: "pinterest", name: "Pinterest", status: "live", what: "Boards: image and video Pins with a link." },
+  { id: "bluesky", name: "Bluesky", status: "soon", what: "Being built now." },
+  { id: "x", name: "X", status: "soon", what: "Planned next." },
+];
+export const LIVE_PLATFORMS = PLATFORMS.filter((p) => p.status === "live");
+export const NETWORKS = LIVE_PLATFORMS.map((p) => p.name);
 
 // Sign-in and sign-up live on ralvana.com for every Ralvana product. They send people back to
 // `next` afterwards, and the session cookie on .ralvana.com signs them in here too.

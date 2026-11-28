@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
-import { COMING_SOON, NETWORKS } from "@/lib/site";
-import { accountUrl } from "@/lib/site";
+import { Platforms } from "@/components/Platforms";
+import { PlatformLogo } from "@/components/PlatformLogo";
+import { accountUrl, LIVE_PLATFORMS, PLATFORMS } from "@/lib/site";
 
 // The week preview in the hero. Illustration only.
 const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dark" }[] }[] = [
@@ -25,7 +26,7 @@ const STEPS = [
   { n: "4", t: "Auto-post", b: "Ralvana publishes on time and tracks results.", c: "var(--teal)" },
 ];
 const FAQS = [
-  { q: "Which social networks can I post to?", a: "Instagram (Business and Creator accounts), Facebook Pages, LinkedIn, YouTube and Pinterest today, and you can connect several accounts of each. Bluesky, X and TikTok are coming soon." },
+  { q: "Which social networks can I post to?", a: "Facebook Pages, Instagram business and creator accounts, LinkedIn profiles, YouTube channels and Pinterest today. LinkedIn company Pages, Bluesky and X are coming soon. You can connect several accounts of each." },
   { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
   { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
   { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
@@ -43,10 +44,10 @@ export default function Home() {
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube and Pinterest, right on time.</p>
+          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, right on time.</p>
           <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
-            {["Free monthly allowance", `${NETWORKS.length} networks`, "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
+            {["Free monthly allowance", `${LIVE_PLATFORMS.length} networks live`, "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
           </div>
         </div>
         <div aria-hidden="true" style={{ border: "2px solid var(--rule)", boxShadow: "10px 10px 0 var(--rule)", background: "var(--paper)" }}>
@@ -68,10 +69,13 @@ export default function Home() {
       </section>
 
       <section aria-label="Supported networks" className="band">
-        <div className="wrap row" style={{ gap: 0 }}>
-          <span className="label" style={{ padding: "18px 24px 18px 0" }}>Publishes to</span>
-          {NETWORKS.map((n) => <span key={n} style={{ padding: "18px 20px", borderLeft: "1px solid var(--line)", fontFamily: "var(--display)", fontWeight: 700 }}>{n}</span>)}
-          <span className="muted" style={{ padding: "18px 20px", borderLeft: "1px solid var(--line)", fontSize: 14 }}>Coming soon: {COMING_SOON.join(", ")}</span>
+        <div className="wrap net-band">
+          <span className="label" style={{ padding: "18px 24px 18px 0", border: 0 }}>Publishes to</span>
+          {PLATFORMS.map((p) => (
+            <span key={p.id} className={p.status === "soon" ? "soon" : undefined}>
+              <PlatformLogo id={p.id} size={26} />{p.name}{p.status === "soon" && <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Soon</span>}
+            </span>
+          ))}
         </div>
       </section>
 
@@ -79,6 +83,8 @@ export default function Home() {
         <div className="sec-h"><h2>One place for<br />all your posts</h2><p>Stop copying the same post into five apps. Ralvana Social keeps your plan, your posts and your results together.</p></div>
         <div className="cells">{PILLARS.map((p) => <div key={p.n}><span className="kicker" style={{ fontSize: 12 }}>{p.n}</span><h3>{p.t}</h3><p className="muted">{p.b}</p></div>)}</div>
       </section>
+
+      <Platforms />
 
       <section id="how" className="wrap sec">
         <div className="sec-h"><h2>How it works</h2></div>

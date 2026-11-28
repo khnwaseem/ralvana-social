@@ -8,6 +8,7 @@ import { accountUrl, COMPANY_URL } from "@/lib/site";
 
 const LINKS = [
   { href: "/features", label: "Features" },
+  { href: "/#platforms", label: "Platforms" },
   { href: "/pricing", label: "Pricing" },
   { href: "/#how", label: "How it works" },
   { href: `${COMPANY_URL}/products`, label: "More from Ralvana" },
