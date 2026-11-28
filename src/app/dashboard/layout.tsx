@@ -1,0 +1,55 @@
+"use client";
+// The app at /dashboard. Needs a signed-in Ralvana account with a Social workspace.
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Mark } from "@/components/Logo";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { TYPE_LABEL } from "@/lib/types";
+
+const NAV = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/dashboard/calendar", label: "Calendar" },
+  { href: "/dashboard/compose", label: "Compose" },
+  { href: "/dashboard/queue", label: "Queue" },
+  { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/settings", label: "Settings" },
+];
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const router = useRouter();
+  const { user, workspaces, current, choose, refresh } = useAuth();
+
+  useEffect(() => { if (user === null) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [user, path, router]);
+  if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
+
+  const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
+  return (
+    <div className="shell">
+      <aside className="side dark">
+        <Link href="/" className="brand" style={{ color: "#fff" }}><Mark /> Social</Link>
+        {workspaces.length > 1 ? (
+          <select className="input" aria-label="Workspace" value={current?.id ?? ""} onChange={(e) => choose(e.target.value)} style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>
+            {workspaces.map((w) => <option key={w.id} value={w.id} style={{ color: "#000" }}>{w.name}</option>)}
+          </select>
+        ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
+        {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
+        <nav aria-label="Dashboard">{NAV.map((n) => <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>)}</nav>
+        <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
+          <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
+          <button className="btn sm" onClick={signOut}>Sign out</button>
+        </div>
+      </aside>
+      <main className="content">
+        {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
+      </main>
+    </div>
+  );
+}
+
+function CreateWorkspace() {
+  const { refresh } = useAuth();
+  return <div><button className="btn primary" onClick={async () => { await api("/workspaces", { body: { product: "social", accountType: "personal" } }); await refresh(); }}>Create a workspace</button></div>;
+}

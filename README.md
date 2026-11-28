@@ -1,3 +1,37 @@
 # Ralvana Social
 
-social.ralvana.com: the social media planner site and app.
+The social media planner at **social.ralvana.com**: the public site (home, features, pricing, sign-up)
+and the app at **/dashboard**. A Ralvana product, using one Ralvana account for every product.
+
+Next.js 16 (App Router) + React 19, plain CSS (eSkillsfy style in Ralvana Prism colours).
+All data comes from [ralvana-backend](https://github.com/khnwaseem/ralvana-backend).
+
+## Run
+
+```bash
+cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:4000
+npm install
+npm run dev                  # http://localhost:3002
+```
+
+The backend must allow this origin (it does for localhost:3002 in development).
+
+## Pages
+
+| Path | What it does |
+|---|---|
+| `/` | Home: hero, networks, how it works, Personal / Business / Enterprise, FAQ |
+| `/features` | Feature groups: plan, publish, team, improve |
+| `/pricing` | Live prices from `GET /pricing/social` in INR, USD, AED or EUR; month calculator; Enterprise "Talk to sales" form (`POST /enterprise/requests`) |
+| `/signup` | Ralvana account + Social workspace, Personal or Business, currency suggested from location |
+| `/login` | Sign in (shared `ralvana_session` cookie on `.ralvana.com`) |
+| `/dashboard` | This month's usage and cap (`GET /workspaces/:id/usage`); Enterprise workspaces see their contract |
+| `/dashboard/settings` | Account type (Personal ↔ Business; Enterprise via sales), currency until first payment, spending cap, team roles |
+| `/dashboard/calendar`, `compose`, `queue`, `analytics` | Scaffolds until network connections (OAuth) land |
+
+## Account types
+
+- **Personal** and **Business** are self-serve. Switching gives the new free allowance now and the new rates from next month.
+- **Enterprise** is a signed contract set up in the admin panel. Its workspaces show contract usage and have no cap; sign-ups on the company's verified email domain join its workspace as viewers.
+
+Prices are never in this code: they come from the versioned price book the team edits in ralvana-admin.
