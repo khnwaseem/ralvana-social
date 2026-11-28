@@ -3,13 +3,17 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { DEFAULT_TITLE } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} · Plan once, post everywhere`, template: `%s · ${SITE_NAME}` },
+  title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  openGraph: { type: "website", siteName: SITE_NAME, url: "/", title: `${SITE_NAME} · Plan once, post everywhere`, description: SITE_DESCRIPTION },
+  keywords: ["social media planner", "social media scheduler", "content calendar", "auto-post to Instagram", "schedule Facebook posts", "LinkedIn scheduler", "YouTube scheduler", "Pinterest scheduler", "Ralvana Social"],
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: "/", title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
+  formatDetection: { email: false, telephone: false },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0F1B3D" };
 

@@ -15,3 +15,9 @@ export function accountUrl(page: "login" | "signup", path = "/dashboard", extra:
   const q = new URLSearchParams({ ...extra, next: `${SITE_URL}${path.startsWith("/") ? path : "/dashboard"}`, product: "social" });
   return `${ACCOUNT_URL}/${page}?${q}`;
 }
+
+// The public blog (posts come from a private, headless WordPress; never link to blog.ralvana.com).
+// Flip BLOG_LIVE to true when /blog ships: it adds the blog to the header, footer, sitemap and llms.txt.
+export const BLOG_PATH = "/blog";
+export const BLOG_LIVE = false;
+export const SUPPORT_EMAIL = "support@ralvana.com";

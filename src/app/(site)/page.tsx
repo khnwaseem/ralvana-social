@@ -2,6 +2,9 @@ import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
 import { COMING_SOON, NETWORKS } from "@/lib/site";
 import { accountUrl } from "@/lib/site";
+import { FAQS } from "@/lib/content";
+import { faqLd, JsonLd, pageMeta, softwareLd } from "@/lib/seo";
+import type { Metadata } from "next";
 
 // The week preview in the hero. Illustration only.
 const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dark" }[] }[] = [
@@ -24,21 +27,21 @@ const STEPS = [
   { n: "3", t: "Schedule", b: "Pick a time or let us suggest the best one.", c: "var(--midnight)" },
   { n: "4", t: "Auto-post", b: "Ralvana publishes on time and tracks results.", c: "var(--teal)" },
 ];
-const FAQS = [
-  { q: "Which social networks can I post to?", a: "Instagram (Business and Creator accounts), Facebook Pages, LinkedIn, YouTube and Pinterest today, and you can connect several accounts of each. Bluesky, X and TikTok are coming soon." },
-  { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
-  { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
-  { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
-  { q: "How does pricing work?", a: "There are no fixed plans. Every month includes a free allowance, then you pay only for the accounts you connect, the posts you publish and the AI credits you use. Set a monthly spending cap so there are no surprises." },
-];
 const CHIP: Record<string, React.CSSProperties> = {
   blue: { background: "var(--blue-soft)", color: "var(--midnight)" }, teal: { background: "var(--teal)", color: "#04201C" },
   amber: { background: "var(--amber)", color: "#3A2500" }, dark: { background: "var(--midnight)", color: "#fff" },
 };
 
+export const metadata: Metadata = pageMeta({
+  description: "Social media planner and scheduler. Plan on one calendar, write once, and auto-publish to Instagram, Facebook, LinkedIn, YouTube and Pinterest. Free monthly allowance.",
+  path: "/",
+});
+
 export default function Home() {
   return (
     <>
+      <JsonLd data={softwareLd} />
+      <JsonLd data={faqLd(FAQS)} />
       <section className="wrap hero">
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
