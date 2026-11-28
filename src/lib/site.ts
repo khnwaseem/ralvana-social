@@ -13,7 +13,7 @@ export const PLATFORMS: Platform[] = [
   { id: "youtube", name: "YouTube", status: "live", what: "Channels: videos and Shorts, with title and privacy." },
   { id: "pinterest", name: "Pinterest", status: "live", what: "Boards: image and video Pins with a link." },
   { id: "bluesky", name: "Bluesky", status: "soon", what: "Being built now." },
-  { id: "x", name: "X", status: "soon", what: "Planned next." },
+  { id: "x", name: "X", status: "soon", what: "Being built now." },
 ];
 export const LIVE_PLATFORMS = PLATFORMS.filter((p) => p.status === "live");
 export const NETWORKS = LIVE_PLATFORMS.map((p) => p.name);

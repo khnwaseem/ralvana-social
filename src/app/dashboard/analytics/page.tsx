@@ -141,7 +141,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or Bluesky to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account, Bluesky or X to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
           {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
             <div className="card stack" style={{ alignItems: "flex-start" }}>
               <h2>No numbers for these accounts</h2>
-              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or Bluesky to see followers and engagement here.</p>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account, Bluesky or X to see followers and engagement here.</p>
               <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
             </div>
           ) : (<>
@@ -229,8 +229,11 @@ export default function AnalyticsPage() {
               </table>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>Rate is the average engagement per post as a share of followers. Facebook likes include every reaction.</p>
-            {shown.some((a) => a.missing?.length) && (
-              <p className="muted" style={{ fontSize: 13 }}>A dash means Meta doesn&apos;t share that count for {shown.filter((a) => a.missing?.length).map((a) => a.name).join(", ")} with the permissions Ralvana has today. It will show once the extra permission is added.</p>
+            {shown.some((a) => a.missing?.length && a.network !== "x") && (
+              <p className="muted" style={{ fontSize: 13 }}>A dash means Meta doesn&apos;t share that count for {shown.filter((a) => a.missing?.length && a.network !== "x").map((a) => a.name).join(", ")} with the permissions Ralvana has today. It will show once the extra permission is added.</p>
+            )}
+            {shown.some((a) => a.network === "x") && (
+              <p className="muted" style={{ fontSize: 13 }}>X charges for every read, so for X accounts Ralvana shows followers (updated twice a day) and not the numbers of each post. Your X posts are in the Queue.</p>
             )}
           </section>
 
