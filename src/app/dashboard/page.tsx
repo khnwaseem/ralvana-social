@@ -38,9 +38,13 @@ function Home() {
             {usage.kind === "contract" ? (
               <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.</span>
             ) : (
-              <span><b>{money(usage.totalMinor, cur)}</b> so far{usage.cap?.capMinor != null ? ` of your ${money(usage.cap.capMinor, cur)} cap` : ""}. {STATE[usage.cap?.state ?? "ok"] ?? ""}</span>
+              usage.cap?.paymentMode === "prepaid" ? (
+                <span><b>{money(usage.totalMinor, cur)}</b> used so far · wallet {money(usage.cap.creditBalanceMinor, cur)}, <b>{money(Math.max(0, usage.cap.creditBalanceMinor - usage.totalMinor), cur)}</b> available. {usage.cap.state === "paused" ? "Wallet used up: new posts are paused, scheduled ones still go out." : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
+              ) : (
+                <span><b>{money(usage.totalMinor, cur)}</b> so far{usage.cap?.capMinor != null ? ` of your ${money(usage.cap.capMinor, cur)} cap` : ""}. {STATE[usage.cap?.state ?? "ok"] ?? ""}</span>
+              )
             )}
-            <Link className="btn sm" href="/dashboard/settings">Billing settings</Link>
+            <Link className="btn sm" href="/dashboard/settings#wallet">{usage.kind === "contract" ? "Settings" : "Wallet · recharge"}</Link>
           </div>
         </section>
       )}

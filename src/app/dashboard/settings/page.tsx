@@ -1,12 +1,14 @@
 "use client";
 // Workspace settings: account type (Personal / Business; Enterprise via sales), currency,
-// spending cap, team and connected accounts. Owners and admins can change things.
+// spending cap, wallet (Razorpay recharge), team and connected accounts. Owners and admins can change things.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CURRENCY_CODES, fromMajor, money, toMajor, type Currency } from "@/lib/money";
 import { ConnectedAccounts } from "@/components/ConnectedAccounts";
+import { WalletPanel } from "@/components/WalletPanel";
+import { ACCOUNT_URL } from "@/lib/site";
 import { TYPE_LABEL } from "@/lib/types";
 import { useUsage } from "@/lib/useUsage";
 
@@ -81,6 +83,14 @@ export default function Settings() {
               <label className="field" style={{ flex: "1 1 140px" }}>Warn me at (%)<input inputMode="numeric" value={warn} onChange={(e) => setWarn(e.target.value)} /></label>
               <button className="btn primary" onClick={() => run(async () => { await api(`/workspaces/${w.id}/cap`, { method: "PUT", body: { capMinor: fromMajor(Number(cap) || 0), warnPct: Math.round(Number(warn)) } }); return "Cap saved."; })}>Save cap</button>
             </div>
+          </section>
+        )}
+
+        {!enterprise && (
+          <section id="wallet" className="card stack">
+            <h2>Wallet</h2>
+            <WalletPanel workspaceId={w.id} currency={w.currency as Currency} manager={manager} onPaid={() => { refresh(); reload(); }}
+              footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
           </section>
         )}
 
