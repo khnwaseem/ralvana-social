@@ -17,16 +17,19 @@ export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { pos
       {error && <p className="error" role="alert">{error}</p>}
       {posts.map((p) => (
         <article key={p.id} className="post-row">
-          {p.mediaUrls[0] ? <img className="thumb" src={p.mediaUrls[0]} alt="" /> : <span className="thumb" aria-hidden="true" />}
+          {p.mediaUrls[0] ? <img className="thumb" src={p.mediaUrls[0]} alt="" /> : <span className="thumb" aria-hidden="true" style={p.video ? { display: "grid", placeItems: "center", fontSize: 22 } : undefined}>{p.video ? "▶" : null}</span>}
           <div className="stack" style={{ gap: 6, minWidth: 0 }}>
             <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span><span className="mono muted" style={{ fontSize: 12 }}>{fmtWhen(p.scheduledAt)}</span></span>
+            {p.youtube && <p className="text"><b>{p.youtube.title}</b> <span className="muted" style={{ fontSize: 13 }}>· {p.youtube.short ? "Short · " : ""}{p.youtube.privacy}</span></p>}
             {p.text && <p className="text">{p.text}</p>}
             <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13 }}>
               {p.targets.map((t) => (
                 <li key={t.accountId}>
                   {NETWORK_LABEL[t.network]} · {t.name}:{" "}
                   {t.status === "published" ? (t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">published ↗</a> : "published")
+                    : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to YouTube, {Math.round(t.progress * 100)}% sent</span>
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
+                  {t.note && <span className="muted"> {t.note}</span>}
                 </li>
               ))}
             </ul>

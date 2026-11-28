@@ -10,8 +10,8 @@ import { TYPE_LABEL, UNIT_KEYS, type Pricing, type Unit } from "@/lib/types";
 import { SalesForm } from "@/components/SalesForm";
 import { accountUrl } from "@/lib/site";
 
-const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50 };
-const START: Record<Unit, number> = { account: 6, post: 120, ai_credit: 200, seat: 3 };
+const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50, video_gb: 100 };
+const START: Record<Unit, number> = { account: 6, post: 120, ai_credit: 200, seat: 3, video_gb: 2 };
 
 export function PricingView() {
   const [cur, setCur] = useState<Currency | null>(null);

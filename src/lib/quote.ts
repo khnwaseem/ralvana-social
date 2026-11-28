@@ -19,6 +19,6 @@ export function estimate(q: Record<Unit, number>, allowance: Record<Unit, number
     if (u === "post") return postTiers(q.post, allowance.post, tiers).reduce((a, t) => a + (t.count * rates.post * t.pct) / 100, 0) / RATE_TO_MINOR;
     return (over * rates[u]) / RATE_TO_MINOR;
   };
-  const lines = (["account", "post", "ai_credit", "seat"] as Unit[]).map((u) => ({ unit: u, over: Math.max(0, q[u] - allowance[u]), amountMinor: Math.round(line(u)) }));
+  const lines = (["account", "post", "ai_credit", "seat", "video_gb"] as Unit[]).map((u) => ({ unit: u, over: Math.max(0, q[u] - allowance[u]), amountMinor: Math.round(line(u)) }));
   return { lines, totalMinor: lines.reduce((a, l) => a + l.amountMinor, 0) };
 }
