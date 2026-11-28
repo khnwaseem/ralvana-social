@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 
-const UNIT: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats" };
+const UNIT: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats", video_gb: "Video uploads (GB)" };
 const STATE: Record<string, string> = { ok: "Within your cap", warn: "Close to your cap", paused: "Cap reached: new posts are paused, scheduled ones still go out" };
 
 function Home() {

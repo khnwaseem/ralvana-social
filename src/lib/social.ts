@@ -3,27 +3,43 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, ApiError, api } from "./api";
 
-export type Network = "facebook" | "instagram" | "linkedin";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube";
 export type SocialAccount = {
-  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization"; name: string; username: string; pictureUrl: string;
+  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
   /** LinkedIn only: the day the connection runs out (LinkedIn allows 60 days), or null if it renews itself. */
   expiresAt: string | null;
 };
 /** Which connect buttons work on this server. */
-export type Available = { meta: boolean; linkedin: boolean; linkedinPages: boolean };
+export type Available = {
+  meta: boolean; linkedin: boolean; linkedinPages: boolean;
+  /** YouTube can be connected; audited: YouTube has approved Ralvana, so uploads aren't kept Private. */
+  youtube?: boolean; youtubeAudited?: boolean; videoMaxMb?: number;
+};
+export type Privacy = "public" | "unlisted" | "private";
+export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled";
-export type Target = { accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null };
-export type Post = { id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string };
+export type Target = {
+  accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null;
+  /** Something worth knowing about a published post (e.g. YouTube kept it Private). */
+  note?: string;
+  /** A YouTube upload under way: 0 to 1. */
+  progress?: number | null;
+};
+export type Post = {
+  id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
+  video?: { id: string; name: string; bytes: number } | null; youtube?: YouTubeOptions | null;
+};
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn" };
-/** Most characters each network accepts in one post. */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000 };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube" };
+/** Most characters each network accepts in one post (YouTube: the video description). */
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000 };
+export const YT_TITLE_MAX = 100;
 /** How an account is shown in lists: Instagram by @handle, everything else by name. */
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
-/** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page". */
+/** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "facebook" ? "Facebook Page" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
+  a.network === "facebook" ? "Facebook Page" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = { scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled" };
 export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "" };
 export const canPost = (role?: string) => role === "owner" || role === "admin" || role === "editor";
@@ -33,9 +49,11 @@ export const connectFacebookUrl = (workspaceId: string) => `${API_BASE}/social/c
 /** The API sends the person to LinkedIn: their own profile, or the company Pages they administer. */
 export const connectLinkedInUrl = (workspaceId: string, kind: "person" | "pages" = "person") =>
   `${API_BASE}/social/connect/linkedin?workspaceId=${encodeURIComponent(workspaceId)}&kind=${kind}`;
+/** The API sends the person to Google to pick a YouTube channel. */
+export const connectYouTubeUrl = (workspaceId: string) => `${API_BASE}/social/connect/youtube?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** Where "Reconnect" goes for an account. */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);
@@ -95,6 +113,63 @@ export async function uploadImage(workspaceId: string, jpeg: Blob): Promise<stri
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error ?? `Upload failed (${res.status})`, res.status, data.code ?? "");
   return data.media.id as string;
+}
+
+/** A YouTube thumbnail: 16:9, 1280×720 at most, JPEG under YouTube's 2 MB limit. */
+export async function toThumbnailJpeg(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file (JPEG or PNG).");
+  const bmp = await createImageBitmap(file);
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (sw / sh > 16 / 9) { const w = Math.round(sh * 16 / 9); sx = Math.round((sw - w) / 2); sw = w; }
+  else { const h = Math.round(sw * 9 / 16); sy = Math.round((sh - h) / 2); sh = h; }
+  const scale = Math.min(1, 1280 / sw);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  for (const q of [0.9, 0.8, 0.65]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size < 2 * 1024 * 1024) return blob;
+  }
+  throw new Error("That image is too detailed for a thumbnail. Try a smaller one.");
+}
+
+/** What the browser can tell about a video before uploading: size in pixels and length in seconds. */
+export function probeVideo(file: File): Promise<{ width: number; height: number; seconds: number }> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const done = (r: { width: number; height: number; seconds: number }) => { URL.revokeObjectURL(url); resolve(r); };
+    v.preload = "metadata";
+    v.onloadedmetadata = () => done({ width: v.videoWidth, height: v.videoHeight, seconds: v.duration });
+    v.onerror = () => done({ width: 0, height: 0, seconds: 0 }); // some formats (MKV, AVI) can't be read here; YouTube still takes them
+    v.src = url;
+  });
+}
+
+const VIDEO_TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo", mpg: "video/mpeg", mpeg: "video/mpeg", "3gp": "video/3gpp" };
+
+/**
+ * Uploads a video for YouTube. The API opens an upload, the file goes straight to storage
+ * (with progress, 0 to 1), then the API checks it all arrived. Returns the video's id.
+ */
+export async function uploadVideo(workspaceId: string, file: File, onProgress: (p: number) => void): Promise<string> {
+  const type = VIDEO_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
+  const start = await api<{ media: { id: string }; uploadUrl: string; direct: boolean }>(`/social/${workspaceId}/videos`, { body: { name: file.name, type, bytes: file.size } });
+  await new Promise<void>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", start.uploadUrl);
+    x.withCredentials = !start.direct;
+    x.setRequestHeader("Content-Type", type);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("The video upload didn't finish. Check your connection and try again.")));
+    x.onerror = () => reject(new Error("The video upload didn't finish. Check your connection and try again."));
+    x.send(file);
+  });
+  await api(`/social/${workspaceId}/videos/${start.media.id}/done`, { method: "POST" });
+  return start.media.id;
 }
 
 export const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

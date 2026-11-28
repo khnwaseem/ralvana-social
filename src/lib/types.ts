@@ -1,8 +1,8 @@
 import type { Currency } from "./money";
 
 export type AccountType = "personal" | "business" | "enterprise";
-export type Unit = "account" | "post" | "ai_credit" | "seat";
-export const UNIT_KEYS: Unit[] = ["account", "post", "ai_credit", "seat"];
+export type Unit = "account" | "post" | "ai_credit" | "seat" | "video_gb";
+export const UNIT_KEYS: Unit[] = ["account", "post", "ai_credit", "seat", "video_gb"];
 export const TYPE_LABEL: Record<AccountType, string> = { personal: "Personal", business: "Business", enterprise: "Enterprise" };
 
 export type User = { id: string; name: string; email: string; emailVerified: boolean };
