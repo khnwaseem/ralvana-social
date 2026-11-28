@@ -8,6 +8,7 @@ import { CURRENCY_CODES, CURRENCIES, type Currency, money } from "@/lib/money";
 import { estimate } from "@/lib/quote";
 import { TYPE_LABEL, UNIT_KEYS, type Pricing, type Unit } from "@/lib/types";
 import { SalesForm } from "@/components/SalesForm";
+import { PlatformPrices } from "@/components/PlatformPrices";
 import { accountUrl } from "@/lib/site";
 
 const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50, video_gb: 100 };
@@ -77,6 +78,17 @@ export function PricingView() {
                 <div style={{ marginTop: "auto" }}><a className="btn primary" href="#talk">Talk to sales →</a></div>
               </div>
             </div>
+            {t?.platforms && (
+              <div className="stack" style={{ gap: 12, marginTop: 28 }}>
+                <div className="row between" style={{ gap: 12 }}>
+                  <h2 style={{ margin: 0 }}>Price per platform</h2>
+                  <div className="seg" role="group" aria-label="Account type for the platform prices">
+                    {(["personal", "business"] as const).map((k) => <button key={k} aria-pressed={k === type} onClick={() => setType(k)}>{TYPE_LABEL[k]}</button>)}
+                  </div>
+                </div>
+                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} />
+              </div>
+            )}
             {t?.tiers && <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Posts get cheaper as you post more: {t.tiers.map((x) => `${x.pct}% of the rate from post ${x.from.toLocaleString()}`).join(", ")}.</p>}
           </section>
 

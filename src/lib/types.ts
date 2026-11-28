@@ -2,7 +2,19 @@ import type { Currency } from "./money";
 
 export type AccountType = "personal" | "business" | "enterprise";
 export type Unit = "account" | "post" | "ai_credit" | "seat" | "video_gb";
+/** The general price lines. Each platform also has its own (see PlatformPrice). */
 export const UNIT_KEYS: Unit[] = ["account", "post", "ai_credit", "seat", "video_gb"];
+/**
+ * What one social platform costs, from the live price book (or the Enterprise contract): the general
+ * account and post price plus the platform's own extra. Rates in rate units (1/10,000 of the currency).
+ */
+export type PlatformPrice = {
+  network: "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x"; label: string;
+  accountRate: number; postRate: number; extraAccount: number; extraPost: number;
+  /** X only: a post with a link. */
+  linkPostRate?: number; extraLinkPost?: number;
+  video: boolean; videoGbRate: number;
+};
 export const TYPE_LABEL: Record<AccountType, string> = { personal: "Personal", business: "Business", enterprise: "Enterprise" };
 
 export type User = { id: string; name: string; email: string; emailVerified: boolean };
@@ -13,10 +25,22 @@ export type Workspace = {
 export type TypePrices = {
   accountType: AccountType; label: string; who: string; currency: Currency;
   allowance?: Record<Unit, number>; rates?: Record<Unit, number>; tiers?: { from: number; pct: number }[];
-  features: string[]; defaultCapMinor?: number; minCommitYearlyMinor?: number;
+  features: string[]; defaultCapMinor?: number; minCommitYearlyMinor?: number; platforms?: PlatformPrice[];
 };
 export type Pricing = {
   version: number; currency: Currency; units: Record<Unit, { label: string; per: string; note: string }>;
   accountTypes: Record<AccountType, TypePrices>; packs: { amountMinor: number; bonusPct: number }[]; warnPct: number;
 };
-export type BillLine = { unit: Unit; quantity: number; freeQuantity: number; billable: number; rate: number; amountMinor: number };
+/** `unit` is a general unit or a platform's own line (like "instagram_post" or "x_link_post"). */
+export type BillLine = { unit: string; quantity: number; freeQuantity: number; billable: number; rate: number; amountMinor: number };
+
+const PLATFORM_NAME: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X" };
+const UNIT_NAME: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats", video_gb: "Video uploads (GB)", x_post: "X posts", x_link_post: "X posts with a link" };
+/** "Posts", "Instagram posts", "X posts with a link" … */
+export function unitName(u: string) {
+  if (UNIT_NAME[u]) return UNIT_NAME[u];
+  const [n, kind] = u.split("_");
+  return PLATFORM_NAME[n] ? `${PLATFORM_NAME[n]} ${kind === "account" ? "accounts" : "posts"}` : u;
+}
+/** Platform lines show only when something was used or charged on them. */
+export const showLine = (l: BillLine) => (UNIT_KEYS as string[]).includes(l.unit) || l.quantity > 0 || l.amountMinor > 0;

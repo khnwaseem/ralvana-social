@@ -20,7 +20,7 @@ import { money, type Currency } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
-  uploadImage, uploadVideo, useAccounts, type Board, type Post, type Privacy, type TikTokOptions, type XPrice,
+  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Post, type Privacy, type TikTokOptions, type XPrice,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
@@ -75,6 +75,8 @@ export default function Compose() {
   const [tt, setTt] = useState<TikTokOptions>(TT_START);
   const [bsAlt, setBsAlt] = useState("");
   const [xAlt, setXAlt] = useState("");
+  // What each platform costs this workspace, live from the price book (shown under the accounts).
+  const { prices } = usePrices(w.id);
   // X: what a post costs here (read once an X account is ticked).
   const [xPrice, setXPrice] = useState<XPrice | null>(null);
   const xTicked = useMemo(() => (accounts ?? []).some((a) => a.network === "x" && chosen.includes(a.id)), [accounts, chosen]);
@@ -160,6 +162,16 @@ export default function Compose() {
     const cur = xPrice.currency as Currency;
     const each = xLink ? xPrice.xLinkPost : xPrice.xPost;
     return { each: money(each, cur, "rate"), plain: money(xPrice.xPost, cur, "rate"), link: money(xPrice.xLinkPost, cur, "rate"), total: money(Math.round((each * xs.length) / 100), cur), balance: money(xPrice.creditBalanceMinor, cur) };
+  })() : null;
+  // The price of this post on each ticked account (X: with or without a link), before any free allowance.
+  const postCost = prices && picked.length ? (() => {
+    const cur = prices.currency as Currency;
+    const each = picked.map((a) => {
+      const p = prices.platforms.find((x) => x.network === a.network);
+      return { name: p?.label ?? a.networkLabel, rate: p ? (a.network === "x" && xLink && p.linkPostRate != null ? p.linkPostRate : p.postRate) : 0 };
+    });
+    const byPlatform = [...new Map(each.map((e) => [e.name, e])).values()].map((e) => `${e.name} ${money(e.rate, cur, "rate")}`);
+    return { list: byPlatform.join(", "), total: money(Math.round(each.reduce((t, e) => t + e.rate, 0) / 100), cur), count: each.length };
   })() : null;
   const ttProblem = hasTT && !needsTTMedia ? tiktokProblem(tt, toks, creators, { audited: !!available?.tiktokAudited, videoSeconds: video?.seconds || null }) : "";
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
@@ -437,6 +449,14 @@ export default function Compose() {
               {xNoWallet
                 ? <>X charges for every post, so posts to X are paid from your wallet. <Link href="/dashboard/settings#wallet">Add money to the wallet</Link> to post to X.</>
                 : <>Posting to X costs {xCost.plain} a post, or {xCost.link} when the post has a link{xLink ? " (this one does)" : ""}, on top of the usual post price. {xs.length > 1 ? `For ${xs.length} X accounts that's ${xCost.total}. ` : ""}{xPrice?.contract ? "Billed on your contract." : `Paid from your wallet (${xCost.balance} now).`} Charged only once it&apos;s published.</>}
+            </p>
+          )}
+
+          {postCost && (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }} role="status">
+              Price per post: {postCost.list}{postCost.count > 1 ? `, ${postCost.total} for all ${postCost.count} accounts` : ""}.{" "}
+              {prices?.free.post ? `Your first ${prices.free.post.toLocaleString()} posts each month are free (a platform's own extra still applies). ` : ""}
+              Charged only once it&apos;s published. <Link className="link" href="/dashboard/settings#prices">All prices</Link>
             </p>
           )}
 
