@@ -2,11 +2,11 @@
 // Workspace settings: account type (Personal / Business; Enterprise via sales), currency,
 // spending cap, team and connected accounts. Owners and admins can change things.
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CURRENCY_CODES, fromMajor, money, toMajor, type Currency } from "@/lib/money";
-import { NETWORKS } from "@/lib/site";
+import { ConnectedAccounts } from "@/components/ConnectedAccounts";
 import { TYPE_LABEL } from "@/lib/types";
 import { useUsage } from "@/lib/useUsage";
 
@@ -39,6 +39,8 @@ export default function Settings() {
       <div className="page-h"><div className="stack" style={{ gap: 6 }}><span className="label">{w.name}</span><h1>Settings</h1></div></div>
       {msg && <p className={msg.ok ? "notice ok" : "notice"} role="status">{msg.text}</p>}
       {!manager && <p className="notice">You are a {w.role}. Only the owner or an admin can change these settings.</p>}
+
+      <Suspense><ConnectedAccounts /></Suspense>
 
       <fieldset disabled={!manager} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 24 }}>
         <section className="card stack">
@@ -108,11 +110,6 @@ export default function Settings() {
         </section>
       </fieldset>
 
-      <section id="accounts" className="card stack">
-        <h2>Connected social accounts</h2>
-        <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. Ralvana never sees your social passwords.</p>
-        <div className="row">{NETWORKS.map((n) => <button key={n} className="btn" disabled title="Coming soon">{n}</button>)}</div>
-      </section>
     </>
   );
 }
