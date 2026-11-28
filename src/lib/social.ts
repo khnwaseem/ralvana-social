@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import twitterText from "twitter-text";
 import { API_BASE, ApiError, api } from "./api";
+import type { PlatformPrice } from "./types";
 
 export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x";
 export type SocialAccount = {
@@ -29,6 +30,24 @@ export type Available = {
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
+/** What each platform costs this workspace (GET /social/:id/prices), live from the price book or contract. */
+export type Prices = {
+  period: string; currency: string; accountType: string; source: "price_book" | "contract";
+  platforms: PlatformPrice[];
+  /** Free each month (general allowance; platform extras have none). */
+  free: { account: number; post: number; video_gb: number };
+  tiers: { from: number; pct: number }[];
+  wallet: boolean; creditBalanceMinor: number; contract: boolean;
+};
+export function usePrices(workspaceId: string | undefined) {
+  const [prices, setPrices] = useState<Prices | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!workspaceId) return;
+    api<Prices>(`/social/${workspaceId}/prices`).then(setPrices).catch((e) => setError((e as Error).message));
+  }, [workspaceId]);
+  return { prices, error };
+}
 export type TikTokPrivacy = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY";
 export const TIKTOK_PRIVACY_LABEL: Record<TikTokPrivacy, string> = {
   PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends (followers you follow back)", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me",

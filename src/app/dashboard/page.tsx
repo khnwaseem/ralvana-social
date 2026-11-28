@@ -5,8 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
+import { showLine, unitName } from "@/lib/types";
 
-const UNIT: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats", video_gb: "Video uploads (GB)" };
 const STATE: Record<string, string> = { ok: "Within your cap", warn: "Close to your cap", paused: "Cap reached: new posts are paused, scheduled ones still go out" };
 
 function Home() {
@@ -26,9 +26,9 @@ function Home() {
         <section className="stack">
           <h2 style={{ fontSize: 20, textTransform: "uppercase" }}>This month · {usage.period}</h2>
           <div className="grid">
-            {usage.lines.map((l) => (
+            {usage.lines.filter(showLine).map((l) => (
               <div key={l.unit} className="card stat">
-                <span className="muted">{UNIT[l.unit]}</span>
+                <span className="muted">{unitName(l.unit)}</span>
                 <div className="value">{l.quantity.toLocaleString()}</div>
                 <span className="muted" style={{ fontSize: 13 }}>{l.freeQuantity.toLocaleString()} free{l.amountMinor ? ` · ${money(l.amountMinor, cur)}` : ""}</span>
               </div>
@@ -44,7 +44,10 @@ function Home() {
                 <span><b>{money(usage.totalMinor, cur)}</b> so far{usage.cap?.capMinor != null ? ` of your ${money(usage.cap.capMinor, cur)} cap` : ""}. {STATE[usage.cap?.state ?? "ok"] ?? ""}</span>
               )
             )}
-            <Link className="btn sm" href="/dashboard/settings#wallet">{usage.kind === "contract" ? "Settings" : "Wallet · recharge"}</Link>
+            <span className="row" style={{ gap: 8 }}>
+              <Link className="btn sm" href="/dashboard/settings#prices">Prices per platform</Link>
+              <Link className="btn sm" href="/dashboard/settings#wallet">{usage.kind === "contract" ? "Settings" : "Wallet · recharge"}</Link>
+            </span>
           </div>
         </section>
       )}

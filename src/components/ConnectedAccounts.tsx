@@ -11,8 +11,15 @@ import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectPinterestUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
+import { PlatformPrices } from "@/components/PlatformPrices";
+import { type Currency, money } from "@/lib/money";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectPinterestUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
 
+/** Platforms that can be connected on this server (the price list shows these). */
+const connectable = (a: Available | null | undefined) => [
+  ...(a?.meta !== false ? ["facebook", "instagram"] : []), ...(a?.linkedin ? ["linkedin"] : []), ...(a?.youtube ? ["youtube"] : []),
+  ...(a?.pinterest ? ["pinterest"] : []), ...(a?.tiktok ? ["tiktok"] : []), ...(a?.bluesky ? ["bluesky"] : []), ...(a?.x ? ["x"] : []),
+];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
 const expiringSoon = (a: SocialAccount) => !!a.expiresAt && new Date(a.expiresAt).getTime() - Date.now() < 7 * 864e5;
@@ -62,6 +69,9 @@ export function ConnectedAccounts() {
   const allowed = canPost(w.role);
   const verified = !!user?.emailVerified;
   const { accounts, available, error, reload } = useAccounts(w.id);
+  const { prices } = usePrices(w.id);
+  const cur = (prices?.currency ?? w.currency) as Currency;
+  const priceOf = (n: string) => prices?.platforms.find((p) => p.network === n);
   const hasMeta = !!accounts?.some((a) => a.network === "facebook" || a.network === "instagram");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -92,7 +102,7 @@ export function ConnectedAccounts() {
               <Avatar src={a.pictureUrl} name={a.name} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <b>{accountLabel(a)}</b>
-                <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}{priceOf(a.network) ? ` · ${money(priceOf(a.network)!.accountRate, cur, "rate")}/month, ${money(priceOf(a.network)!.postRate, cur, "rate")}/post` : ""}</span>
                 {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
                 {a.status === "active" && a.expiresAt && (
                   <span className={expiringSoon(a) ? "error" : "muted"} style={{ fontSize: 13 }}>LinkedIn connection lasts until {fmtDay(a.expiresAt)}. Reconnect before then to keep posting.</span>
@@ -155,6 +165,13 @@ export function ConnectedAccounts() {
             <button type="button" className="btn" onClick={() => setBsky(false)}>Cancel</button>
           </div>
         </form>
+      )}
+
+      {prices && (
+        <div id="prices" className="stack" style={{ gap: 10, marginTop: 8 }}>
+          <h3 style={{ margin: 0 }}>What each platform costs{prices.contract ? " on your contract" : ""} · {prices.currency}</h3>
+          <PlatformPrices platforms={prices.platforms} currency={cur} free={prices.free} contract={prices.contract} soon={available ? prices.platforms.map((p) => p.network).filter((n) => !connectable(available).includes(n) && !(accounts ?? []).some((a) => a.network === n)) : []} />
+        </div>
       )}
     </section>
   );
