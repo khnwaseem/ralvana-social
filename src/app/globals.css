@@ -28,10 +28,7 @@ img { max-width: 100%; }
   --shadow: 5px 5px 0 var(--rule);
   --shadow-sm: 3px 3px 0 var(--rule);
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --blue: #6E86FF; --blue-ink: #A9B8FF; --blue-soft: #1B2550; --teal: #2DD4BF; --teal-ink: #5EEAD4; --teal-soft: #0E2F2C;
-  --amber: #FBBF24; --amber-ink: #FCD34D; --amber-soft: #3A2A07; --danger: #FB923C;
-  --paper: #0B1120; --soft: #111A2E; --ink: #E6EAF5; --ink-2: #A3ACC6; --line: #243055; --rule: #E6EAF5; color-scheme: dark; } }
+/* White is the default everywhere. Dark is opt-in with the theme switch (data-theme="dark"). */
 :root[data-theme="dark"] {
   --blue: #6E86FF; --blue-ink: #A9B8FF; --blue-soft: #1B2550; --teal: #2DD4BF; --teal-ink: #5EEAD4; --teal-soft: #0E2F2C;
   --amber: #FBBF24; --amber-ink: #FCD34D; --amber-soft: #3A2A07; --danger: #FB923C;
@@ -168,3 +165,6 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 }
 .drawer { position: fixed; inset: 0 0 0 auto; width: min(520px, 100%); background: var(--paper); border-left: 2px solid var(--rule); box-shadow: -8px 0 0 var(--rule); padding: 24px; overflow-y: auto; z-index: 20; display: flex; flex-direction: column; gap: 16px; }
 .scrim { position: fixed; inset: 0; background: rgba(15, 27, 61, .35); z-index: 19; border: 0; }
+
+/* theme switch */
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
