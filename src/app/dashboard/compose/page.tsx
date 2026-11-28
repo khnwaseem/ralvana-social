@@ -1,5 +1,5 @@
 "use client";
-// Compose: write once, pick Pages and Instagram accounts, add an image, post now or schedule.
+// Compose: write once, pick Pages, Instagram and LinkedIn accounts, add an image, post now or schedule.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -8,9 +8,7 @@ import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { NETWORK_LABEL, STATUS_LABEL, canPost, toPostJpeg, uploadImage, useAccounts, type Post } from "@/lib/social";
-
-const LIMIT = { facebook: 63206, instagram: 2200 };
+import { NETWORK_LABEL, STATUS_LABEL, TEXT_LIMIT as LIMIT, canPost, toPostJpeg, uploadImage, useAccounts, type Post } from "@/lib/social";
 
 /** "2026-11-28T18:30" for <input type="datetime-local">, in the browser's time zone. */
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -41,7 +39,7 @@ export default function Compose() {
         <div className="page-h"><h1>Compose</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>Connect an account first</h2>
-          <p className="muted">Connect a Facebook Page or an Instagram Business account, then come back to write your first post.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram Business account or your LinkedIn profile, then come back to write your first post.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts</Link>
         </div>
       </>
@@ -108,7 +106,10 @@ export default function Compose() {
 
           <label className="field">Text
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
-            <small>{text.length.toLocaleString()} characters{picked.some((a) => a.network === "instagram") ? " · Instagram allows 2,200" : ""}</small>
+            <small>{text.length.toLocaleString()} characters{(() => {
+              const tight = picked.reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
+              return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
+            })()}</small>
           </label>
 
           <div className="stack" style={{ gap: 8 }}>
@@ -121,7 +122,7 @@ export default function Compose() {
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
               </label>
             )}
-            <small className="muted">JPEG or PNG. We fit it to Instagram&apos;s shape (between 4:5 and 1.91:1).</small>
+            <small className="muted">JPEG or PNG. We fit it to Instagram&apos;s shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too.</small>
           </div>
 
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">

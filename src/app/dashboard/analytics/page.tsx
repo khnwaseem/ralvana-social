@@ -1,18 +1,19 @@
 "use client";
-// Analytics: followers, engagement and per-post counts for every connected Facebook Page and
-// Instagram account, read from Meta with the permissions the app already has. Reach and
-// impressions need extra Meta permissions and are listed at the bottom as coming later.
+// Analytics: followers, engagement and per-post counts for every connected Facebook Page,
+// Instagram account and LinkedIn Page, read from each network with the permissions the app already
+// has. LinkedIn personal profiles have no numbers (LinkedIn doesn't share them); the account says
+// so. Reach and impressions need extra permissions and are listed at the bottom as coming later.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { NETWORK_LABEL, type Network } from "@/lib/social";
+import { NETWORK_LABEL, accountKind, type Network, type SocialAccount } from "@/lib/social";
 
 type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; engagement: number; viaRalvana: boolean };
 type Totals = { posts: number; likes: number | null; comments: number | null; shares: number | null; engagement: number; perPost: number; rate: number | null };
 type AAccount = {
-  accountId: string; network: Network; name: string; username: string; pictureUrl: string; status: string; error: string; fetchedAt: string | null; missing?: string[];
+  accountId: string; network: Network; kind?: SocialAccount["kind"]; name: string; username: string; pictureUrl: string; status: string; error: string; note?: string; fetchedAt: string | null; missing?: string[];
   followers: number | null; following: number | null; mediaCount: number | null; followerChange?: number | null;
   history: { date: string; followers: number }[]; totals: Totals | null; posts: APost[];
 };
@@ -130,7 +131,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page or an Instagram professional account to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account or a LinkedIn Page to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -159,14 +160,24 @@ export default function AnalyticsPage() {
                 {data.accounts.map((a) => <option key={a.accountId} value={a.accountId}>{NETWORK_LABEL[a.network]} · {a.name}</option>)}
               </select>
             </label>
-            {updated && <span className="muted" style={{ fontSize: 13, alignSelf: "flex-end" }}>Numbers from Meta, updated {new Date(updated).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}. They refresh every 15 minutes.</span>}
+            {updated && <span className="muted" style={{ fontSize: 13, alignSelf: "flex-end" }}>Numbers from the networks, updated {new Date(updated).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}. They refresh every 15 minutes.</span>}
           </div>
 
+          {shown.filter((a) => a.note).map((a) => (
+            <p key={a.accountId} className="notice" role="status"><b>{a.name}</b> <span className="muted">({accountKind({ network: a.network, kind: a.kind ?? "profile" })})</span>: {a.note}</p>
+          ))}
           {shown.filter((a) => a.error).map((a) => (
             <p key={a.accountId} className="notice" role="status"><b>{a.name}:</b> {a.error}{" "}
               {a.status !== "active" || /reconnect/i.test(a.error) ? <Link className="link" href="/dashboard/settings#accounts">Reconnect in Settings</Link> : null}</p>
           ))}
 
+          {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
+            <div className="card stack" style={{ alignItems: "flex-start" }}>
+              <h2>No numbers for these accounts</h2>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account or a LinkedIn Page to see followers and engagement here.</p>
+              <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
+            </div>
+          ) : (<>
           <section className="grid">
             <Stat label="Followers" value={n(followers)} note={change != null ? `${signed(change)} in this period` : "Growth shows from the second day"} />
             <Stat label="Posts" value={n(postCount)} note={`In the last ${days} days`} />
@@ -188,13 +199,13 @@ export default function AnalyticsPage() {
                 <tbody>
                   {shown.map((a) => (
                     <tr key={a.accountId}>
-                      <td><span className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Avatar src={a.pictureUrl} name={a.name} size={32} /><span className="stack" style={{ gap: 0 }}><b>{a.name}</b><span className="muted" style={{ fontSize: 12.5 }}>{NETWORK_LABEL[a.network]}{a.username ? ` · @${a.username}` : ""}</span></span></span></td>
+                      <td><span className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Avatar src={a.pictureUrl} name={a.name} size={32} /><span className="stack" style={{ gap: 0 }}><b>{a.name}</b><span className="muted" style={{ fontSize: 12.5 }}>{accountKind({ network: a.network, kind: a.kind ?? "profile" })}{a.username ? ` · @${a.username}` : ""}</span></span></span></td>
                       <td className="num">{n(a.followers)}</td>
                       <td className="num">{a.followerChange != null ? <span className={a.followerChange > 0 ? "gain" : a.followerChange < 0 ? "loss" : ""}>{signed(a.followerChange)}</span> : "–"}</td>
                       <td className="num">{n(a.totals?.posts)}</td>
                       <td className="num">{n(a.totals?.likes)}</td>
                       <td className="num">{n(a.totals?.comments)}</td>
-                      <td className="num">{a.network === "instagram" ? <span className="muted" title="Instagram doesn't share post shares without the insights permission">n/a</span> : n(a.totals?.shares)}</td>
+                      <td className="num">{a.network !== "facebook" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
                       <td className="num">{a.totals ? a.totals.perPost.toLocaleString() : "–"}</td>
                       <td className="num">{a.totals?.rate != null ? `${a.totals.rate}%` : "–"}</td>
                     </tr>
@@ -244,9 +255,11 @@ export default function AnalyticsPage() {
             )}
           </section>
 
+          </>)}
+
           <section className="card flat stack">
             <h2>Coming later: reach and impressions</h2>
-            <p className="muted">These need extra Meta permissions that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
+            <p className="muted">These need extra permissions from Meta and LinkedIn that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
             <ul className="later">
               {data.later.map((l) => <li key={l.metric}><b>{l.metric}</b><span className="muted mono" style={{ fontSize: 12.5 }}>{l.permission}</span></li>)}
             </ul>
