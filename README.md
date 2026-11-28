@@ -38,4 +38,4 @@ Prices are never in this code: they come from the versioned price book the team 
 
 ## Deploy
 
-Cloud Run in asia-south1, built by `cloudbuild.yaml` (`gcloud builds submit --config cloudbuild.yaml --region=asia-south1`). The full guide for all four apps, domains included, is [DEPLOY.md in ralvana-backend](https://github.com/khnwaseem/ralvana-backend/blob/main/DEPLOY.md).
+Cloud Run service `ralvana-social` in asia-south1, deployed from `main` with the `Dockerfile` (connected in the Cloud Run console). `NEXT_PUBLIC_API_URL` defaults to `https://api.ralvana.com` at build time. The full guide for all four apps, domains included, is [DEPLOY.md in ralvana-backend](https://github.com/khnwaseem/ralvana-backend/blob/main/DEPLOY.md).
