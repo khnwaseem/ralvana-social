@@ -4,13 +4,14 @@ import { usePathname } from "next/navigation";
 import { Mark } from "./Logo";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "./ThemeToggle";
-import { accountUrl, COMPANY_URL } from "@/lib/site";
+import { accountUrl, BLOG_LIVE, BLOG_PATH, COMPANY_URL } from "@/lib/site";
 
 const LINKS = [
   { href: "/features", label: "Features" },
   { href: "/#platforms", label: "Platforms" },
   { href: "/pricing", label: "Pricing" },
   { href: "/#how", label: "How it works" },
+  ...(BLOG_LIVE ? [{ href: BLOG_PATH, label: "Blog" }] : []),
   { href: `${COMPANY_URL}/products`, label: "More from Ralvana" },
 ];
 

@@ -1,0 +1,74 @@
+// Per-page SEO: one call gives a public page its title, description, canonical URL, Open Graph
+// and Twitter card. Next.js replaces (does not merge) openGraph/twitter from the layout, so every
+// public page goes through here to keep the shared fields and the share image.
+import type { Metadata } from "next";
+import { COMPANY_URL, NETWORKS, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from "./site";
+
+export const DEFAULT_TITLE = `${SITE_NAME} · Plan once, post everywhere`;
+// app/opengraph-image.tsx. Listed explicitly: a page's own openGraph would otherwise drop it.
+const OG_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: DEFAULT_TITLE };
+
+export function pageMeta({ title, description, path, noindex = false }: { title?: string; description: string; path: string; noindex?: boolean }): Metadata {
+  const full = title ? `${title} · ${SITE_NAME}` : DEFAULT_TITLE;
+  return {
+    ...(title ? { title } : {}),
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: path, title: full, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title: full, description, images: [OG_IMAGE.url] },
+    ...(noindex ? { robots: { index: false, follow: true } } : {}),
+  };
+}
+
+/** Schema.org JSON-LD, rendered as a <script> in the page body. */
+export function JsonLd({ data }: { data: object }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+}
+
+export const ORG_ID = `${COMPANY_URL}/#organization`;
+export const SOFTWARE_ID = `${SITE_URL}/#software`;
+
+export const softwareLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": ORG_ID,
+      name: "Ralvana",
+      url: COMPANY_URL,
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png`, width: 512, height: 512 },
+      email: SUPPORT_EMAIL,
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": SOFTWARE_ID,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      applicationCategory: "BusinessApplication",
+      applicationSubCategory: "Social media management",
+      operatingSystem: "Web",
+      image: `${SITE_URL}/opengraph-image`,
+      publisher: { "@id": ORG_ID },
+      featureList: ["Content calendar", "One composer for every network", "Automatic publishing", "Team approvals", "Analytics", "AI captions and hashtags", ...NETWORKS.map((n) => `Publish to ${n}`)],
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: `${SITE_URL}/pricing`, description: "Free monthly allowance, then pay only for the accounts, posts, AI credits and seats you use." },
+    },
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, publisher: { "@id": ORG_ID }, inLanguage: "en" },
+  ],
+};
+
+export function breadcrumbLd(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [{ name: "Home", path: "/" }, ...items].map((it, i) => ({ "@type": "ListItem", position: i + 1, name: it.name, item: `${SITE_URL}${it.path === "/" ? "" : it.path}` })),
+  };
+}
+
+export function faqLd(faqs: { q: string; a: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
+}

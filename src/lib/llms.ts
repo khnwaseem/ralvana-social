@@ -1,0 +1,80 @@
+// llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and crawlers.
+// llms-full.txt adds the full text of the key pages so a model can answer without crawling.
+// Only networks that are live or announced are named here.
+import { BLOG_LIVE, BLOG_PATH, COMPANY_URL, LIVE_PLATFORMS, NETWORKS, PLATFORMS, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "./site";
+
+const u = (p: string) => `${SITE_URL}${p}`;
+const ANNOUNCED = PLATFORMS.filter((p) => p.status === "soon").map((p) => p.name);
+
+export function llmsTxt() {
+  return `# Ralvana Social
+
+> ${SITE_DESCRIPTION}
+
+Ralvana Social is a social media planner and scheduler made by Ralvana (${COMPANY_URL}). Plan posts on one content calendar, write them once, adjust them per network, and Ralvana Social publishes them automatically at the scheduled time through each network's official API. It is for creators, small businesses, brands and agencies.
+
+- Publishes to: ${NETWORKS.join(", ")}.
+- Coming soon: ${ANNOUNCED.join(" and ")}.
+- Pricing: no fixed plans. A free allowance every month, then pay only for connected accounts, published posts, AI credits and team seats, with a monthly spending cap. Prices in INR, USD, AED and EUR. Enterprise contracts available.
+- Sign-in uses one Ralvana account at ralvana.com. The app itself is at ${u("/dashboard")} and needs an account.
+
+## Pages
+
+- [Home](${SITE_URL}): What Ralvana Social does, how it works, who it is for, and common questions.
+- [Features](${u("/features")}): Content calendar, composer, auto-posting, queue, team roles and approvals, analytics, AI help and exports.
+- [Pricing](${u("/pricing")}): Usage-based pricing, the free monthly allowance, a cost estimator, and Enterprise sales.
+${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, scheduling, content ideas and growth.\n` : ""}
+## Legal and support
+
+- [Privacy policy](${COMPANY_URL}/privacy)
+- [Terms of service](${COMPANY_URL}/terms)
+- [Data deletion](${COMPANY_URL}/data-deletion)
+- Contact: ${SUPPORT_EMAIL}
+
+## Optional
+
+- [Full text for AI assistants](${u("/llms-full.txt")})
+- [Ralvana company llms.txt](${COMPANY_URL}/llms.txt)
+- [Sitemap](${u("/sitemap.xml")})
+`;
+}
+
+export function llmsFullTxt(faqs: { q: string; a: string }[], features: { k: string; items: string[][] }[]) {
+  return `${llmsTxt()}
+---
+
+# Ralvana Social in detail
+
+## How it works
+
+1. Connect: link your social accounts with each network's own secure sign-in. Ralvana never sees or stores your social passwords.
+2. Plan: lay out your posts on the content calendar.
+3. Schedule: pick a time or let Ralvana suggest the best one.
+4. Auto-post: Ralvana publishes on time, retries if a network has a problem, and tracks results.
+
+## Supported networks
+
+${LIVE_PLATFORMS.map((p) => `- **${p.name}**: ${p.what}${p.note ? ` (${p.note}.)` : ""}`).join("\n")}
+
+Coming soon: ${ANNOUNCED.join(" and ")}. Several accounts of each network can be connected.
+
+## Features
+
+${features.map((g) => `### ${g.k}\n\n${g.items.map(([t, b]) => `- **${t}.** ${b}`).join("\n")}`).join("\n\n")}
+
+## Pricing
+
+There are no fixed plans. Every month includes a free allowance. After that you pay for connected accounts and team seats (charged by the day), published posts (cheaper as you post more), AI credits and video storage. A monthly spending cap keeps the bill predictable. Account types are Personal, Business and Enterprise. Enterprise customers get a yearly contract with their own rates, paid by invoice or purchase order. Each workspace has a prepaid wallet that can be recharged with Razorpay. Current prices: ${u("/pricing")}.
+
+## Frequently asked questions
+
+${faqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
+
+## Contact
+
+Email ${SUPPORT_EMAIL} for support, sales, privacy or data deletion requests.
+`;
+}
+
+export const textResponse = (body: string) =>
+  new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
