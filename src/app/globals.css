@@ -213,3 +213,5 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 .later li { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 600px) { .post-row { grid-template-columns: 56px minmax(0, 1fr); } .post-row .thumb { width: 56px; height: 56px; } .post-row > .stat { grid-column: 2; text-align: left !important; } }
 .gain { color: var(--teal-ink); font-weight: 600; } .loss { color: var(--danger); font-weight: 600; }
+/* Email confirmation bar (dashboard) */
+.verify-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border: 2px solid var(--rule); background: var(--amber-soft); color: var(--ink); padding: 14px 16px; margin-bottom: 24px; box-shadow: var(--shadow-sm); font-size: 14px; }

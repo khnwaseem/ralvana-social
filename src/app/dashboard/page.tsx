@@ -18,7 +18,7 @@ function Home() {
     <>
       <div className="page-h"><div className="stack" style={{ gap: 6 }}><span className="label">{current!.name}</span><h1>Hi, {user!.name.split(" ")[0]}</h1></div>
         <Link className="btn primary" href="/dashboard/compose">New post →</Link></div>
-      {params.get("welcome") && <p className="notice ok">Your account is ready. Connect your first social account to start planning.</p>}
+      {params.get("welcome") && user?.emailVerified && <p className="notice ok">Your account is ready. Connect your first social account to start planning.</p>}
       {params.get("joined") && <p className="notice ok">You joined your company&apos;s Enterprise workspace as a viewer. Ask a workspace admin for an editor seat.</p>}
       {error && <p className="error">{error}</p>}
 
