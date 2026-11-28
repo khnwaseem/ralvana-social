@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { accountUrl } from "@/lib/site";
+import { Platforms } from "@/components/Platforms";
 
 export const metadata: Metadata = { title: "Features", description: "Content calendar, one composer for every network, automatic publishing, approvals, AI help and reports." };
 
@@ -43,6 +44,7 @@ export default function Features() {
           <div className="cells">{g.items.map(([t, b]) => <div key={t}><h3>{t}</h3><p className="muted">{b}</p></div>)}</div>
         </section>
       ))}
+      <Platforms />
       <section className="wrap sec">
         <div className="cta">
           <div className="stack" style={{ gap: 8 }}><h2>Try it on your own accounts</h2><span style={{ color: "#E8ECFF" }}>Every month starts with a free allowance.</span></div>
