@@ -108,14 +108,16 @@ export default function Compose() {
         <div className="page-h"><h1>Compose</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>Connect an account first</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel, Pinterest or TikTok, then come back to write your first post.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel or Pinterest, then come back to write your first post.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts</Link>
         </div>
       </>
     );
   }
 
-  // With a video, only YouTube channels, Pinterest and TikTok accounts can be picked.
+  // With a video, only YouTube channels, Pinterest and (once switched on) TikTok accounts can be picked.
+  // TikTok is only mentioned when it can be connected on this server.
+  const videoTo = available?.tiktok ? "YouTube, Pinterest and TikTok" : "YouTube and Pinterest";
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
   const hasYT = picked.some((a) => a.network === "youtube");
@@ -166,7 +168,7 @@ export default function Compose() {
       const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
       if (others.length) {
         setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
-        setDropped(`Videos go to YouTube, Pinterest and TikTok only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
+        setDropped(`Videos go to ${videoTo} only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
       }
     } catch (e) { setError((e as Error).message); }
     finally { setProgress(null); }
@@ -235,7 +237,7 @@ export default function Compose() {
             {!accounts ? <p className="muted">Loading accounts…</p> : (
               <AccountPicker accounts={pickable} chosen={chosen} onChange={(ids) => { setChosen(ids); setDropped(""); }} />
             )}
-            {video && active.length > pickable.length && <small className="muted">Only YouTube channels, Pinterest and TikTok accounts are listed while a video is attached.</small>}
+            {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
           </fieldset>
 

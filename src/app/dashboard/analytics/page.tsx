@@ -141,7 +141,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or TikTok to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
           {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
             <div className="card stack" style={{ alignItems: "flex-start" }}>
               <h2>No numbers for these accounts</h2>
-              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or TikTok to see followers and engagement here.</p>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers and engagement here.</p>
               <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
             </div>
           ) : (<>
@@ -277,7 +277,7 @@ export default function AnalyticsPage() {
 
           <section className="card flat stack">
             <h2>Coming later: reach and impressions</h2>
-            <p className="muted">These need extra permissions from Meta, LinkedIn, YouTube, Pinterest and TikTok that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
+            <p className="muted">These need extra permissions from Meta, LinkedIn, YouTube and Pinterest that Ralvana Social will ask for in a later update. Until then, the numbers above come from the permissions you already gave.</p>
             <ul className="later">
               {data.later.map((l) => <li key={l.metric}><b>{l.metric}</b><span className="muted mono" style={{ fontSize: 12.5 }}>{l.permission}</span></li>)}
             </ul>
