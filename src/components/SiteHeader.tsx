@@ -17,8 +17,7 @@ export function SiteHeader() {
   const path = usePathname();
   const { user } = useAuth();
   return (
-    <header className="top" style={{ padding: 0 }}>
-      <div className="strip"><div className="wrap"><span>A RALVANA PRODUCT · ONE ACCOUNT FOR EVERY RALVANA APP</span><a href={COMPANY_URL}>ralvana.com →</a></div></div>
+    <header className="top">
       <div className="wrap">
         <Link href="/" className="brand"><Mark /> Ralvana <span className="accent">Social</span></Link>
         <nav className="main" aria-label="Website">
