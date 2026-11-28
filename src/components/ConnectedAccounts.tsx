@@ -3,15 +3,16 @@
 // linked to them connect in one Facebook login. LinkedIn connects a personal profile now, and
 // company Pages once LinkedIn approves the Community Management API. YouTube connects one channel per
 // Google sign-in, and Pinterest one account per sign-in. TikTok shows only once it's set up on the
-// server (it isn't yet: TikTok's developer site isn't reachable from India). Other networks follow.
+// server (it isn't yet: TikTok's developer site isn't reachable from India). Bluesky connects one account per
+// "Sign in with Bluesky" (on bsky.social, or the server of the handle typed). Other networks follow.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectPinterestUrl, connectTikTokUrl, connectYouTubeUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectPinterestUrl, connectTikTokUrl, connectYouTubeUrl, reconnectUrl, useAccounts, type SocialAccount } from "@/lib/social";
 
-const LATER = ["X", "Bluesky"];
+const LATER = ["X"];
 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
@@ -20,6 +21,10 @@ const expiringSoon = (a: SocialAccount) => !!a.expiresAt && new Date(a.expiresAt
 function Result() {
   const p = useSearchParams();
   const c = p.get("connect");
+  if (p.get("network") === "bluesky") {
+    if (c === "ok") return <p className="notice ok" role="status">Connected the Bluesky account {p.get("account") ?? ""}. To add another account, sign out of Bluesky on its sign-in page and connect again.</p>;
+    if (c === "cancelled") return <p className="notice" role="status">Bluesky connection cancelled. Nothing was changed.</p>;
+  }
   if (p.get("network") === "tiktok") {
     if (c === "ok") return <p className="notice ok" role="status">Connected the TikTok account {p.get("account") ?? ""}. To add another account, sign out of TikTok in this browser and connect again.</p>;
     if (c === "cancelled") return <p className="notice" role="status">TikTok connection cancelled. Nothing was changed.</p>;
@@ -57,6 +62,9 @@ export function ConnectedAccounts() {
   const hasMeta = !!accounts?.some((a) => a.network === "facebook" || a.network === "instagram");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
+  // Bluesky: a small form for an optional handle (empty = sign in on bsky.social).
+  const [bsky, setBsky] = useState(false);
+  const [handle, setHandle] = useState("");
 
   const disconnect = async (id: string, name: string) => {
     if (!window.confirm(`Disconnect ${name}? Scheduled posts to it won't go out.`)) return;
@@ -72,7 +80,7 @@ export function ConnectedAccounts() {
       <Result />
       {msg && <p className="notice ok" role="status">{msg}</p>}
       {error && <p className="error">{error}</p>}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to. Ralvana never sees your passwords.</p>
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""} Ralvana never sees your passwords.</p>
 
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
@@ -105,6 +113,7 @@ export function ConnectedAccounts() {
             <button className="btn" disabled title="Confirm your email first">Connect YouTube</button>
             <button className="btn" disabled title="Confirm your email first">Connect Pinterest</button>
             {available?.tiktok && <button className="btn" disabled title="Confirm your email first">Connect TikTok</button>}
+            {available?.bluesky && <button className="btn" disabled title="Confirm your email first">Connect Bluesky</button>}
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
@@ -124,9 +133,23 @@ export function ConnectedAccounts() {
             ? <a className="btn" href={connectPinterestUrl(w.id)}>{accounts?.some((a) => a.network === "pinterest") ? "Connect another Pinterest account" : "Connect Pinterest"}</a>
             : <button className="btn" disabled title="Coming soon">Pinterest</button>}
           {available?.tiktok && <a className="btn" href={connectTikTokUrl(w.id)}>{accounts?.some((a) => a.network === "tiktok") ? "Connect another TikTok account" : "Connect TikTok"}</a>}
+          {available?.bluesky && <button type="button" className="btn" aria-expanded={bsky} onClick={() => setBsky(!bsky)}>{accounts?.some((a) => a.network === "bluesky") ? "Connect another Bluesky account" : "Connect Bluesky"}</button>}
           {LATER.map((n) => <button key={n} className="btn" disabled title="Coming soon">{n}</button>)}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}
+      {allowed && verified && available?.bluesky && bsky && (
+        <form className="card stack" style={{ gap: 10, maxWidth: 520 }} onSubmit={(e) => { e.preventDefault(); window.location.href = connectBlueskyUrl(w.id, handle.trim()); }}>
+          <b>Connect Bluesky</b>
+          <label className="field" style={{ margin: 0 }}>Your Bluesky handle (optional)
+            <input className="input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="name.bsky.social" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
+            <small>Leave it empty to sign in on bsky.social. Type your handle if your account uses your own domain or another Bluesky server.</small>
+          </label>
+          <div className="row">
+            <button className="btn primary">Sign in with Bluesky</button>
+            <button type="button" className="btn" onClick={() => setBsky(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }
