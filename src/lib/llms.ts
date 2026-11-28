@@ -1,10 +1,10 @@
 // llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and crawlers.
 // llms-full.txt adds the full text of the key pages so a model can answer without crawling.
 // Only networks that are live or announced are named here.
-import { BLOG_LIVE, BLOG_PATH, COMPANY_URL, NETWORKS, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "./site";
+import { BLOG_LIVE, BLOG_PATH, COMPANY_URL, LIVE_PLATFORMS, NETWORKS, PLATFORMS, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "./site";
 
 const u = (p: string) => `${SITE_URL}${p}`;
-const ANNOUNCED = ["Bluesky", "X"];
+const ANNOUNCED = PLATFORMS.filter((p) => p.status === "soon").map((p) => p.name);
 
 export function llmsTxt() {
   return `# Ralvana Social
@@ -54,9 +54,9 @@ export function llmsFullTxt(faqs: { q: string; a: string }[], features: { k: str
 
 ## Supported networks
 
-${NETWORKS.map((n) => `- ${n}`).join("\n")}
+${LIVE_PLATFORMS.map((p) => `- **${p.name}**: ${p.what}${p.note ? ` (${p.note}.)` : ""}`).join("\n")}
 
-Coming soon: ${ANNOUNCED.join(" and ")}. Instagram needs a Business or Creator account; Facebook publishing is to Pages. Several accounts of each network can be connected.
+Coming soon: ${ANNOUNCED.join(" and ")}. Several accounts of each network can be connected.
 
 ## Features
 
@@ -68,7 +68,7 @@ There are no fixed plans. Every month includes a free allowance. After that you 
 
 ## Frequently asked questions
 
-${faqs.map((f) => `### ${f.q}\n\n${f.a.replace(/, X and TikTok are coming soon\./, " and X are coming soon.")}`).join("\n\n")}
+${faqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
 
 ## Contact
 

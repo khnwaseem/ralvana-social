@@ -1,7 +1,7 @@
 // Copy shared by the public pages and llms-full.txt / JSON-LD, so they always match.
 
 export const FAQS: { q: string; a: string }[] = [
-  { q: "Which social networks can I post to?", a: "Instagram (Business and Creator accounts), Facebook Pages, LinkedIn, YouTube and Pinterest today, and you can connect several accounts of each. Bluesky, X and TikTok are coming soon." },
+  { q: "Which social networks can I post to?", a: "Facebook Pages, Instagram business and creator accounts, LinkedIn profiles, YouTube channels and Pinterest today. LinkedIn company Pages, Bluesky and X are coming soon. You can connect several accounts of each." },
   { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
   { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
   { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
