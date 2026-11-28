@@ -141,7 +141,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or Bluesky to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
           {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
             <div className="card stack" style={{ alignItems: "flex-start" }}>
               <h2>No numbers for these accounts</h2>
-              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel or a Pinterest business account to see followers and engagement here.</p>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account or Bluesky to see followers and engagement here.</p>
               <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
             </div>
           ) : (<>
@@ -194,7 +194,7 @@ export default function AnalyticsPage() {
               note={videoNames && hasSaves ? `${videoNames} video views and Pinterest impressions, last ${days} days` : hasSaves ? `How often your Pins were seen, last ${days} days` : `Views of ${videoNames} videos from the last ${days} days`} />}
             {hasSaves && <Stat label="Saves" value={n(saves)} note={`Pinterest saves; ${n(clicks)} clicks`} />}
             <Stat label="Posts" value={n(postCount)} note={`In the last ${days} days`} />
-            <Stat label="Engagement" value={n(engagement)} note={[ok.every((a) => a.network === "pinterest") ? "" : hasFb ? "Reactions, likes, comments and shares" : hasTT ? "Likes, comments and shares" : "Likes and comments", hasSaves ? "Pinterest saves and clicks" : ""].filter(Boolean).join("; ")} />
+            <Stat label="Engagement" value={n(engagement)} note={[ok.every((a) => a.network === "pinterest") ? "" : hasFb ? "Reactions, likes, comments and shares" : hasTT || ok.some((a) => a.network === "bluesky") ? "Likes, comments and shares" : "Likes and comments", hasSaves ? "Pinterest saves and clicks" : ""].filter(Boolean).join("; ")} />
             <Stat label="Per post" value={postCount ? (Math.round((engagement / postCount) * 10) / 10).toLocaleString() : "–"}
               note={followers && postCount ? `${(Math.round((engagement / postCount / followers) * 10000) / 100).toLocaleString()}% of followers engage per post` : "Average engagement"} />
           </section>
@@ -218,7 +218,7 @@ export default function AnalyticsPage() {
                       <td className="num">{n(a.totals?.posts)}</td>
                       <td className="num">{n(a.totals?.likes)}</td>
                       <td className="num">{n(a.totals?.comments)}</td>
-                      <td className="num">{a.network !== "facebook" && a.network !== "tiktok" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
+                      <td className="num">{a.network !== "facebook" && a.network !== "tiktok" && a.network !== "bluesky" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
                       {hasSaves && <td className="num">{a.totals?.saves != null ? n(a.totals.saves) : <span className="muted">n/a</span>}</td>}
                       {hasViews && <td className="num">{a.totals?.views != null ? n(a.totals.views) : <span className="muted">n/a</span>}</td>}
                       <td className="num">{a.totals ? a.totals.perPost.toLocaleString() : "–"}</td>

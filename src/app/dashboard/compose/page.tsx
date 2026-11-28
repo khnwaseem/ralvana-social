@@ -4,6 +4,7 @@
 // YouTube channels and Pinterest only; YouTube adds a title, privacy, "made for kids", Short, and an
 // optional thumbnail. Pinterest needs a board per account, with an optional Pin title, link and alt text.
 // TikTok takes a video or a photo, posted directly or sent as a draft (see components/TikTokSettings).
+// Bluesky takes up to 300 characters with one image or one video (up to 100 MB), with optional alt text.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import {
-  NETWORK_LABEL, PIN_TITLE_MAX, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, type Board, type Post, type Privacy, type TikTokOptions,
 } from "@/lib/social";
 
@@ -25,6 +26,8 @@ type Video = { id: string; name: string; bytes: number; preview: string; width: 
 const pinterestVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 /** TikTok takes MP4, MOV and WebM videos. */
 const tiktokVideo = (name: string) => /\.(mp4|m4v|mov|webm)$/i.test(name);
+/** Bluesky takes MP4, MOV, WebM and MPEG videos. */
+const blueskyVideo = (name: string) => /\.(mp4|m4v|mov|webm|mpe?g)$/i.test(name);
 const TT_START: TikTokOptions = { mode: "direct", title: "", privacy: {}, allowComment: false, allowDuet: false, allowStitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
@@ -66,6 +69,7 @@ export default function Compose() {
   // TikTok: each account's current posting options (read fresh whenever it's ticked), and the choices.
   const [creators, setCreators] = useState<Record<string, CreatorState>>({});
   const [tt, setTt] = useState<TikTokOptions>(TT_START);
+  const [bsAlt, setBsAlt] = useState("");
 
   // Load the boards of each Pinterest account as soon as it's ticked (once).
   const pinIds = useMemo(() => (accounts ?? []).filter((a) => a.network === "pinterest" && chosen.includes(a.id)).map((a) => a.id), [accounts, chosen]);
@@ -108,16 +112,17 @@ export default function Compose() {
         <div className="page-h"><h1>Compose</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>Connect an account first</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel or Pinterest, then come back to write your first post.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel, Pinterest or Bluesky, then come back to write your first post.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts</Link>
         </div>
       </>
     );
   }
 
-  // With a video, only YouTube channels, Pinterest and (once switched on) TikTok accounts can be picked.
-  // TikTok is only mentioned when it can be connected on this server.
-  const videoTo = available?.tiktok ? "YouTube, Pinterest and TikTok" : "YouTube and Pinterest";
+  // With a video, only YouTube channels, Pinterest, Bluesky and (once switched on) TikTok accounts can be picked.
+  // TikTok and Bluesky are only mentioned when they can be connected on this server.
+  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : [])];
+  const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
   const hasYT = picked.some((a) => a.network === "youtube");
@@ -126,6 +131,10 @@ export default function Compose() {
   const toks = picked.filter((a) => a.network === "tiktok");
   const hasTT = toks.length > 0;
   const needsTTMedia = hasTT && !image && !video;
+  const hasBS = picked.some((a) => a.network === "bluesky");
+  const badBSVideo = hasBS && !!video && !blueskyVideo(video.name);
+  const bigBSVideo = hasBS && !!video && video.bytes > BLUESKY_VIDEO_MAX;
+  const longBSVideo = hasBS && !!video && video.seconds > 180;
   const badTTVideo = hasTT && !!video && !tiktokVideo(video.name);
   const ttProblem = hasTT && !needsTTMedia ? tiktokProblem(tt, toks, creators, { audited: !!available?.tiktokAudited, videoSeconds: video?.seconds || null }) : "";
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
@@ -141,7 +150,7 @@ export default function Compose() {
   const needsBoard = pins.some((a) => !pinBoard(a.id));
   const badPinVideo = hasPin && !!video && !pinterestVideo(video.name);
   const badLink = !!pinLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(pinLink.trim());
-  const tooLong = picked.find((a) => text.length > LIMIT[a.network]);
+  const tooLong = picked.find((a) => textLength(text, a.network) > LIMIT[a.network]);
   const looksShort = !!video && video.width > 0 && video.height >= video.width && video.seconds > 0 && video.seconds <= 180;
   const uploadingVideo = progress !== null;
   // What the video adds to the bill: its size (whole MB) on each channel, priced per GB above the month's free GBs.
@@ -198,6 +207,7 @@ export default function Compose() {
             boards: Object.fromEntries(pins.map((a) => { const b = pinBoard(a.id)!; return [a.id, { id: b.id, name: b.name }]; })),
           },
         } : {}),
+        ...(hasBS && bsAlt.trim() && (image || video) ? { bluesky: { altText: bsAlt.trim() } } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
@@ -220,7 +230,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -241,9 +251,9 @@ export default function Compose() {
             {dropped && <p className="notice" role="status">{dropped}</p>}
           </fieldset>
 
-          {(hasYT || video || hasPin || hasTT) && (
+          {(hasYT || video || hasPin || hasTT || hasBS) && (
             <div className="stack" style={{ gap: 8 }}>
-              <span className="label">{hasYT && !hasPin && !hasTT ? "Video for YouTube" : hasPin && !hasYT && !hasTT ? "Video for Pinterest (optional)" : hasTT && !hasYT && !hasPin ? "Video for TikTok (or add a photo below)" : "Video"}</span>
+              <span className="label">{hasYT && !hasPin && !hasTT ? "Video for YouTube" : hasPin && !hasYT && !hasTT ? "Video for Pinterest (optional)" : hasTT && !hasYT && !hasPin && !hasBS ? "Video for TikTok (or add a photo below)" : hasBS && !hasYT && !hasPin && !hasTT ? "Video for Bluesky (optional)" : "Video"}</span>
               {video ? (
                 <div className="row">
                   <video src={video.preview} muted playsInline style={{ width: 160, height: 90, objectFit: "cover", border: "2px solid var(--rule)", background: "#000" }} />
@@ -271,6 +281,10 @@ export default function Compose() {
                 </p>
               )}
               <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>
+              {hasBS && <small className="muted">Bluesky takes videos up to 3 minutes and 100 MB, and the Bluesky account needs a confirmed email to post videos.</small>}
+              {badBSVideo && <p className="notice" style={{ margin: 0 }}>Bluesky takes MP4, MOV, WebM and MPEG videos only. Untick Bluesky or use an MP4 version of this video.</p>}
+              {bigBSVideo && <p className="notice" style={{ margin: 0 }}>This video is over Bluesky&apos;s 100 MB limit. Untick Bluesky or use a smaller version.</p>}
+              {longBSVideo && !bigBSVideo && <p className="notice" style={{ margin: 0 }}>This video is longer than 3 minutes, which Bluesky doesn&apos;t accept. Untick Bluesky or use a shorter version.</p>}
               {badTTVideo && <p className="notice" style={{ margin: 0 }}>TikTok takes MP4, MOV and WebM videos only. Untick TikTok or use an MP4 version of this video.</p>}
               {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
@@ -358,7 +372,7 @@ export default function Compose() {
 
           <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
-            <small>{text.length.toLocaleString()} characters{(() => {
+            <small>{textLength(text, hasBS ? "bluesky" : undefined).toLocaleString()} characters{(() => {
               const tight = picked.reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
@@ -376,11 +390,17 @@ export default function Compose() {
             )}
             <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
-              : video && !hasPin ? "TikTok picks the cover from the video, so an image isn't needed."
+              : video && !hasPin ? `${[hasTT && "TikTok", hasBS && "Bluesky"].filter(Boolean).join(" and ") || "The network"} picks the cover from the video, so an image isn't needed.`
               : video ? `JPEG or PNG. Pinterest shows it before the video plays; without one, Pinterest picks a frame.${hasTT ? " TikTok picks its cover from the video." : ""}`
               : hasPin && picked.length === pins.length ? "JPEG or PNG. Tall images (2:3) do best on Pinterest; we keep them between 4:5 and 1.91:1 so they suit other networks too."
               : "JPEG or PNG. We fit it to Instagram's shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too."}</small>
           </div>
+
+          {hasBS && (image || video) && (
+            <label className="field">Alt text for Bluesky (optional)
+              <input className="input" value={bsAlt} maxLength={BLUESKY_ALT_MAX} onChange={(e) => setBsAlt(e.target.value)} placeholder={`Describe the ${video ? "video" : "image"} for people who can't see it`} />
+            </label>
+          )}
 
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
             <legend className="label" style={{ marginBottom: 8 }}>When</legend>
@@ -403,7 +423,7 @@ export default function Compose() {
           {error && <p className="error" role="alert">{error}</p>}
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>

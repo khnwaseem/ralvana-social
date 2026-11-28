@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, ApiError, api } from "./api";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky";
 export type SocialAccount = {
   id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
@@ -21,6 +21,8 @@ export type Available = {
   pinterest?: boolean; pinterestSandbox?: boolean;
   /** TikTok can be connected; audited: TikTok has approved Ralvana's posting, so posts can be public. */
   tiktok?: boolean; tiktokAudited?: boolean;
+  /** Bluesky can be connected ("Sign in with Bluesky"). */
+  bluesky?: boolean;
 };
 export type TikTokPrivacy = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY";
 export const TIKTOK_PRIVACY_LABEL: Record<TikTokPrivacy, string> = {
@@ -52,16 +54,27 @@ export type Target = {
 export type Post = {
   id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
+  bluesky?: { altText: string } | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok" };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200 };
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300 };
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
 /** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok"];
+export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky"];
+/** Bluesky videos: up to 100 MB (and 3 minutes). */
+export const BLUESKY_VIDEO_MAX = 100 * 1024 * 1024;
+export const BLUESKY_ALT_MAX = 2000;
+/** Characters as a network counts them. Bluesky counts what people see (an emoji is one). */
+export function textLength(text: string, network?: Network) {
+  if (network !== "bluesky") return text.length;
+  let n = 0;
+  for (const _ of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) n++;
+  return n;
+}
 /** How an account is shown in lists: Instagram by @handle, everything else by name. */
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
 /** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
@@ -82,9 +95,12 @@ export const connectYouTubeUrl = (workspaceId: string) => `${API_BASE}/social/co
 export const connectPinterestUrl = (workspaceId: string) => `${API_BASE}/social/connect/pinterest?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** The API sends the person to TikTok to allow access. */
 export const connectTikTokUrl = (workspaceId: string) => `${API_BASE}/social/connect/tiktok?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** The API sends the person to Bluesky's sign-in: bsky.social, or the server of the handle they typed. */
+export const connectBlueskyUrl = (workspaceId: string, handle = "") =>
+  `${API_BASE}/social/connect/bluesky?workspaceId=${encodeURIComponent(workspaceId)}${handle ? `&handle=${encodeURIComponent(handle)}` : ""}`;
 /** Where "Reconnect" goes for an account. */
-export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind"> & { username?: string }) =>
+  a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);
