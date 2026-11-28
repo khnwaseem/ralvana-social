@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { accountUrl } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Features", description: "Content calendar, one composer for every network, automatic publishing, approvals, AI help and reports." };
 
@@ -45,7 +46,7 @@ export default function Features() {
       <section className="wrap sec">
         <div className="cta">
           <div className="stack" style={{ gap: 8 }}><h2>Try it on your own accounts</h2><span style={{ color: "#E8ECFF" }}>Every month starts with a free allowance.</span></div>
-          <div className="row"><Link className="btn lg" href="/signup">Start free →</Link></div>
+          <div className="row"><a className="btn lg" href={accountUrl("signup")}>Start free →</a></div>
         </div>
       </section>
     </>

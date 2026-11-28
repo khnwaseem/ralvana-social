@@ -28,7 +28,6 @@ export function SiteHeader() {
           <ThemeToggle />
           {user ? <Link className="btn primary" href="/dashboard">Open dashboard →</Link> : (
             <>
-              <a className="btn" href={accountUrl("login")}>Sign in</a>
               <a className="btn primary" href={accountUrl("signup")}>Start free →</a>
             </>
           )}

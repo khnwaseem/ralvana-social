@@ -10,7 +10,6 @@ export const NETWORKS = ["Instagram", "Facebook", "LinkedIn", "X", "YouTube", "T
 export const ACCOUNT_URL = (process.env.NEXT_PUBLIC_ACCOUNT_URL ?? COMPANY_URL).replace(/\/$/, "");
 /** ralvana.com/login or /signup, returning to `path` on this site. Extra params (type, currency) pass through. */
 export function accountUrl(page: "login" | "signup", path = "/dashboard", extra: Record<string, string> = {}) {
-  const here = typeof window !== "undefined" ? window.location.origin : SITE_URL;
-  const q = new URLSearchParams({ ...extra, next: `${here}${path.startsWith("/") ? path : "/dashboard"}`, product: "social" });
+  const q = new URLSearchParams({ ...extra, next: `${SITE_URL}${path.startsWith("/") ? path : "/dashboard"}`, product: "social" });
   return `${ACCOUNT_URL}/${page}?${q}`;
 }

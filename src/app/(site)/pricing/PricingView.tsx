@@ -8,6 +8,7 @@ import { CURRENCY_CODES, CURRENCIES, type Currency, money } from "@/lib/money";
 import { estimate } from "@/lib/quote";
 import { TYPE_LABEL, UNIT_KEYS, type Pricing, type Unit } from "@/lib/types";
 import { SalesForm } from "@/components/SalesForm";
+import { accountUrl } from "@/lib/site";
 
 const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50 };
 const START: Record<Unit, number> = { account: 6, post: 120, ai_credit: 200, seat: 3 };
@@ -64,7 +65,7 @@ export function PricingView() {
                       ))}
                     </div>
                     <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>{x.features.filter(Boolean).map((f) => <li key={f}>{f}</li>)}</ul>
-                    <div style={{ marginTop: "auto" }}><Link className={`btn ${k === "business" ? "" : "primary"}`} href={`/signup?type=${k}&currency=${cur}`}>Start {x.label} free →</Link></div>
+                    <div style={{ marginTop: "auto" }}><a className={`btn ${k === "business" ? "" : "primary"}`} href={accountUrl("signup", "/dashboard", { type: k, currency: cur })}>Start {x.label} free →</a></div>
                   </div>
                 );
               })}
