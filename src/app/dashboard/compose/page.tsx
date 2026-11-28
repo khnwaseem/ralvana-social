@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AccountPicker } from "@/components/AccountPicker";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -29,7 +30,6 @@ export default function Compose() {
   const [error, setError] = useState("");
   const [done, setDone] = useState<Post | null>(null);
 
-  useEffect(() => { if (accounts && !chosen.length) setChosen(active.map((a) => a.id)); }, [accounts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.preview); }, [image]);
 
   if (!canPost(w.role)) return <><div className="page-h"><h1>Compose</h1></div><p className="notice">You are a {w.role}. Ask an admin for an editor seat to create posts.</p></>;
@@ -49,7 +49,6 @@ export default function Compose() {
   const picked = active.filter((a) => chosen.includes(a.id));
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
   const tooLong = picked.find((a) => text.length > LIMIT[a.network]);
-  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
   const onFile = async (f?: File) => {
     if (!f) return;
@@ -66,7 +65,7 @@ export default function Compose() {
     e.preventDefault();
     setError(""); setBusy(true);
     try {
-      const body = { text, mediaIds: image ? [image.id] : [], accountIds: chosen, scheduledAt: when === "later" ? new Date(at).toISOString() : "" };
+      const body = { text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "" };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       setDone(r.post);
       if (r.post.status === "scheduled" && when === "later") router.push("/dashboard/queue?scheduled=1");
@@ -101,15 +100,7 @@ export default function Compose() {
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
             <legend className="label" style={{ marginBottom: 8 }}>Post to</legend>
             {!accounts ? <p className="muted">Loading accounts…</p> : (
-              <div className="pick">
-                {active.map((a) => (
-                  <label key={a.id}>
-                    <input type="checkbox" checked={chosen.includes(a.id)} onChange={() => toggle(a.id)} />
-                    <Avatar src={a.pictureUrl} name={a.name} size={28} />
-                    <span>{a.network === "instagram" && a.username ? `@${a.username}` : a.name}<span className="muted" style={{ fontWeight: 500 }}> · {NETWORK_LABEL[a.network]}</span></span>
-                  </label>
-                ))}
-              </div>
+              <AccountPicker accounts={active} chosen={chosen} onChange={setChosen} />
             )}
           </fieldset>
 
@@ -145,7 +136,7 @@ export default function Compose() {
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
             <button className="btn primary lg" disabled={busy || uploading || !picked.length || needsImage || !!tooLong || (!text.trim() && !image)}>
-              {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : "Schedule post"}
+              {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
         </div>
