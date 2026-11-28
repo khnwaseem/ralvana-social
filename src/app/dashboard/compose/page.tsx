@@ -3,24 +3,29 @@
 // a video for YouTube and Pinterest), post now or schedule. Nothing is picked at first. A video goes to
 // YouTube channels and Pinterest only; YouTube adds a title, privacy, "made for kids", Short, and an
 // optional thumbnail. Pinterest needs a board per account, with an optional Pin title, link and alt text.
+// TikTok takes a video or a photo, posted directly or sent as a draft (see components/TikTokSettings).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
+import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import {
-  NETWORK_LABEL, PIN_TITLE_MAX, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
-  uploadImage, uploadVideo, useAccounts, type Board, type Post, type Privacy,
+  NETWORK_LABEL, PIN_TITLE_MAX, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  uploadImage, uploadVideo, useAccounts, type Board, type Post, type Privacy, type TikTokOptions,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
 /** Pinterest takes MP4 and MOV videos. */
 const pinterestVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
+/** TikTok takes MP4, MOV and WebM videos. */
+const tiktokVideo = (name: string) => /\.(mp4|m4v|mov|webm)$/i.test(name);
+const TT_START: TikTokOptions = { mode: "direct", title: "", privacy: {}, allowComment: false, allowDuet: false, allowStitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
 const fmtLength = (s: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
@@ -58,6 +63,9 @@ export default function Compose() {
   const [pinTitle, setPinTitle] = useState("");
   const [pinLink, setPinLink] = useState("");
   const [pinAlt, setPinAlt] = useState("");
+  // TikTok: each account's current posting options (read fresh whenever it's ticked), and the choices.
+  const [creators, setCreators] = useState<Record<string, CreatorState>>({});
+  const [tt, setTt] = useState<TikTokOptions>(TT_START);
 
   // Load the boards of each Pinterest account as soon as it's ticked (once).
   const pinIds = useMemo(() => (accounts ?? []).filter((a) => a.network === "pinterest" && chosen.includes(a.id)).map((a) => a.id), [accounts, chosen]);
@@ -74,6 +82,21 @@ export default function Compose() {
     }
   }, [pinIds, boards, w.id]);
 
+  // TikTok asks apps to read the creator's settings each time the post page shows them: on every tick.
+  const ttIds = useMemo(() => (accounts ?? []).filter((a) => a.network === "tiktok" && chosen.includes(a.id)).map((a) => a.id), [accounts, chosen]);
+  useEffect(() => {
+    for (const id of ttIds) {
+      if (id in creators) continue;
+      setCreators((c) => ({ ...c, [id]: null }));
+      tiktokCreator(w.id, id)
+        .then((r) => setCreators((c) => ({ ...c, [id]: r.creator })))
+        .catch((e) => setCreators((c) => ({ ...c, [id]: (e as Error).message })));
+    }
+    // Unticked: forget it, so ticking again reads it fresh.
+    const gone = Object.keys(creators).filter((id) => !ttIds.includes(id) && creators[id] !== null);
+    if (gone.length) setCreators((c) => Object.fromEntries(Object.entries(c).filter(([id]) => !gone.includes(id))));
+  }, [ttIds, creators, w.id]);
+
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.preview); }, [image]);
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.preview); }, [video]);
 
@@ -85,19 +108,26 @@ export default function Compose() {
         <div className="page-h"><h1>Compose</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>Connect an account first</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile or a YouTube channel, then come back to write your first post.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel or Pinterest, then come back to write your first post.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts</Link>
         </div>
       </>
     );
   }
 
-  // With a video, only YouTube channels and Pinterest accounts can be picked.
+  // With a video, only YouTube channels, Pinterest and (once switched on) TikTok accounts can be picked.
+  // TikTok is only mentioned when it can be connected on this server.
+  const videoTo = available?.tiktok ? "YouTube, Pinterest and TikTok" : "YouTube and Pinterest";
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
   const hasYT = picked.some((a) => a.network === "youtube");
   const pins = picked.filter((a) => a.network === "pinterest");
   const hasPin = pins.length > 0;
+  const toks = picked.filter((a) => a.network === "tiktok");
+  const hasTT = toks.length > 0;
+  const needsTTMedia = hasTT && !image && !video;
+  const badTTVideo = hasTT && !!video && !tiktokVideo(video.name);
+  const ttProblem = hasTT && !needsTTMedia ? tiktokProblem(tt, toks, creators, { audited: !!available?.tiktokAudited, videoSeconds: video?.seconds || null }) : "";
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
   const needsVideo = hasYT && !video;
   const needsTitle = hasYT && !!video && !title.trim();
@@ -138,7 +168,7 @@ export default function Compose() {
       const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
       if (others.length) {
         setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
-        setDropped(`Videos go to YouTube and Pinterest only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
+        setDropped(`Videos go to ${videoTo} only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
       }
     } catch (e) { setError((e as Error).message); }
     finally { setProgress(null); }
@@ -168,6 +198,7 @@ export default function Compose() {
             boards: Object.fromEntries(pins.map((a) => { const b = pinBoard(a.id)!; return [a.id, { id: b.id, name: b.name }]; })),
           },
         } : {}),
+        ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       setDone(r.post);
@@ -186,10 +217,10 @@ export default function Compose() {
             <div key={t.accountId} className="row between">
               <span><b>{t.name}</b> <span className="muted">· {NETWORK_LABEL[t.network]}</span></span>
               {t.status === "published" ? <a className="btn sm" href={t.url} target="_blank" rel="noopener noreferrer">View on {NETWORK_LABEL[t.network]} ↗</a>
-                : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : "Uploading…") : t.error}</span>}
+                : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -206,13 +237,13 @@ export default function Compose() {
             {!accounts ? <p className="muted">Loading accounts…</p> : (
               <AccountPicker accounts={pickable} chosen={chosen} onChange={(ids) => { setChosen(ids); setDropped(""); }} />
             )}
-            {video && active.length > pickable.length && <small className="muted">Only YouTube channels and Pinterest accounts are listed while a video is attached.</small>}
+            {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
           </fieldset>
 
-          {(hasYT || video || hasPin) && (
+          {(hasYT || video || hasPin || hasTT) && (
             <div className="stack" style={{ gap: 8 }}>
-              <span className="label">{hasYT && !hasPin ? "Video for YouTube" : hasPin && !hasYT ? "Video for Pinterest (optional)" : "Video"}</span>
+              <span className="label">{hasYT && !hasPin && !hasTT ? "Video for YouTube" : hasPin && !hasYT && !hasTT ? "Video for Pinterest (optional)" : hasTT && !hasYT && !hasPin ? "Video for TikTok (or add a photo below)" : "Video"}</span>
               {video ? (
                 <div className="row">
                   <video src={video.preview} muted playsInline style={{ width: 160, height: 90, objectFit: "cover", border: "2px solid var(--rule)", background: "#000" }} />
@@ -240,6 +271,7 @@ export default function Compose() {
                 </p>
               )}
               <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>
+              {badTTVideo && <p className="notice" style={{ margin: 0 }}>TikTok takes MP4, MOV and WebM videos only. Untick TikTok or use an MP4 version of this video.</p>}
               {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
           )}
@@ -320,7 +352,11 @@ export default function Compose() {
             </div>
           )}
 
-          <label className="field">{hasYT || hasPin ? "Description" : "Text"}
+          {hasTT && (
+            <TikTokSettings accounts={toks} creators={creators} options={tt} onChange={setTt} audited={!!available?.tiktokAudited} photo={!video} />
+          )}
+
+          <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{text.length.toLocaleString()} characters{(() => {
               const tight = picked.reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
@@ -340,7 +376,8 @@ export default function Compose() {
             )}
             <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
-              : video ? "JPEG or PNG. Pinterest shows it before the video plays; without one, Pinterest picks a frame."
+              : video && !hasPin ? "TikTok picks the cover from the video, so an image isn't needed."
+              : video ? `JPEG or PNG. Pinterest shows it before the video plays; without one, Pinterest picks a frame.${hasTT ? " TikTok picks its cover from the video." : ""}`
               : hasPin && picked.length === pins.length ? "JPEG or PNG. Tall images (2:3) do best on Pinterest; we keep them between 4:5 and 1.91:1 so they suit other networks too."
               : "JPEG or PNG. We fit it to Instagram's shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too."}</small>
           </div>
@@ -358,12 +395,15 @@ export default function Compose() {
           {needsVideo && !uploadingVideo && <p className="notice">YouTube posts need a video.</p>}
           {needsTitle && <p className="notice">Give the video a title.</p>}
           {needsPinMedia && <p className="notice">Pins need an image or a video.</p>}
+          {needsTTMedia && <p className="notice">TikTok posts need a video or a photo.</p>}
+          {ttProblem && <p className="notice">{ttProblem}</p>}
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
           {error && <p className="error" role="alert">{error}</p>}
+          {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -377,6 +417,7 @@ export default function Compose() {
               : image && <img className="media" src={image.preview} alt="" />}
             {video && hasYT && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
             {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
+            {hasTT && !video && tt.title && <p><b>{tt.title}</b></p>}
             <p>{text || <span className="muted">{video ? "Your description appears here." : "Your text appears here."}</span>}</p>
           </div>
         </aside>

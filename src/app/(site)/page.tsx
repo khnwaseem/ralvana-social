@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
-import { NETWORKS } from "@/lib/site";
+import { COMING_SOON, NETWORKS } from "@/lib/site";
 import { accountUrl } from "@/lib/site";
 
 // The week preview in the hero. Illustration only.
@@ -8,9 +8,9 @@ const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dar
   { d: "MON", posts: [{ t: "LinkedIn update", c: "teal" }] },
   { d: "TUE", posts: [{ t: "Reel · Instagram", c: "blue" }] },
   { d: "WED", posts: [] },
-  { d: "THU", posts: [{ t: "Sale teaser", c: "dark" }, { t: "X thread", c: "blue" }] },
+  { d: "THU", posts: [{ t: "Sale teaser", c: "dark" }, { t: "YouTube Short", c: "blue" }] },
   { d: "FRI", posts: [{ t: "Needs approval", c: "amber" }] },
-  { d: "SAT", posts: [{ t: "TikTok", c: "blue" }] },
+  { d: "SAT", posts: [{ t: "Pinterest Pin", c: "blue" }] },
   { d: "SUN", posts: [{ t: "Recap", c: "blue" }] },
 ];
 const PILLARS = [
@@ -25,7 +25,7 @@ const STEPS = [
   { n: "4", t: "Auto-post", b: "Ralvana publishes on time and tracks results.", c: "var(--teal)" },
 ];
 const FAQS = [
-  { q: "Which social networks can I post to?", a: "Instagram, Facebook, LinkedIn, X, YouTube, TikTok, Pinterest and Threads. You can connect several accounts of each." },
+  { q: "Which social networks can I post to?", a: "Instagram (Business and Creator accounts), Facebook Pages, LinkedIn, YouTube and Pinterest today, and you can connect several accounts of each. Bluesky, X and TikTok are coming soon." },
   { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
   { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
   { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
@@ -43,10 +43,10 @@ export default function Home() {
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest and more, right on time.</p>
+          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube and Pinterest, right on time.</p>
           <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
-            {["Free monthly allowance", "8 networks", "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
+            {["Free monthly allowance", `${NETWORKS.length} networks`, "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
           </div>
         </div>
         <div aria-hidden="true" style={{ border: "2px solid var(--rule)", boxShadow: "10px 10px 0 var(--rule)", background: "var(--paper)" }}>
@@ -71,6 +71,7 @@ export default function Home() {
         <div className="wrap row" style={{ gap: 0 }}>
           <span className="label" style={{ padding: "18px 24px 18px 0" }}>Publishes to</span>
           {NETWORKS.map((n) => <span key={n} style={{ padding: "18px 20px", borderLeft: "1px solid var(--line)", fontFamily: "var(--display)", fontWeight: 700 }}>{n}</span>)}
+          <span className="muted" style={{ padding: "18px 20px", borderLeft: "1px solid var(--line)", fontSize: 14 }}>Coming soon: {COMING_SOON.join(", ")}</span>
         </div>
       </section>
 

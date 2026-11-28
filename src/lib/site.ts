@@ -1,9 +1,11 @@
 export const SITE_NAME = "Ralvana Social";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://social.ralvana.com";
 export const COMPANY_URL = "https://ralvana.com";
-export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest and more, right on time.";
+export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube and Pinterest, right on time.";
 // Networks we publish to through each network's official API and sign-in.
-export const NETWORKS = ["Instagram", "Facebook", "LinkedIn", "X", "YouTube", "TikTok", "Pinterest", "Threads"];
+export const NETWORKS = ["Instagram", "Facebook", "LinkedIn", "YouTube", "Pinterest"];
+// Being built; shown as "coming soon", never as available.
+export const COMING_SOON = ["Bluesky", "X", "TikTok"];
 
 // Sign-in and sign-up live on ralvana.com for every Ralvana product. They send people back to
 // `next` afterwards, and the session cookie on .ralvana.com signs them in here too.
