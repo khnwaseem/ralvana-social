@@ -35,3 +35,7 @@ The backend must allow this origin (it does for localhost:3002 in development).
 - **Enterprise** is a signed contract set up in the admin panel. Its workspaces show contract usage and have no cap; sign-ups on the company's verified email domain join its workspace as viewers.
 
 Prices are never in this code: they come from the versioned price book the team edits in ralvana-admin.
+
+## Deploy
+
+Cloud Run in asia-south1, built by `cloudbuild.yaml` (`gcloud builds submit --config cloudbuild.yaml --region=asia-south1`). The full guide for all four apps, domains included, is [DEPLOY.md in ralvana-backend](https://github.com/khnwaseem/ralvana-backend/blob/main/DEPLOY.md).
