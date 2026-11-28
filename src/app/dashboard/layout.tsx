@@ -7,6 +7,8 @@ import { Mark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { TYPE_LABEL } from "@/lib/types";
+import { accountUrl } from "@/lib/site";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -22,7 +24,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const { user, workspaces, current, choose, refresh } = useAuth();
 
-  useEffect(() => { if (user === null) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [user, path, router]);
+  useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
 
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
@@ -39,7 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <nav aria-label="Dashboard">{NAV.map((n) => <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>)}</nav>
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
           <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
-          <button className="btn sm" onClick={signOut}>Sign out</button>
+          <div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={signOut}>Sign out</button></div>
         </div>
       </aside>
       <main className="content">

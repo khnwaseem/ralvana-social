@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
 import { NETWORKS } from "@/lib/site";
+import { accountUrl } from "@/lib/site";
 
 // The week preview in the hero. Illustration only.
 const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dark" }[] }[] = [
@@ -43,7 +44,7 @@ export default function Home() {
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
           <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Threads and more, right on time.</p>
-          <div className="row"><Link className="btn lg primary" href="/signup">Start free →</Link><a className="btn lg" href="#how">See how it works</a></div>
+          <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
             {["Free monthly allowance", "8 networks", "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
           </div>
@@ -103,7 +104,7 @@ export default function Home() {
       <section className="wrap sec">
         <div className="cta">
           <div className="stack" style={{ gap: 8 }}><h2>Your next month of posts,<br />planned this afternoon.</h2><span style={{ color: "#E8ECFF" }}>Free to start, then pay only for what you post. Connect your accounts in two minutes.</span></div>
-          <Link className="btn lg" href="/signup">Start free →</Link>
+          <a className="btn lg" href={accountUrl("signup")}>Start free →</a>
         </div>
       </section>
     </>

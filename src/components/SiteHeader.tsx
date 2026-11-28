@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Mark } from "./Logo";
 import { useAuth } from "@/lib/auth";
-import { COMPANY_URL } from "@/lib/site";
+import { ThemeToggle } from "./ThemeToggle";
+import { accountUrl, COMPANY_URL } from "@/lib/site";
 
 const LINKS = [
   { href: "/features", label: "Features" },
@@ -24,10 +25,10 @@ export function SiteHeader() {
           {LINKS.map((l) => <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>{l.label}</Link>)}
         </nav>
         <div className="right">
+          <ThemeToggle />
           {user ? <Link className="btn primary" href="/dashboard">Open dashboard →</Link> : (
             <>
-              <Link className="btn" href="/login">Sign in</Link>
-              <Link className="btn primary" href="/signup">Start free →</Link>
+              <a className="btn primary" href={accountUrl("signup")}>Start free →</a>
             </>
           )}
         </div>
