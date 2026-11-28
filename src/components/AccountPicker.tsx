@@ -1,11 +1,11 @@
 "use client";
-// Choose which Pages, Instagram accounts, LinkedIn profiles/Pages, YouTube channels and Pinterest accounts a post goes to. Nothing is chosen at first.
+// Choose which Pages, Instagram accounts, LinkedIn profiles/Pages, YouTube channels, Pinterest and TikTok accounts a post goes to. Nothing is chosen at first.
 // Search and the network filter narrow the list; "Select shown" ticks what's visible.
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { NETWORK_LABEL, accountKind, accountLabel as label, type Network, type SocialAccount } from "@/lib/social";
 
-const ORDER: Network[] = ["facebook", "instagram", "linkedin", "youtube", "pinterest"];
+const ORDER: Network[] = ["facebook", "instagram", "linkedin", "youtube", "pinterest", "tiktok"];
 
 export function AccountPicker({ accounts, chosen, onChange }: { accounts: SocialAccount[]; chosen: string[]; onChange: (ids: string[]) => void }) {
   const [q, setQ] = useState("");

@@ -25,7 +25,7 @@ const STEPS = [
   { n: "4", t: "Auto-post", b: "Ralvana publishes on time and tracks results.", c: "var(--teal)" },
 ];
 const FAQS = [
-  { q: "Which social networks can I post to?", a: "Instagram, Facebook, LinkedIn, X, YouTube, TikTok, Pinterest and Threads. You can connect several accounts of each." },
+  { q: "Which social networks can I post to?", a: "Instagram, Facebook, LinkedIn, X, YouTube, TikTok, Pinterest and Bluesky. You can connect several accounts of each." },
   { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
   { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
   { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
@@ -43,7 +43,7 @@ export default function Home() {
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest and more, right on time.</p>
+          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, TikTok, Pinterest and more, right on time.</p>
           <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
             {["Free monthly allowance", "8 networks", "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}

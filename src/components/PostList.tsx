@@ -21,6 +21,7 @@ export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { pos
           <div className="stack" style={{ gap: 6, minWidth: 0 }}>
             <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span><span className="mono muted" style={{ fontSize: 12 }}>{fmtWhen(p.scheduledAt)}</span></span>
             {p.pinterest?.title && <p className="text"><b>{p.pinterest.title}</b> <span className="muted" style={{ fontSize: 13 }}>· Pin</span></p>}
+            {p.tiktok && p.targets.some((t) => t.network === "tiktok") && <p className="text"><span className="muted" style={{ fontSize: 13 }}>TikTok · {p.tiktok.mode === "draft" ? "sent as a draft" : "direct post"}{p.tiktok.title ? ` · ${p.tiktok.title}` : ""}</span></p>}
             {p.youtube && <p className="text"><b>{p.youtube.title}</b> <span className="muted" style={{ fontSize: 13 }}>· {p.youtube.short ? "Short · " : ""}{p.youtube.privacy}</span></p>}
             {p.text && <p className="text">{p.text}</p>}
             <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13 }}>
@@ -28,7 +29,7 @@ export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { pos
                 <li key={t.accountId}>
                   {NETWORK_LABEL[t.network]} · {t.name}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}:{" "}
                   {t.status === "published" ? (t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">published ↗</a> : "published")
-                    : t.status === "scheduled" && t.stage === "processing" && !t.error ? <span className="muted">Pinterest is preparing the video</span>
+                    : t.status === "scheduled" && t.stage === "processing" && !t.error ? <span className="muted">{NETWORK_LABEL[t.network]} is preparing the {p.video ? "video" : "post"}</span>
                     : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to {NETWORK_LABEL[t.network]}, {Math.round(t.progress * 100)}% sent</span>
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
