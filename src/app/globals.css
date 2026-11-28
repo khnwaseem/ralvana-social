@@ -199,3 +199,17 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 .cal .chip { font-size: 12px; font-weight: 600; padding: 3px 6px; border: 1.5px solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .chip.s-scheduled { background: var(--blue-soft); } .chip.s-published { background: var(--teal-soft); } .chip.s-partial, .chip.s-failed { background: var(--amber-soft); } .chip.s-cancelled { opacity: .5; text-decoration: line-through; }
 @media (max-width: 900px) { .compose { grid-template-columns: minmax(0, 1fr); } .cal > div { min-height: 72px; } .cal .chip { font-size: 0; padding: 0; height: 8px; } }
+
+/* Social analytics: charts, number columns, the "coming later" list */
+.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .axis { stroke: var(--rule); stroke-width: 2; }
+.chart .tick { font-family: var(--mono); font-size: 11px; fill: var(--ink-2); }
+.chart .bar { fill: var(--blue); }
+.chart .bar:hover, .chart .bar:focus { fill: var(--blue-ink); outline: none; }
+.chart .line { fill: none; stroke: var(--blue); stroke-width: 2.5; stroke-linejoin: round; }
+.chart .pt { fill: var(--paper); stroke: var(--blue); stroke-width: 2; }
+.t th.num, .t td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.later { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.later li { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) { .post-row { grid-template-columns: 56px minmax(0, 1fr); } .post-row .thumb { width: 56px; height: 56px; } .post-row > .stat { grid-column: 2; text-align: left !important; } }
+.gain { color: var(--teal-ink); font-weight: 600; } .loss { color: var(--danger); font-weight: 600; }
