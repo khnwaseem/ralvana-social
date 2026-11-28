@@ -43,7 +43,7 @@ export default function Home() {
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Threads and more, right on time.</p>
+          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest and more, right on time.</p>
           <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
             {["Free monthly allowance", "8 networks", "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}

@@ -1,7 +1,8 @@
 "use client";
-// Compose: write once, pick Pages, Instagram, LinkedIn and YouTube accounts, add an image (or a video
-// for YouTube), post now or schedule. Nothing is picked at first. A video goes to YouTube channels
-// only; with it come a title, privacy, "made for kids", Short, and an optional thumbnail.
+// Compose: write once, pick Pages, Instagram, LinkedIn, YouTube and Pinterest accounts, add an image (or
+// a video for YouTube and Pinterest), post now or schedule. Nothing is picked at first. A video goes to
+// YouTube channels and Pinterest only; YouTube adds a title, privacy, "made for kids", Short, and an
+// optional thumbnail. Pinterest needs a board per account, with an optional Pin title, link and alt text.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -13,11 +14,14 @@ import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import {
-  NETWORK_LABEL, STATUS_LABEL, TEXT_LIMIT as LIMIT, YT_TITLE_MAX, canPost, probeVideo, toPostJpeg, toThumbnailJpeg, uploadImage, uploadVideo, useAccounts,
-  type Post, type Privacy,
+  NETWORK_LABEL, PIN_TITLE_MAX, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  uploadImage, uploadVideo, useAccounts, type Board, type Post, type Privacy,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
+/** Pinterest takes MP4 and MOV videos. */
+const pinterestVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
+const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
 const fmtLength = (s: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
 
@@ -47,6 +51,28 @@ export default function Compose() {
   const [kids, setKids] = useState(false);
   const [short, setShort] = useState(false);
   const [dropped, setDropped] = useState("");
+  // Pinterest: boards per account (null while loading, string on error), the chosen board, the new-board name.
+  const [boards, setBoards] = useState<Record<string, Board[] | string | null>>({});
+  const [board, setBoard] = useState<Record<string, string>>({});
+  const [newBoard, setNewBoard] = useState<Record<string, string>>({});
+  const [pinTitle, setPinTitle] = useState("");
+  const [pinLink, setPinLink] = useState("");
+  const [pinAlt, setPinAlt] = useState("");
+
+  // Load the boards of each Pinterest account as soon as it's ticked (once).
+  const pinIds = useMemo(() => (accounts ?? []).filter((a) => a.network === "pinterest" && chosen.includes(a.id)).map((a) => a.id), [accounts, chosen]);
+  useEffect(() => {
+    for (const id of pinIds) {
+      if (id in boards) continue;
+      setBoards((b) => ({ ...b, [id]: null }));
+      listBoards(w.id, id)
+        .then((list) => {
+          setBoards((b) => ({ ...b, [id]: list }));
+          setBoard((c) => (c[id] ? c : { ...c, [id]: list[0]?.id ?? NEW_BOARD }));
+        })
+        .catch((e) => setBoards((b) => ({ ...b, [id]: (e as Error).message })));
+    }
+  }, [pinIds, boards, w.id]);
 
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.preview); }, [image]);
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.preview); }, [video]);
@@ -66,13 +92,25 @@ export default function Compose() {
     );
   }
 
-  // With a video, only YouTube channels can be picked.
-  const pickable = video ? active.filter((a) => a.network === "youtube") : active;
+  // With a video, only YouTube channels and Pinterest accounts can be picked.
+  const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
   const hasYT = picked.some((a) => a.network === "youtube");
+  const pins = picked.filter((a) => a.network === "pinterest");
+  const hasPin = pins.length > 0;
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
   const needsVideo = hasYT && !video;
-  const needsTitle = !!video && !title.trim();
+  const needsTitle = hasYT && !!video && !title.trim();
+  const needsPinMedia = hasPin && !image && !video;
+  const pinBoard = (id: string) => {
+    const b = board[id];
+    if (!b || b === NEW_BOARD) return null;
+    const list = boards[id];
+    return Array.isArray(list) ? list.find((x) => x.id === b) ?? null : null;
+  };
+  const needsBoard = pins.some((a) => !pinBoard(a.id));
+  const badPinVideo = hasPin && !!video && !pinterestVideo(video.name);
+  const badLink = !!pinLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(pinLink.trim());
   const tooLong = picked.find((a) => text.length > LIMIT[a.network]);
   const looksShort = !!video && video.width > 0 && video.height >= video.width && video.seconds > 0 && video.seconds <= 180;
   const uploadingVideo = progress !== null;
@@ -97,10 +135,10 @@ export default function Compose() {
       setVideo({ id, name: f.name, bytes: f.size, preview: URL.createObjectURL(f), ...info });
       if (!title) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, YT_TITLE_MAX));
       setShort(info.width > 0 && info.height >= info.width && info.seconds > 0 && info.seconds <= 180);
-      const others = active.filter((a) => chosen.includes(a.id) && a.network !== "youtube");
+      const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
       if (others.length) {
         setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
-        setDropped(`Videos go to YouTube only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
+        setDropped(`Videos go to YouTube and Pinterest only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
       }
     } catch (e) { setError((e as Error).message); }
     finally { setProgress(null); }
@@ -123,7 +161,13 @@ export default function Compose() {
     try {
       const body = {
         text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
-        ...(video ? { videoId: video.id, youtube: { title: title.trim(), privacy, madeForKids: kids, short } } : {}),
+        ...(video ? { videoId: video.id, ...(hasYT ? { youtube: { title: title.trim(), privacy, madeForKids: kids, short } } : {}) } : {}),
+        ...(hasPin ? {
+          pinterest: {
+            title: pinTitle.trim(), link: pinLink.trim(), altText: video ? "" : pinAlt.trim(),
+            boards: Object.fromEntries(pins.map((a) => { const b = pinBoard(a.id)!; return [a.id, { id: b.id, name: b.name }]; })),
+          },
+        } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       setDone(r.post);
@@ -137,7 +181,7 @@ export default function Compose() {
       <>
         <div className="page-h"><h1>{STATUS_LABEL[done.status]}</h1></div>
         <div className="card stack">
-          {done.video && done.status === "scheduled" && <p className="notice" role="status">Your video is being sent to YouTube. It&apos;s usually live within a few minutes; the Queue shows how far it got, and we&apos;ll email you when it&apos;s done.</p>}
+          {done.video && done.status === "scheduled" && <p className="notice" role="status">Your video is being sent to {[...new Set(done.targets.map((t) => NETWORK_LABEL[t.network]))].join(" and ")}. It&apos;s usually live within a few minutes; the Queue shows how far it got, and we&apos;ll email you when it&apos;s done.</p>}
           {done.targets.map((t) => (
             <div key={t.accountId} className="row between">
               <span><b>{t.name}</b> <span className="muted">· {NETWORK_LABEL[t.network]}</span></span>
@@ -145,7 +189,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -162,13 +206,13 @@ export default function Compose() {
             {!accounts ? <p className="muted">Loading accounts…</p> : (
               <AccountPicker accounts={pickable} chosen={chosen} onChange={(ids) => { setChosen(ids); setDropped(""); }} />
             )}
-            {video && active.length > pickable.length && <small className="muted">Only YouTube channels are listed while a video is attached.</small>}
+            {video && active.length > pickable.length && <small className="muted">Only YouTube channels and Pinterest accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
           </fieldset>
 
-          {(hasYT || video) && (
+          {(hasYT || video || hasPin) && (
             <div className="stack" style={{ gap: 8 }}>
-              <span className="label">Video for YouTube</span>
+              <span className="label">{hasYT && !hasPin ? "Video for YouTube" : hasPin && !hasYT ? "Video for Pinterest (optional)" : "Video"}</span>
               {video ? (
                 <div className="row">
                   <video src={video.preview} muted playsInline style={{ width: 160, height: 90, objectFit: "cover", border: "2px solid var(--rule)", background: "#000" }} />
@@ -184,7 +228,7 @@ export default function Compose() {
                   <progress max={1} value={progress ?? 0} style={{ width: "100%" }} aria-label="Video upload" />
                 </div>
               ) : (
-                <label className="btn primary" style={{ alignSelf: "flex-start" }}>
+                <label className={hasYT ? "btn primary" : "btn"} style={{ alignSelf: "flex-start" }}>
                   Add a video
                   <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg,video/3gpp,.mkv,.mov" hidden onChange={(e) => onVideo(e.target.files?.[0])} />
                 </label>
@@ -192,16 +236,17 @@ export default function Compose() {
               {videoCost && (
                 <p className="notice" style={{ margin: 0 }} role="status">
                   Video cost: {videoCost.gb < 0.1 ? `${Math.round(videoCost.gb * 1024)} MB` : `${videoCost.gb.toFixed(2)} GB`} at {videoCost.rate} per GB{" "}
-                  {videoCost.free ? `is covered by your free allowance (${videoCost.freeLeft.toFixed(2)} GB left this month)` : `comes to about ${videoCost.amount}`}, plus the usual post price. Charged only once it&apos;s on YouTube.
+                  {videoCost.free ? `is covered by your free allowance (${videoCost.freeLeft.toFixed(2)} GB left this month)` : `comes to about ${videoCost.amount}`}, plus the usual post price. Charged only once it&apos;s published.
                 </p>
               )}
-              <small className="muted">MP4 or MOV works best, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it goes to YouTube.</small>
+              <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>
+              {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
           )}
 
-          {video && (
+          {video && hasYT && (
             <>
-              <label className="field">Title
+              <label className="field">{hasPin ? "YouTube title" : "Title"}
                 <input className="input" value={title} maxLength={YT_TITLE_MAX} onChange={(e) => setTitle(e.target.value.replace(/[<>]/g, ""))} placeholder="What's the video called?" required />
                 <small>{title.length} of {YT_TITLE_MAX} characters</small>
               </label>
@@ -224,7 +269,58 @@ export default function Compose() {
             </>
           )}
 
-          <label className="field">{hasYT ? "Description" : "Text"}
+          {hasPin && (
+            <div className="stack" style={{ gap: 12 }}>
+              <span className="label">Pinterest</span>
+              {available?.pinterestSandbox && <p className="notice" style={{ margin: 0 }}>Pinterest hasn&apos;t finished reviewing Ralvana yet, so Pins go to Pinterest&apos;s test area and only you can see them. This changes once Pinterest approves the app.</p>}
+              {pins.map((a) => {
+                const list = boards[a.id];
+                return (
+                  <div key={a.id} className="stack" style={{ gap: 6 }}>
+                    <label className="field" style={{ margin: 0 }}>Board for {a.name}
+                      {list === null || list === undefined ? <span className="muted" style={{ fontSize: 13 }}>Loading boards…</span>
+                        : typeof list === "string" ? <span className="error" style={{ fontSize: 13 }}>{list}</span>
+                        : (
+                          <select className="input" value={board[a.id] ?? ""} onChange={(e) => setBoard({ ...board, [a.id]: e.target.value })}>
+                            {list.map((b) => <option key={b.id} value={b.id}>{b.name}{b.privacy === "secret" ? " (secret)" : ""}</option>)}
+                            <option value={NEW_BOARD}>+ New board…</option>
+                          </select>
+                        )}
+                    </label>
+                    {Array.isArray(list) && board[a.id] === NEW_BOARD && (
+                      <div className="row" style={{ gap: 8 }}>
+                        <input className="input" style={{ flex: "1 1 200px", width: "auto" }} placeholder="New board name" maxLength={180} value={newBoard[a.id] ?? ""} onChange={(e) => setNewBoard({ ...newBoard, [a.id]: e.target.value })} aria-label={`New board for ${a.name}`} />
+                        <button type="button" className="btn sm" disabled={!newBoard[a.id]?.trim()} onClick={async () => {
+                          setError("");
+                          try {
+                            const b = await createBoard(w.id, a.id, newBoard[a.id].trim());
+                            setBoards({ ...boards, [a.id]: [...list, b].sort((x, y) => x.name.localeCompare(y.name)) });
+                            setBoard({ ...board, [a.id]: b.id });
+                            setNewBoard({ ...newBoard, [a.id]: "" });
+                          } catch (e) { setError((e as Error).message); }
+                        }}>Create board</button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <label className="field">Pin title (optional)
+                <input className="input" value={pinTitle} maxLength={PIN_TITLE_MAX} onChange={(e) => setPinTitle(e.target.value)} placeholder="A short, searchable title" />
+                <small>{pinTitle.length} of {PIN_TITLE_MAX} characters</small>
+              </label>
+              <label className="field">Link (optional)
+                <input className="input" type="url" inputMode="url" value={pinLink} onChange={(e) => setPinLink(e.target.value)} placeholder="https://your-site.com/page" />
+                <small>Where people go when they tap the Pin.</small>
+              </label>
+              {!video && (
+                <label className="field">Alt text (optional)
+                  <input className="input" value={pinAlt} maxLength={500} onChange={(e) => setPinAlt(e.target.value)} placeholder="Describe the image for people who can't see it" />
+                </label>
+              )}
+            </div>
+          )}
+
+          <label className="field">{hasYT || hasPin ? "Description" : "Text"}
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{text.length.toLocaleString()} characters{(() => {
               const tight = picked.reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
@@ -233,17 +329,19 @@ export default function Compose() {
           </label>
 
           <div className="stack" style={{ gap: 8 }}>
-            <span className="label">{hasYT || video ? "Thumbnail (optional)" : "Image"}</span>
+            <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
               <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button></div>
             ) : (
               <label className="btn" style={{ alignSelf: "flex-start" }}>
-                {uploading ? "Uploading…" : hasYT || video ? "Add a thumbnail" : "Add an image"}
+                {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
               </label>
             )}
-            <small className="muted">{hasYT || video
-              ? "JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame."
+            <small className="muted">{hasYT
+              ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
+              : video ? "JPEG or PNG. Pinterest shows it before the video plays; without one, Pinterest picks a frame."
+              : hasPin && picked.length === pins.length ? "JPEG or PNG. Tall images (2:3) do best on Pinterest; we keep them between 4:5 and 1.91:1 so they suit other networks too."
               : "JPEG or PNG. We fit it to Instagram's shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too."}</small>
           </div>
 
@@ -259,10 +357,13 @@ export default function Compose() {
           {needsImage && <p className="notice">Instagram posts need an image.</p>}
           {needsVideo && !uploadingVideo && <p className="notice">YouTube posts need a video.</p>}
           {needsTitle && <p className="notice">Give the video a title.</p>}
+          {needsPinMedia && <p className="notice">Pins need an image or a video.</p>}
+          {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
+          {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
-            <button className="btn primary lg" disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -274,7 +375,8 @@ export default function Compose() {
             <div className="ph">{first && <Avatar src={first.pictureUrl} name={first.name} size={28} />}{first ? (first.network === "instagram" && first.username ? first.username : first.name) : "Your account"}</div>
             {video ? <video className="media" src={video.preview} poster={image?.preview} controls muted playsInline style={{ background: "#000", display: "block", width: "100%", maxWidth: "100%", maxHeight: 460, objectFit: "contain" }} />
               : image && <img className="media" src={image.preview} alt="" />}
-            {video && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
+            {video && hasYT && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
+            {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
             <p>{text || <span className="muted">{video ? "Your description appears here." : "Your text appears here."}</span>}</p>
           </div>
         </aside>
