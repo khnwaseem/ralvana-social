@@ -9,10 +9,10 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { NETWORK_LABEL, type Network } from "@/lib/social";
 
-type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number; comments: number; shares: number | null; engagement: number; viaRalvana: boolean };
-type Totals = { posts: number; likes: number; comments: number; shares: number | null; engagement: number; perPost: number; rate: number | null };
+type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; engagement: number; viaRalvana: boolean };
+type Totals = { posts: number; likes: number | null; comments: number | null; shares: number | null; engagement: number; perPost: number; rate: number | null };
 type AAccount = {
-  accountId: string; network: Network; name: string; username: string; pictureUrl: string; status: string; error: string; fetchedAt: string | null;
+  accountId: string; network: Network; name: string; username: string; pictureUrl: string; status: string; error: string; fetchedAt: string | null; missing?: string[];
   followers: number | null; following: number | null; mediaCount: number | null; followerChange?: number | null;
   history: { date: string; followers: number }[]; totals: Totals | null; posts: APost[];
 };
@@ -164,7 +164,7 @@ export default function AnalyticsPage() {
 
           {shown.filter((a) => a.error).map((a) => (
             <p key={a.accountId} className="notice" role="status"><b>{a.name}:</b> {a.error}{" "}
-              {a.status !== "active" || /token|session|reconnect/i.test(a.error) ? <Link className="link" href="/dashboard/settings#accounts">Reconnect in Settings</Link> : null}</p>
+              {a.status !== "active" || /reconnect/i.test(a.error) ? <Link className="link" href="/dashboard/settings#accounts">Reconnect in Settings</Link> : null}</p>
           ))}
 
           <section className="grid">
@@ -203,6 +203,9 @@ export default function AnalyticsPage() {
               </table>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>Rate is the average engagement per post as a share of followers. Facebook likes include every reaction.</p>
+            {shown.some((a) => a.missing?.length) && (
+              <p className="muted" style={{ fontSize: 13 }}>A dash means Meta doesn&apos;t share that count for {shown.filter((a) => a.missing?.length).map((a) => a.name).join(", ")} with the permissions Ralvana has today. It will show once the extra permission is added.</p>
+            )}
           </section>
 
           <section className="card stack">
@@ -227,8 +230,8 @@ export default function AnalyticsPage() {
                       </span>
                       {p.text ? <p className="text">{p.text}</p> : <p className="muted">No caption</p>}
                       <span className="row mono" style={{ gap: 14, fontSize: 13 }}>
-                        <span><b>{n(p.likes)}</b> {p.acct.network === "facebook" ? "reactions" : "likes"}</span>
-                        <span><b>{n(p.comments)}</b> comments</span>
+                        {p.likes != null && <span><b>{n(p.likes)}</b> {p.acct.network === "facebook" ? "reactions" : "likes"}</span>}
+                        {p.comments != null && <span><b>{n(p.comments)}</b> comments</span>}
                         {p.shares != null && <span><b>{n(p.shares)}</b> shares</span>}
                         {p.url && <a className="link" href={p.url} target="_blank" rel="noopener noreferrer">Open ↗</a>}
                       </span>
