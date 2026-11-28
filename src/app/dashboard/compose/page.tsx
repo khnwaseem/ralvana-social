@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
+import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -15,7 +16,7 @@ const LIMIT = { facebook: 63206, instagram: 2200 };
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 export default function Compose() {
-  const { current } = useAuth();
+  const { current, user } = useAuth();
   const w = current!;
   const router = useRouter();
   const { accounts } = useAccounts(w.id);
@@ -32,6 +33,7 @@ export default function Compose() {
 
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.preview); }, [image]);
 
+  if (!user?.emailVerified) return <><div className="page-h"><h1>Compose</h1></div><NeedsVerifiedEmail what="write and publish posts" /></>;
   if (!canPost(w.role)) return <><div className="page-h"><h1>Compose</h1></div><p className="notice">You are a {w.role}. Ask an admin for an editor seat to create posts.</p></>;
   if (accounts && !active.length) {
     return (

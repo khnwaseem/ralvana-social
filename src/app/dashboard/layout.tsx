@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { TYPE_LABEL } from "@/lib/types";
 import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { VerifyBanner } from "@/components/VerifyEmail";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -45,6 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <main className="content">
+        <VerifyBanner />
         {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
       </main>
     </div>

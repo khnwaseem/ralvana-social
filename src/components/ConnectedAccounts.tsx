@@ -23,9 +23,10 @@ function Result() {
 }
 
 export function ConnectedAccounts() {
-  const { current } = useAuth();
+  const { current, user } = useAuth();
   const w = current!;
   const allowed = canPost(w.role);
+  const verified = !!user?.emailVerified;
   const { accounts, error, reload } = useAccounts(w.id);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -57,7 +58,7 @@ export function ConnectedAccounts() {
                 {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
               </span>
               <span className="row" style={{ gap: 8, marginLeft: "auto" }}>
-                {a.status === "needs_reconnect" && allowed && <a className="btn sm primary" href={connectFacebookUrl(w.id)}>Reconnect</a>}
+                {a.status === "needs_reconnect" && allowed && verified && <a className="btn sm primary" href={connectFacebookUrl(w.id)}>Reconnect</a>}
                 {allowed && <button className="btn sm" disabled={busy === a.id} onClick={() => disconnect(a.id, a.name)}>Disconnect</button>}
               </span>
             </li>
@@ -66,7 +67,12 @@ export function ConnectedAccounts() {
       )}
       {accounts && !accounts.length && <p className="muted">No accounts connected yet.</p>}
 
-      {allowed ? (
+      {allowed && !verified ? (
+        <div className="stack" style={{ gap: 8, alignItems: "flex-start" }}>
+          <button className="btn primary" disabled title="Confirm your email first">Connect Facebook &amp; Instagram</button>
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
+        </div>
+      ) : allowed ? (
         <div className="row">
           <a className="btn primary" href={connectFacebookUrl(w.id)}>{accounts?.length ? "Connect more Pages" : "Connect Facebook & Instagram"}</a>
           {LATER.map((n) => <button key={n} className="btn" disabled title="Coming soon">{n}</button>)}

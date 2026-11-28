@@ -199,3 +199,6 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 .cal .chip { font-size: 12px; font-weight: 600; padding: 3px 6px; border: 1.5px solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .chip.s-scheduled { background: var(--blue-soft); } .chip.s-published { background: var(--teal-soft); } .chip.s-partial, .chip.s-failed { background: var(--amber-soft); } .chip.s-cancelled { opacity: .5; text-decoration: line-through; }
 @media (max-width: 900px) { .compose { grid-template-columns: minmax(0, 1fr); } .cal > div { min-height: 72px; } .cal .chip { font-size: 0; padding: 0; height: 8px; } }
+
+/* Email confirmation bar (dashboard) */
+.verify-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border: 2px solid var(--rule); background: var(--amber-soft); color: var(--ink); padding: 14px 16px; margin-bottom: 24px; box-shadow: var(--shadow-sm); font-size: 14px; }
