@@ -4,6 +4,8 @@
 // retry or cancel. Click an empty day or time slot to start a post at that time. Drag a post that
 // hasn't gone out to another day or time to move it. Week and Day show the hours, with a line at
 // the current time. The view and day are in the address (?view=week&date=2026-12-01).
+// "Best times" tints the hours that suit the accounts (in the portfolio) best, from their past posts
+// and typical times per network (see lib/bestTimes); it can be switched off and stays as left.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -16,6 +18,7 @@ import {
   VIEWS, VIEW_LABEL, addDays, atMinutes, composeUrl, dayKey, fmtDayLong, fmtHour, fmtTime, fromDayKey, isWaiting, layoutDay, minutesOf,
   rangeFor, sameDay, startOfDay, titleFor, type View,
 } from "@/lib/calendar";
+import { combine, explain, useBestTimes } from "@/lib/bestTimes";
 import { PostPreview } from "@/components/calendar/PostPreview";
 import { PostPanel } from "@/components/calendar/PostPanel";
 import { QuickCompose } from "@/components/calendar/QuickCompose";
@@ -28,6 +31,9 @@ const HOUR = 64;
 const BLOCK_MIN = 45;
 const SNAP = 15;
 const VIEW_KEY = "ralvana_cal_view";
+const BEST_KEY = "ralvana_cal_best";
+/** Hours scoring at least this (of 100) are shown as best times. */
+const BEST_MIN = 85;
 
 /** The current time, updated every 30 seconds (for the "now" line and what counts as past). */
 function useNow() {
@@ -79,6 +85,18 @@ function Calendar() {
   const { posts, error, reload } = usePosts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
   const { accounts } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
+  const { data: bestData } = useBestTimes(w.id, selected?.id);
+  const best = useMemo(() => combine(bestData), [bestData]);
+  const [showBest, setShowBest] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem(BEST_KEY) === "0") setShowBest(false); } catch { /* ignore */ } }, []);
+  const toggleBest = () => setShowBest((v) => { try { localStorage.setItem(BEST_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+  /** The best hour of a day, else 10 AM. */
+  const bestHour = (d: Date) => {
+    if (!best) return 10;
+    let h = 10, top = -1;
+    for (let i = 6; i < 23; i++) { const v = best.grid[d.getDay() * 24 + i]; if (v > top) { top = v; h = i; } }
+    return h;
+  };
 
   // Moves are shown straight away and saved in the background; if saving fails, the post goes back.
   const [moved, setMoved] = useState<Record<string, string>>({});
@@ -208,6 +226,11 @@ function Calendar() {
         <div className="seg" role="group" aria-label="View">
           {VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => go(v, anchor)}>{VIEW_LABEL[v]}</button>)}
         </div>
+        {best && view !== "month" && (
+          <button type="button" className="btn sm" aria-pressed={showBest} onClick={toggleBest} title={explain(best.accounts)}>
+            <span aria-hidden="true">★</span> Best times
+          </button>
+        )}
         <div className="cal-legend" aria-label="This view">
           <span><i className="s-scheduled" /> {counts.scheduled} scheduled</span>
           <span><i className="s-published" /> {counts.published} published</span>
@@ -235,8 +258,8 @@ function Calendar() {
             const isPast = d < startOfDay(now);
             const isToday = sameDay(d, now);
             const cls = [d.getMonth() !== anchor.getMonth() ? "out" : "", isToday ? "today" : "", isPast ? "past" : "", editor && !isPast ? "can-add" : "", dropAt?.day === k ? "drop" : ""].join(" ");
-            // A new post on this day: the next free slot today, else 10 AM.
-            const newTime = () => (isToday ? nextSlot() : atMinutes(d, 10 * 60));
+            // A new post on this day: the next free slot today, else the day's best hour (10 AM without data).
+            const newTime = () => (isToday ? nextSlot() : atMinutes(d, bestHour(d) * 60));
             return (
               <div key={k} className={cls} role="gridcell" aria-label={`${fmtDayLong(d)}: ${dayPosts.length} post${dayPosts.length === 1 ? "" : "s"}`}
                 onClick={() => (narrow ? go("day", d) : !isPast && startNew(newTime()))}
@@ -260,7 +283,7 @@ function Calendar() {
       ) : (
         <TimeGrid days={days} byDay={byDay} now={now} editor={editor} narrow={narrow} dragId={dragId} dropAt={dropAt} setDropAt={setDropAt}
           onNew={startNew} onOpen={openPost} onMove={moveTo} dragProps={dragProps} showPeek={showPeek} hidePeek={hidePeek} peekId={peek?.post.id}
-          onDay={(d) => go("day", d)} single={view === "day"} />
+          onDay={(d) => go("day", d)} single={view === "day"} best={showBest ? best?.grid ?? null : null} />
       )}
 
       <p className="muted cal-hint">
@@ -287,10 +310,12 @@ type GridProps = {
   dragId: string | null; dropAt: { day: string; mins?: number } | null; setDropAt: (v: { day: string; mins?: number } | null) => void;
   onNew: (at: Date) => void; onOpen: (p: Post) => void; onMove: (id: string, at: Date) => void; onDay: (d: Date) => void;
   dragProps: (p: Post) => Record<string, unknown>; showPeek: (p: Post, el: HTMLElement, delay?: number) => void; hidePeek: () => void; peekId?: string;
+  /** Best-time scores (168, day 0 = Sunday), or null when hidden. */
+  best: number[] | null;
 };
 
 /** Week and Day: an hour-by-hour timeline per day, with the current time marked. */
-function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId }: GridProps) {
+function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId, best }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ day: string; mins: number } | null>(null);
   // Open at the current time when today is shown, else at 7 AM.
@@ -339,6 +364,11 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
             const pastMins = d < startOfDay(now) ? 24 * 60 : isToday ? nowMins : 0;
             const drop = dropAt?.day === k && dropAt.mins != null ? dropAt.mins : null;
             const g = ghost?.day === k && !dragId ? ghost.mins : null;
+            // Best hours of this day; the label goes on the first hour of each run.
+            // At most the day's 3 strongest hours, so the tint points somewhere rather than at half the day.
+            const bestHours = best ? Array.from({ length: 24 }, (_, h) => h).filter((h) => best[d.getDay() * 24 + h] >= BEST_MIN)
+              .sort((a, b) => best[d.getDay() * 24 + b] - best[d.getDay() * 24 + a] || a - b).slice(0, 3).sort((a, b) => a - b) : [];
+            const isBest = (mins: number) => bestHours.includes(Math.floor(mins / 60));
             return (
               <div key={k} className={`tg-col${isToday ? " today" : ""}`} role="group" aria-label={`${fmtDayLong(d)}, ${list.length} post${list.length === 1 ? "" : "s"}`}
                 onMouseMove={(e) => {
@@ -368,9 +398,14 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                   setDropAt(null);
                   if (id) onMove(id, atMinutes(d, m));
                 }}>
+                {bestHours.map((h) => (
+                  <div key={`b${h}`} className="tg-best" style={{ top: h * HOUR, opacity: 0.55 + 0.45 * ((best![d.getDay() * 24 + h] - BEST_MIN) / (100 - BEST_MIN)) }} aria-hidden="true">
+                    {!bestHours.includes(h - 1) && <span>★ Best time</span>}
+                  </div>
+                ))}
                 {pastMins > 0 && <div className="tg-past" style={{ height: (Math.min(pastMins, 24 * 60) / 60) * HOUR }} aria-hidden="true" />}
                 {isToday && <div className="tg-now" style={{ top: (nowMins / 60) * HOUR }} aria-hidden="true"><span>{fmtTime(now)}</span></div>}
-                {g != null && <div className="tg-ghost" style={{ top: (g / 60) * HOUR }} aria-hidden="true">+ {fmtTime(atMinutes(d, g))}</div>}
+                {g != null && <div className="tg-ghost" style={{ top: (g / 60) * HOUR }} aria-hidden="true">+ {fmtTime(atMinutes(d, g))}{isBest(g) ? " · best time" : ""}</div>}
                 {drop != null && <div className="tg-drop" style={{ top: (drop / 60) * HOUR }} aria-hidden="true">Move to {fmtTime(atMinutes(d, drop))}</div>}
                 {list.map((p) => {
                   const at = new Date(p.scheduledAt);
