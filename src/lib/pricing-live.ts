@@ -26,6 +26,8 @@ export type PriceFacts = {
   /** Free posts every month (the older monthly allowance), 0 when there is none. */
   monthlyFreePosts: number;
   aiPaid: boolean; videoPaid: boolean;
+  /** Videos up to this size cost nothing extra (video size bands), or null when videos are priced per GB only. */
+  videoFreeMb: number | null;
   /** X has its own price on top, charged from the first post. */
   xExtra: boolean;
   /** Posts get cheaper with volume. */
@@ -46,6 +48,7 @@ export function priceFacts(p: Pricing | null): PriceFacts | null {
     monthlyFreePosts: t.allowance?.post ?? 0,
     aiPaid: (t.rates.ai_credit ?? 0) > 0,
     videoPaid: (t.rates.video_m ?? 0) > 0 || (t.rates.video_l ?? 0) > 0 || (t.rates.video_gb ?? 0) > 0,
+    videoFreeMb: t.videoBands ? t.videoBands.freeMb : null,
     xExtra: plats.some((x) => x.network === "x" && (x.extraPost > 0 || (x.extraLinkPost ?? 0) > 0)),
     tiers: (t.tiers ?? []).some((x) => x.pct < 100),
     lowPostRate: postRates.length ? Math.min(...postRates) : null,
@@ -61,7 +64,8 @@ export function pricingSummary(f: PriceFacts | null): string {
     "There are no plans or monthly fees.",
     free.length ? `${cap(free.join(" and "))} ${free.length > 1 ? "are" : "is"} free.` : "",
     "You pay for each post that goes live, from a prepaid wallet you top up.",
-    f.welcomePosts ? `Every social account you connect gets its first ${f.welcomePosts} post${f.welcomePosts === 1 ? "" : "s"} free, once${f.xExtra || f.videoPaid ? ` (${[f.xExtra && "X posts", f.videoPaid && "videos above the free size"].filter(Boolean).join(" and ")} are charged from the first one)` : ""}. Reconnecting an account doesn't reset them.` : "",
+    f.welcomePosts ? `Every social account you connect gets its first ${f.welcomePosts} post${f.welcomePosts === 1 ? "" : "s"} free, once${f.xExtra ? " (X posts are charged from the first one, because X charges for each)" : ""}. Reconnecting an account doesn't reset them.` : "",
+    f.videoFreeMb != null ? `Videos up to ${f.videoFreeMb} MB cost nothing extra; bigger ones are priced by size.` : f.videoPaid ? "Videos add a small charge by size." : "",
     f.monthlyFreePosts ? `${f.monthlyFreePosts.toLocaleString("en-US")} posts each month are free.` : "",
     f.tiers ? "Posts get cheaper as you post more." : "",
     "Failed or cancelled posts are never charged.",
