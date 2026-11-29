@@ -11,10 +11,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
+import { usePortfolios } from "@/lib/portfolios";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
@@ -48,6 +49,19 @@ export default function Compose() {
   const { usage } = useUsage(w.id);
   const active = useMemo(() => (accounts ?? []).filter((a) => a.status === "active"), [accounts]);
   const [chosen, setChosen] = useState<string[]>([]);
+  const { portfolios, selected: pf } = usePortfolios();
+  const [pfNote, setPfNote] = useState("");
+  // Start with a portfolio's accounts ticked: the one in the link (?portfolio=, from Portfolios), else the one chosen in the sidebar.
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (prefilled || !accounts || !portfolios) return;
+    setPrefilled(true);
+    const fromLink = new URLSearchParams(window.location.search).get("portfolio");
+    const p = portfolios.find((x) => x.id === fromLink) ?? pf;
+    if (!p) return;
+    const ids = p.accountIds.filter((id) => active.some((a) => a.id === id));
+    if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
+  }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -55,6 +69,7 @@ export default function Compose() {
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needMoney, setNeedMoney] = useState(false);
   const [done, setDone] = useState<Post | null>(null);
   const [video, setVideo] = useState<Video | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -235,7 +250,7 @@ export default function Compose() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(""); setBusy(true);
+    setError(""); setNeedMoney(false); setBusy(true);
     try {
       const body = {
         text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
@@ -253,7 +268,10 @@ export default function Compose() {
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       setDone(r.post);
       if (r.post.status === "scheduled" && when === "later") router.push("/dashboard/queue?scheduled=1");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) {
+      setError((e as Error).message);
+      setNeedMoney(e instanceof ApiError && (e.code === "wallet_low" || e.code === "wallet_needed"));
+    }
     finally { setBusy(false); }
   };
 
@@ -285,10 +303,11 @@ export default function Compose() {
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
             <legend className="label" style={{ marginBottom: 8 }}>Post to</legend>
             {!accounts ? <p className="muted">Loading accounts…</p> : (
-              <AccountPicker accounts={pickable} chosen={chosen} onChange={(ids) => { setChosen(ids); setDropped(""); }} />
+              <AccountPicker accounts={pickable} chosen={chosen} portfolios={portfolios ?? undefined} onChange={(ids) => { setChosen(ids); setDropped(""); setPfNote(""); }} />
             )}
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
+            {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
           </fieldset>
 
           {(hasYT || video || hasPin || hasTT || hasBS || hasX) && (
@@ -486,7 +505,7 @@ export default function Compose() {
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
             <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>

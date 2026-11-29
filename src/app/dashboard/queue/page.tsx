@@ -6,19 +6,23 @@ import { useSearchParams } from "next/navigation";
 import { PostList } from "@/components/PostList";
 import { useAuth } from "@/lib/auth";
 import { canPost, usePosts } from "@/lib/social";
+import { usePortfolios } from "@/lib/portfolios";
+import { PortfolioNote } from "@/components/PortfolioSwitch";
 
 function Queue() {
   const { current } = useAuth();
   const w = current!;
   const params = useSearchParams();
-  const { posts, error, reload } = usePosts(w.id);
+  const { selected } = usePortfolios();
+  const { posts, error, reload } = usePosts(w.id, { portfolioId: selected?.id });
   const [tab, setTab] = useState<"next" | "sent">("next");
   const upcoming = (posts ?? []).filter((p) => p.status === "scheduled").sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1));
   const sent = (posts ?? []).filter((p) => p.status !== "scheduled");
   return (
     <>
-      <div className="page-h"><h1>Queue</h1>{canPost(w.role) && <Link className="btn primary" href="/dashboard/compose">New post →</Link>}</div>
+      <div className="page-h"><h1>Queue</h1>{canPost(w.role) && <Link className="btn primary" href={selected ? `/dashboard/compose?portfolio=${encodeURIComponent(selected.id)}` : "/dashboard/compose"}>New post →</Link>}</div>
       {params.get("scheduled") && <p className="notice ok" role="status">Scheduled. Ralvana will publish it at that time.</p>}
+      <PortfolioNote what="posts" />
       {error && <p className="error">{error}</p>}
       <div className="seg" role="group" aria-label="Show">
         <button aria-pressed={tab === "next"} onClick={() => setTab("next")}>Scheduled ({upcoming.length})</button>

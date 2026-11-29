@@ -11,6 +11,8 @@ import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyBanner } from "@/components/VerifyEmail";
 import { useAlerts } from "@/lib/notifications";
+import { PortfolioProvider } from "@/lib/portfolios";
+import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -18,6 +20,7 @@ const NAV = [
   { href: "/dashboard/compose", label: "Compose" },
   { href: "/dashboard/queue", label: "Queue" },
   { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/portfolios", label: "Portfolios" },
   { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
@@ -33,6 +36,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
   return (
+    <PortfolioProvider workspaceId={current?.id}>
     <div className="shell">
       <aside className="side dark">
         <Link href="/" className="brand" style={{ color: "#fff" }}><Mark /> Social</Link>
@@ -42,6 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </select>
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
+        {current && <PortfolioSwitch />}
         <nav aria-label="Dashboard">{NAV.map((n) => (
           <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
@@ -58,6 +63,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
       </main>
     </div>
+    </PortfolioProvider>
   );
 }
 

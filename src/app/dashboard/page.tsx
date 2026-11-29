@@ -7,7 +7,6 @@ import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import { showLine, unitName } from "@/lib/types";
 
-const STATE: Record<string, string> = { ok: "Within your cap", warn: "Close to your cap", paused: "Cap reached: new posts are paused, scheduled ones still go out" };
 
 function Home() {
   const params = useSearchParams();
@@ -36,24 +35,24 @@ function Home() {
           </div>
           <div className="card row between">
             {usage.kind === "contract" ? (
-              <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.</span>
+              <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.{usage.cap ? <> Wallets <b>{money(usage.cap.availableMinor ?? 0, cur)}</b> available.{usage.cap.state === "paused" ? " Ralvana is prepaid and the wallets are used up: add money to keep posting." : ""}</> : null}</span>
             ) : (
-              usage.cap?.paymentMode === "prepaid" ? (
-                <span><b>{money(usage.totalMinor, cur)}</b> used so far · wallet {money(usage.cap.creditBalanceMinor, cur)}, <b>{money(Math.max(0, usage.cap.creditBalanceMinor - usage.totalMinor), cur)}</b> available. {usage.cap.state === "paused" ? "Wallet used up: new posts are paused, scheduled ones still go out." : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
+              usage.cap ? (
+                <span><b>{money(usage.totalMinor, cur)}</b> used so far · wallet {money(usage.cap.creditBalanceMinor, cur)}, <b>{money(usage.cap.availableMinor ?? Math.max(0, usage.cap.creditBalanceMinor - usage.totalMinor), cur)}</b> available. {usage.cap.state === "paused" ? (usage.cap.limitKind === "cap" ? "Your spending cap is reached: new paid posts wait until you raise it." : "Ralvana is prepaid and the wallet is used up: add money to keep posting.") : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
               ) : (
-                <span><b>{money(usage.totalMinor, cur)}</b> so far{usage.cap?.capMinor != null ? ` of your ${money(usage.cap.capMinor, cur)} cap` : ""}. {STATE[usage.cap?.state ?? "ok"] ?? ""}</span>
+                <span><b>{money(usage.totalMinor, cur)}</b> so far.</span>
               )
             )}
             <span className="row" style={{ gap: 8 }}>
               <Link className="btn sm" href="/dashboard/settings#prices">Prices per platform</Link>
-              <Link className="btn sm" href="/dashboard/settings#wallet">{usage.kind === "contract" ? "Settings" : "Wallet · recharge"}</Link>
+              <Link className="btn sm" href="/dashboard/settings#wallet">Wallet · recharge</Link>
             </span>
           </div>
         </section>
       )}
 
       <section className="grid">
-        {[["Connect accounts", "Link Instagram, LinkedIn, YouTube and more.", "/dashboard/settings#accounts"], ["Plan the month", "Open the calendar and add posts.", "/dashboard/calendar"], ["Invite your team", "Editors draft, approvers sign off.", "/dashboard/settings#team"]].map(([t, b, h]) => (
+        {[["Connect accounts", "Link Instagram, LinkedIn, YouTube and more.", "/dashboard/settings#accounts"], ["Plan the month", "Open the calendar and add posts.", "/dashboard/calendar"], ["Group by client", "Portfolios keep each client's accounts together.", "/dashboard/portfolios"], ["Invite your team", "Editors draft, approvers sign off.", "/dashboard/settings#team"]].map(([t, b, h]) => (
           <Link key={t} href={h} className="card stack" style={{ textDecoration: "none" }}><h2>{t}</h2><span className="muted">{b}</span></Link>
         ))}
       </section>
