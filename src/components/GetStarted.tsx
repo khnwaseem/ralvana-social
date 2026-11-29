@@ -59,7 +59,7 @@ export function GetStarted({ workspace: w }: { workspace: Workspace }) {
           <span className="gs-n" aria-hidden="true">{toured ? "✓" : 1}</span>
           <div className="stack" style={{ gap: 4 }}>
             <b>Take the 30-second tour</b>
-            <span className="muted">See where everything lives.</span>
+            <span className="muted">See where everything lives, or <Link className="link" href="/dashboard/guide">watch the video guide</Link> for every feature.</span>
           </div>
           <button type="button" className={`btn sm${!toured ? " primary" : ""}`} onClick={() => setTouring(true)}>{toured ? "Take it again" : "Start tour"}</button>
         </li>
