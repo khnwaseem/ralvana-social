@@ -201,7 +201,7 @@ function Calendar() {
       onMouseEnter={(e) => showPeek(p, e.currentTarget)} onMouseLeave={hidePeek} onFocus={(e) => showPeek(p, e.currentTarget, 0)} onBlur={hidePeek}
       onClick={(e) => { e.stopPropagation(); openPost(p); }} aria-describedby={peek?.post.id === p.id ? "cal-peek" : undefined}
       aria-label={`${STATUS_LABEL[p.status]} post at ${fmtTime(p.scheduledAt)}: ${postTitle(p)}`}>
-      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{postTitle(p)}</span>
+      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
     </button>
   );
 
@@ -420,7 +420,7 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                         <span className="t">{fmtTime(at)}</span>
                         <NetLogos post={p} size={14} max={cols > 2 ? 1 : 4} />
                       </span>
-                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{postTitle(p)}</span>
+                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
                     </button>
                   );
                 })}
