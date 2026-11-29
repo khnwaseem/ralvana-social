@@ -214,6 +214,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="content">
         <div className="dash-top">
+          <Link href="/dashboard/guide" className="btn sm tutorial-btn" aria-current={path === "/dashboard/guide" ? "page" : undefined}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8l6 4-6 4z" fill="currentColor" /></svg>
+            Watch tutorial
+          </Link>
           <Link href="/dashboard/support" className="btn sm help-btn" aria-current={path === "/dashboard/support" ? "page" : undefined}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             Contact us
