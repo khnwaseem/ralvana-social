@@ -218,6 +218,8 @@ export type Post = {
   tumblr?: TumblrOptions | null;
   snapchat?: SnapchatOptions | null;
   approval?: Approval | null;
+  /** A repost from the evergreen queue (lib/evergreen.ts). */
+  evergreen?: { itemId: string; version: number } | null;
 };
 
 export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile", telegram: "Telegram", mastodon: "Mastodon", tumblr: "Tumblr", snapchat: "Snapchat" };
