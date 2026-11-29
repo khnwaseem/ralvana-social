@@ -31,7 +31,7 @@ async function call<T>(token: string, path: string, body?: unknown): Promise<T> 
 }
 
 const who = (h: { byName: string; via: string }) => (h.via === "client" ? h.byName : h.via === "system" ? "Ralvana" : `${h.byName} (team)`);
-const ACTION: Record<string, string> = { submitted: "sent it for approval", approved: "approved it", changes_requested: "asked for changes", resubmitted: "sent it again", edited: "changed it after approval", overdue: "held it: its time passed" };
+const ACTION: Record<string, string> = { submitted: "sent it for approval", approved: "approved it", changes_requested: "asked for changes", resubmitted: "sent it again", edited: "changed it after approval", overdue: "held it: its time passed", commented: "commented" };
 
 export default function ReviewPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export default function ReviewPage() {
             <section className="stack" style={{ gap: 6 }}>
               <span className="label">{data.workspace.name}</span>
               <h1 style={{ fontSize: "clamp(28px, 6vw, 44px)", textTransform: "uppercase", fontStretch: "125%" }}>Review posts for <span className="accent">{data.portfolio.name}</span></h1>
-              <p className="muted" style={{ maxWidth: 640 }}>Nothing here is published until it&apos;s approved. Approve a post to let it go out at its time, or ask for changes and say what should change. The team sees your name and comments.</p>
+              <p className="muted" style={{ maxWidth: 640 }}>Nothing here is published until it&apos;s approved. Approve a post to let it go out at its time, ask for changes, or just leave a comment if you have a question. The team sees your name and comments.</p>
             </section>
             <label className="field" style={{ maxWidth: 360 }}>Your name
               <input className="input" value={name} maxLength={60} onChange={(e) => rememberName(e.target.value)} placeholder="So the team knows who decided" autoComplete="name" />
@@ -97,11 +97,13 @@ function ReviewCard({ post: p, token, name, onSaved }: { post: ReviewPost; token
   const waiting = p.status === "pending_approval";
   const late = waiting && new Date(p.scheduledAt).getTime() < Date.now();
   const nameOk = name.trim().length >= 2;
-  const act = async (path: "approve" | "request-changes") => {
-    setBusy(true); setError("");
+  const [noted, setNoted] = useState("");
+  const act = async (path: "approve" | "request-changes" | "comment") => {
+    setBusy(true); setError(""); setNoted("");
     try {
       await call(token, `/posts/${p.id}/${path}`, { name: name.trim(), comment: comment.trim() });
-      setDone(path === "approve" ? "Approved. Thank you." : "Sent back to the team with your comment.");
+      if (path === "comment") { setNoted("Comment sent. The team has been told."); setComment(""); }
+      else setDone(path === "approve" ? "Approved. Thank you." : "Sent back to the team with your comment.");
       onSaved();
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -145,9 +147,11 @@ function ReviewCard({ post: p, token, name, onSaved }: { post: ReviewPost; token
                 <>
                   <button className="btn primary" disabled={busy || !nameOk} onClick={() => act("approve")}>{busy ? "Approving…" : late ? "Approve and post now" : "Approve"}</button>
                   <button className="btn" onClick={() => setBack(true)}>Request changes</button>
+                  <button className="btn" disabled={busy || !nameOk || !comment.trim()} onClick={() => act("comment")} title="Ask a question or suggest something without deciding yet">Comment only</button>
                 </>
               )}
             </div>
+            {noted && <p className="notice ok" role="status" style={{ margin: 0 }}>{noted}</p>}
             {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
           </div>
         )}

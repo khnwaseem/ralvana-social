@@ -7,11 +7,11 @@ import Link from "next/link";
 import { ApiError } from "@/lib/api";
 import { refreshAlerts } from "@/lib/notifications";
 import { dayKey, localInput } from "@/lib/calendar";
-import { approvePost, canApprove, canPost, isUnapproved, requestChanges, resubmitPost, type Approval, type Post } from "@/lib/social";
+import { approvePost, canApprove, canPost, commentOnPost, isUnapproved, requestChanges, resubmitPost, type Approval, type Post } from "@/lib/social";
 
 const ACTION: Record<Approval["history"][number]["action"], string> = {
   submitted: "sent it for approval", approved: "approved it", changes_requested: "asked for changes", resubmitted: "sent it again",
-  edited: "changed the text after approval", overdue: "held it: its time came before anyone approved it",
+  edited: "changed the text after approval", overdue: "held it: its time came before anyone approved it", commented: "commented",
 };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const who = (h: { byName: string; via: string }) => (h.via === "client" ? `${h.byName} (client)` : h.byName || "Someone");
@@ -61,6 +61,7 @@ export function ApprovalBox({ post: p, workspaceId, role, onChange, compact = fa
     onChange(r, r.status === "scheduled" && new Date(r.scheduledAt).getTime() > Date.now() + 60_000 ? `Approved. It goes out ${when(r.scheduledAt)}.` : "Approved and sent.");
   });
   const sendBack = () => run("back", async () => onChange(await requestChanges(workspaceId, p.id, comment.trim()), "Sent back to the author with your comment."));
+  const addComment = () => run("comment", async () => onChange(await commentOnPost(workspaceId, p.id, comment.trim()), "Comment added. Approvers and the client can see it."));
   const resubmit = () => run("submit", async () => onChange(await resubmitPost(workspaceId, p.id, comment.trim()), "Sent for approval again."));
 
   const tone = p.status === "changes_requested" ? "back" : late ? "late" : waiting ? "wait" : "ok";
@@ -88,7 +89,7 @@ export function ApprovalBox({ post: p, workspaceId, role, onChange, compact = fa
         <div className="stack" style={{ gap: 8 }}>
           <label className="field" style={{ margin: 0 }}>
             <span className="sr-only">Comment</span>
-            <textarea rows={compact ? 1 : 3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={sendingBack ? "What should change? (the author sees this)" : "Comment (optional, the author sees it)"} />
+            <textarea rows={compact ? 1 : 3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={sendingBack ? "What should change? (the author sees this)" : "Comment (optional; the author and client see it)"} />
           </label>
           {late && !sendingBack && (
             <div className="row" style={{ gap: 8 }}>
@@ -106,9 +107,17 @@ export function ApprovalBox({ post: p, workspaceId, role, onChange, compact = fa
               <>
                 <button className="btn sm primary" disabled={!!busy} onClick={() => approve()}>{busy === "approve" ? "Approving…" : late || a.asap ? "Approve and post now" : "Approve"}</button>
                 {p.status === "pending_approval" && <button className="btn sm" onClick={() => setSendingBack(true)}>Request changes</button>}
+                <button className="btn sm" disabled={!!busy || !comment.trim()} onClick={addComment} title="Add a comment without deciding">{busy === "comment" ? "Sending…" : "Comment only"}</button>
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {p.status === "pending_approval" && author && !approver && (
+        <div className="row" style={{ gap: 8 }}>
+          <input className="input" value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder="Reply or add a note (approvers and the client see it)" aria-label="Comment" style={{ flex: "1 1 200px", width: "auto" }} />
+          <button className="btn sm" disabled={!!busy || !comment.trim()} onClick={addComment}>{busy === "comment" ? "Sending…" : "Comment"}</button>
         </div>
       )}
 

@@ -92,7 +92,7 @@ export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 /** pending_approval and changes_requested: the post needs approval first and won't go out until it has it. */
 export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested";
-export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue";
+export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue" | "commented";
 /** A post that needed approval: where it stands and who said what. via "client": through a portfolio's review link. */
 export type Approval = {
   state: "pending" | "approved" | "changes_requested";
@@ -264,6 +264,9 @@ export const approvePost = async (workspaceId: string, postId: string, body: { c
 /** Send a post back to its author with what should change. */
 export const requestChanges = async (workspaceId: string, postId: string, comment: string) =>
   (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/request-changes`, { body: { comment } })).post;
+/** A comment on a post with an approval, without deciding (the client sees it on the review page). */
+export const commentOnPost = async (workspaceId: string, postId: string, comment: string) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/comment`, { body: { comment } })).post;
 /** Send a post that had changes requested for approval again. */
 export const resubmitPost = async (workspaceId: string, postId: string, comment = "") =>
   (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/submit`, { body: { comment } })).post;
