@@ -10,6 +10,7 @@
 // picks which locations to connect (GbpPicker). Telegram connects a channel or group through
 // Ralvana's bot and a one-time code (TelegramConnect). Mastodon asks for the person's server first,
 // then signs in there. Tumblr connects every blog the person runs in one sign-in.
+import { NextAfterConnect } from "@/components/GetStarted";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -122,6 +123,7 @@ export function ConnectedAccounts() {
     <section id="accounts" className="card stack">
       <h2>Connected social accounts</h2>
       <Result />
+      <NextAfterConnect workspace={w} />
       <InlineMsg msg={msg} />
       {error && <p className="error">{error}</p>}
       {gbpPickId && allowed && <GbpPicker workspaceId={w.id} pickId={gbpPickId} onDone={async (text) => { setMsg({ ok: true, text }); await reload(); }} />}

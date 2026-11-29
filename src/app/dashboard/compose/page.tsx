@@ -30,6 +30,7 @@ import { MastodonSettings, TelegramSettings, TumblrSettings, tumblrTags } from "
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { AiCaption } from "@/components/AiCaption";
+import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -559,6 +560,7 @@ export default function Compose() {
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
           </label>
+          <SampleHelp text={text} onUse={setText} />
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
           <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />

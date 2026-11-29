@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import { showLine, unitName } from "@/lib/types";
+import { GetStarted } from "@/components/GetStarted";
 
 
 function Home() {
@@ -20,6 +21,7 @@ function Home() {
       {params.get("welcome") && user?.emailVerified && <p className="notice ok">Your account is ready. Connect your first social account to start planning.</p>}
       {params.get("joined") && <p className="notice ok">You joined your company&apos;s Enterprise workspace as a viewer. Ask a workspace admin for an editor seat.</p>}
       {error && <p className="error">{error}</p>}
+      <GetStarted key={current!.id} workspace={current!} />
 
       {usage && (
         <section className="stack">
