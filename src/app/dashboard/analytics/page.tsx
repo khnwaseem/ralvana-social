@@ -163,7 +163,7 @@ export default function AnalyticsPage() {
         <div className="page-h"><h1>Analytics</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>No accounts connected yet</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account, Bluesky or X to see followers, engagement and how each post is doing.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram professional account, your LinkedIn profile, a YouTube channel, a Pinterest account, Bluesky, X, Threads, a Telegram channel, Mastodon or Tumblr to see followers, engagement and how each post is doing.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts →</Link>
         </div>
       </>
@@ -207,7 +207,7 @@ export default function AnalyticsPage() {
           {!ok.length && shown.length > 0 && shown.every((a) => a.note) ? (
             <div className="card stack" style={{ alignItems: "flex-start" }}>
               <h2>No numbers for these accounts</h2>
-              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, a LinkedIn Page, a YouTube channel, a Pinterest business account, Bluesky or X to see followers and engagement here.</p>
+              <p className="muted">Posts you publish to them are still listed in the Queue and Calendar. Connect a Facebook Page, an Instagram professional account, your LinkedIn profile, a YouTube channel, a Pinterest account, Bluesky, X, Threads, a Telegram channel, Mastodon or Tumblr to see followers and engagement here.</p>
               <div className="row"><Link className="btn" href="/dashboard/queue">Open the Queue</Link><Link className="btn" href="/dashboard/settings#accounts">Connect accounts</Link></div>
             </div>
           ) : (<>
