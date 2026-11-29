@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { AiCaption } from "@/components/AiCaption";
+import { SnippetPicker } from "@/components/SnippetPicker";
 import { BestTimes } from "@/components/BestTimes";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -15,6 +16,8 @@ import { composeUrl, fmtDayLong, fmtTime, localInput, mediaPreview, postCost, sa
 import { money, type Currency } from "@/lib/money";
 import { approvalFor, type Portfolio } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
+import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { forPost, type LibraryItem } from "@/lib/library";
 import { NETWORK_LABEL, TEXT_LIMIT, textLength, toPostJpeg, uploadImage, xHasLink, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
 
 /** Networks a quick post can go to. */
@@ -45,6 +48,14 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
   }, [prefilled, accounts, portfolio, quick]);
   const [text, setText] = useState("");
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
+  const [libOpen, setLibOpen] = useState(false);
+  const [libBusy, setLibBusy] = useState("");
+  const fromLibrary = async (it: LibraryItem) => {
+    setLibBusy("Getting the image ready…");
+    try { setImage(await forPost(workspaceId, it, "post")); setLibOpen(false); }
+    catch (e) { setError((e as Error).message); }
+    finally { setLibBusy(""); }
+  };
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -131,6 +142,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="What do you want to share?" />
                 {limit && <small className={tooLong ? "error" : undefined}>{limit.used.toLocaleString()} / {limit.max.toLocaleString()} for {NETWORK_LABEL[limit.n]}{tooLong ? `. Too long for ${NETWORK_LABEL[tooLong.network]}.` : ""}</small>}
               </label>
+              <SnippetPicker workspaceId={workspaceId} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
               <AiCaption workspaceId={workspaceId} text={text} networks={[...new Set(picked.map((a) => a.network))]} onUse={(t) => { setText(t); textRef.current?.focus(); }} />
               <div className="row" style={{ gap: 10 }}>
                 {image ? (
@@ -144,6 +156,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                     <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
                   </label>
                 )}
+                {!image && <button type="button" className="btn sm" disabled={uploading} onClick={() => setLibOpen(true)}>From library</button>}
                 {needsImage && <small className="error">Instagram posts need an image.</small>}
               </div>
               <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
@@ -170,6 +183,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
             </form>
           )}
       </aside>
+      {libOpen && <LibraryPicker workspaceId={workspaceId} kind="image" busy={libBusy} onPick={fromLibrary} onClose={() => setLibOpen(false)} />}
     </>
   );
 }
