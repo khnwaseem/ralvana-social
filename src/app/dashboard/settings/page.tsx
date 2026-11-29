@@ -14,8 +14,14 @@ import { TYPE_LABEL } from "@/lib/types";
 import { useUsage } from "@/lib/useUsage";
 import { AlertPrefs } from "@/components/AlertPrefs";
 import { setWorkspaceApproval } from "@/lib/social";
+import { InlineMsg } from "@/components/InlineMsg";
 
 type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean };
+type Invite = { id: string; email: string; role: string; roleLabel: string; seat: boolean; invitedByName: string; createdAt: string; sentAt: string; expiresAt: string };
+/** Where a message shows: next to the section (and form) that caused it. */
+type Where = "type" | "currency" | "cap" | "approvals" | "team" | "invite";
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const label = (r: string) => r[0].toUpperCase() + r.slice(1);
 const ROLES = ["admin", "editor", "approver", "viewer"];
 
 export default function Settings() {
@@ -23,26 +29,37 @@ export default function Settings() {
   const w = current!;
   const manager = w.role === "owner" || w.role === "admin";
   const { usage, reload } = useUsage(w.id);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ at: Where; ok: boolean; text: string } | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [invite, setInvite] = useState({ email: "", role: "editor" });
   const [cap, setCap] = useState(w.capMinor == null ? "" : String(toMajor(w.capMinor)));
   const [warn, setWarn] = useState(String(w.warnPct ?? 80));
 
-  const loadMembers = useCallback(() => api<{ members: Member[] }>(`/workspaces/${w.id}/members`).then((r) => setMembers(r.members)), [w.id]);
+  const loadMembers = useCallback(() => api<{ members: Member[]; invites?: Invite[] }>(`/workspaces/${w.id}/members`).then((r) => { setMembers(r.members); setInvites(r.invites ?? []); }), [w.id]);
   useEffect(() => { loadMembers().catch(() => {}); }, [loadMembers]);
   useEffect(() => { setCap(w.capMinor == null ? "" : String(toMajor(w.capMinor))); setWarn(String(w.warnPct ?? 80)); }, [w.capMinor, w.warnPct]);
 
-  const run = async (fn: () => Promise<string>) => {
+  const run = async (at: Where, fn: () => Promise<string>) => {
     setMsg(null);
-    try { const text = await fn(); setMsg({ ok: true, text }); await Promise.all([refresh(), loadMembers()]); reload(); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    try { const text = await fn(); setMsg({ at, ok: true, text }); await Promise.all([refresh(), loadMembers()]); reload(); } catch (e) { setMsg({ at, ok: false, text: (e as Error).message }); }
   };
+  const here = (at: Where) => (msg?.at === at ? msg : null);
+  const inviteUrl = (id: string) => `/workspaces/${w.id}/invites/${encodeURIComponent(id)}`;
+  const addPerson = () => run("invite", async () => {
+    const email = invite.email.trim(), role = invite.role.toLowerCase();
+    const r = await api<{ member?: Member; invite?: Invite; sent?: boolean; updated?: boolean }>(`/workspaces/${w.id}/members`, { body: { email, role } });
+    setInvite({ ...invite, email: "" });
+    if (r.member) return `${r.member.name} (${r.member.email}) is now on the team as ${role}. We emailed them to say so.`;
+    if (r.updated) return `${email} was just invited, so we changed their invite to ${role} without sending another email.`;
+    if (r.sent === false) return `No Ralvana account uses ${email} yet. We saved an invite for them, but the email didn't go out. Try Resend below in a minute.`;
+    return `No Ralvana account uses ${email} yet, so we emailed them an invite from no-reply@ralvana.com. They join as ${role} once they sign up and confirm their email. They're in the team list above as Invited, pending.`;
+  });
   const enterprise = w.accountType === "enterprise";
 
   return (
     <>
       <div className="page-h"><div className="stack" style={{ gap: 6 }}><span className="label">{w.name}</span><h1>Settings</h1></div></div>
-      {msg && <p className={msg.ok ? "notice ok" : "notice"} role="status">{msg.text}</p>}
       {!manager && <p className="notice">You are a {w.role}. Only the owner or an admin can change these settings.</p>}
 
       <Suspense><ConnectedAccounts /></Suspense>
@@ -56,12 +73,13 @@ export default function Settings() {
             <>
               <div className="seg" role="group" aria-label="Account type">
                 {(["personal", "business"] as const).map((t) => (
-                  <button key={t} aria-pressed={w.accountType === t} onClick={() => t !== w.accountType && run(async () => {
+                  <button key={t} aria-pressed={w.accountType === t} onClick={() => t !== w.accountType && run("type", async () => {
                     const r = await api<{ ratesFrom: string }>(`/workspaces/${w.id}/account-type`, { method: "PUT", body: { accountType: t } });
                     return `Now ${TYPE_LABEL[t]}. ${TYPE_LABEL[t]} rates start in ${r.ratesFrom}.`;
                   })}>{TYPE_LABEL[t]}</button>
                 ))}
               </div>
+              <InlineMsg msg={here("type")} />
               <p className="muted" style={{ fontSize: 13 }}>Personal is for individuals and creators. Business adds approvals, client workspaces and tax invoices. Need SSO, your own rates or a contract? <Link className="link" href="/pricing#talk">Talk to sales about Enterprise</Link>.</p>
             </>
           )}
@@ -71,7 +89,8 @@ export default function Settings() {
           <h2>Currency · {w.currency}</h2>
           {w.currencyLocked || enterprise ? <p className="muted">Fixed{enterprise ? " by your contract" : " after your first payment"}.</p> : (
             <>
-              <div className="seg" role="group" aria-label="Currency">{CURRENCY_CODES.map((c) => <button key={c} aria-pressed={c === w.currency} onClick={() => c !== w.currency && run(async () => { await api(`/workspaces/${w.id}/currency`, { method: "PUT", body: { currency: c } }); return `Currency set to ${c}.`; })}>{c}</button>)}</div>
+              <div className="seg" role="group" aria-label="Currency">{CURRENCY_CODES.map((c) => <button key={c} aria-pressed={c === w.currency} onClick={() => c !== w.currency && run("currency", async () => { await api(`/workspaces/${w.id}/currency`, { method: "PUT", body: { currency: c } }); return `Currency set to ${c}.`; })}>{c}</button>)}</div>
+              <InlineMsg msg={here("currency")} />
               <p className="muted" style={{ fontSize: 13 }}>You can change it until your first payment.</p>
             </>
           )}
@@ -84,8 +103,9 @@ export default function Settings() {
             <div className="row" style={{ alignItems: "flex-end" }}>
               <label className="field" style={{ flex: "1 1 180px" }}>Monthly cap ({w.currency})<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
               <label className="field" style={{ flex: "1 1 140px" }}>Warn me at (%)<input inputMode="numeric" value={warn} onChange={(e) => setWarn(e.target.value)} /></label>
-              <button className="btn primary" onClick={() => run(async () => { await api(`/workspaces/${w.id}/cap`, { method: "PUT", body: { capMinor: fromMajor(Number(cap) || 0), warnPct: Math.round(Number(warn)) } }); return "Cap saved."; })}>Save cap</button>
+              <button className="btn primary" onClick={() => run("cap", async () => { await api(`/workspaces/${w.id}/cap`, { method: "PUT", body: { capMinor: fromMajor(Number(cap) || 0), warnPct: Math.round(Number(warn)) } }); return "Cap saved."; })}>Save cap</button>
             </div>
+            <InlineMsg msg={here("cap")} />
           </section>
         )}
 
@@ -102,10 +122,11 @@ export default function Settings() {
             <p className="notice">Approvals come with the Business account type. Switch to Business above to turn them on.</p>
           ) : (
             <label className="switch-row">
-              <input type="checkbox" checked={!!w.approvalRequired} onChange={(e) => { const on = e.target.checked; run(async () => { await setWorkspaceApproval(w.id, on); return on ? "Approvals are on. New posts wait for approval." : "Approvals are off for the workspace. Posts already waiting still need a decision."; }); }} />
+              <input type="checkbox" checked={!!w.approvalRequired} onChange={(e) => { const on = e.target.checked; run("approvals", async () => { await setWorkspaceApproval(w.id, on); return on ? "Approvals are on. New posts wait for approval." : "Approvals are off for the workspace. Posts already waiting still need a decision."; }); }} />
               <span><b>Every post needs approval</b><br /><small className="muted">Owners and admins can still approve their own posts as they make them.</small></span>
             </label>
           )}
+          <InlineMsg msg={here("approvals")} />
         </section>
 
         <section id="team" className="card stack">
@@ -116,19 +137,40 @@ export default function Settings() {
               <span className="row" style={{ gap: 8 }}>
                 {m.role === "owner" ? <span className="badge dark">Owner</span> : (
                   <>
-                    <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${m.name}`} value={m.role} onChange={(e) => run(async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "PATCH", body: { role: e.target.value } }); return "Role changed."; })}>
-                      {ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}
+                    <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${m.name}`} value={m.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "PATCH", body: { role } }); return `${m.name} is now ${role === "admin" ? "an" : "a"} ${role}.`; }); }}>
+                      {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
                     </select>
-                    <button className="btn sm" onClick={() => run(async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "DELETE" }); return `${m.name} removed.`; })}>Remove</button>
+                    <button className="btn sm" onClick={() => run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "DELETE" }); return `${m.name} removed.`; })}>Remove</button>
                   </>
                 )}
               </span>
             </div>
           ))}
-          <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api(`/workspaces/${w.id}/members`, { body: invite }); setInvite({ ...invite, email: "" }); return "Added to the team."; }); }}>
-            <input className="input" style={{ flex: "2 1 220px", width: "auto" }} type="email" required placeholder="Their Ralvana account email" aria-label="Email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
-            <select className="input" style={{ width: "auto" }} aria-label="Role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}</select>
-            <button className="btn">Add</button>
+          {invites.map((i) => (
+            <div key={i.id} className="row between invite-row">
+              <span className="stack" style={{ gap: 2 }}>
+                <span><span className="badge amber">Invited, pending</span> {i.email}</span>
+                <small className="muted">Invite sent {day(i.sentAt)}{i.invitedByName ? ` by ${i.invitedByName}` : ""}. Open until {day(i.expiresAt)}. They join once they sign up and confirm this email.</small>
+              </span>
+              <span className="row" style={{ gap: 8 }}>
+                <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${i.email}`} value={i.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(inviteUrl(i.id), { method: "PATCH", body: { role } }); return `${i.email} will join as ${role === "admin" ? "an" : "a"} ${role}.`; }); }}>
+                  {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
+                </select>
+                <button className="btn sm" onClick={() => run("team", async () => { const r = await api<{ sent: boolean }>(`${inviteUrl(i.id)}/resend`, { method: "POST" }); return r.sent ? `Invite sent to ${i.email} again.` : `We couldn't send the email to ${i.email}. Try again in a minute.`; })}>Resend</button>
+                <button className="btn sm" onClick={() => run("team", async () => { await api(inviteUrl(i.id), { method: "DELETE" }); return `Invite for ${i.email} cancelled. The link in their email no longer adds them.`; })}>Cancel invite</button>
+              </span>
+            </div>
+          ))}
+          <InlineMsg msg={here("team")} />
+          <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); addPerson(); }}>
+            <h3 style={{ margin: 0, fontSize: 16 }}>Add someone</h3>
+            <div className="row">
+              <input className="input" style={{ flex: "2 1 220px", width: "auto" }} type="email" required placeholder="name@company.com" aria-label="Email" aria-invalid={msg?.at === "invite" && !msg.ok} value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
+              <select className="input" style={{ width: "auto" }} aria-label="Role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}</select>
+              <button className="btn primary">Add or invite</button>
+            </div>
+            <small className="muted">If they already have a Ralvana account they&apos;re added now. If not, we email them an invite to sign up.</small>
+            <InlineMsg msg={here("invite")} />
           </form>
           <p className="muted" style={{ fontSize: 13 }}>Owners, admins and editors take a paid seat. Approvers and viewers are free. Editors write and schedule posts; approvers approve them or send them back; viewers look around.</p>
         </section>
