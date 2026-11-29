@@ -24,7 +24,7 @@ export function SiteFooter() {
           <li><Link href="/contact">Contact</Link></li><li><a href={COMPANY_URL}>ralvana.com</a></li><li><a href={`${COMPANY_URL}/products`}>More products</a></li><li><a href={`${COMPANY_URL}/company`}>Company</a></li>
           <li><a href={`${COMPANY_URL}/privacy`}>Privacy</a></li><li><a href={`${COMPANY_URL}/terms`}>Terms</a></li><li><a href={`${COMPANY_URL}/data-deletion`}>Data deletion</a></li>
         </ul></div>
-        <p className="copy">© {new Date().getFullYear()} Ralvana. Network names and logos are trademarks of their owners.</p>
+        <p className="copy">© {new Date().getFullYear()} Ralvana.</p>
       </div>
     </footer>
   );
