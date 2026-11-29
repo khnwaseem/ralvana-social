@@ -3,6 +3,7 @@
 // dashboard layout) and says what it's for. Steps whose item isn't in the menu are skipped. On phones,
 // where the menu is folded away, the steps show in the middle of the screen without the light.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NAV_REVEAL } from "@/lib/onboarding";
 
 type Step = { target?: string; title: string; body: string };
 const STEPS: Step[] = [
@@ -32,7 +33,13 @@ export function Tour({ onClose }: { onClose: () => void }) {
     if (visible(el)) { el.scrollIntoView({ block: "nearest" }); setBox(el.getBoundingClientRect()); }
     else setBox(null);
   }, [step]);
-  useLayoutEffect(() => { measure(); }, [measure]);
+  // Menu items sit in groups that open and close: open the one holding this step's item, then light it.
+  useLayoutEffect(() => {
+    if (step.target) window.dispatchEvent(new CustomEvent(NAV_REVEAL, { detail: step.target }));
+    measure();
+    const f = requestAnimationFrame(() => requestAnimationFrame(measure));
+    return () => cancelAnimationFrame(f);
+  }, [measure, step]);
   useEffect(() => {
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);

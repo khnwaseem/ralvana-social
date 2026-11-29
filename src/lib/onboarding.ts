@@ -93,3 +93,6 @@ export function takeSampleHint() {
 }
 /** The [words] still left in a sample text, to remind the customer before it goes out. */
 export const placeholders = (text: string) => [...new Set(text.match(/\[[^\]\n]{1,40}\]/g) ?? [])];
+
+/** The guided tour asks the dashboard menu to open the group holding an item (detail: its data-tour key). */
+export const NAV_REVEAL = "ralvana:nav-reveal";
