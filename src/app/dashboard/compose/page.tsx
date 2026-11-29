@@ -163,7 +163,7 @@ export default function Compose() {
     const each = xLink ? xPrice.xLinkPost : xPrice.xPost;
     return { each: money(each, cur, "rate"), plain: money(xPrice.xPost, cur, "rate"), link: money(xPrice.xLinkPost, cur, "rate"), total: money(Math.round((each * xs.length) / 100), cur), balance: money(xPrice.creditBalanceMinor, cur) };
   })() : null;
-  // The price of this post on each ticked account (X: with or without a link), before any welcome posts.
+  // The price of this post on each ticked account (X: with or without a link), before any free posts.
   const postCost = prices && picked.length ? (() => {
     const cur = prices.currency as Currency;
     const each = picked.map((a) => {
@@ -171,7 +171,9 @@ export default function Compose() {
       return { name: p?.label ?? a.networkLabel, rate: p ? (a.network === "x" && xLink && p.linkPostRate != null ? p.linkPostRate : p.postRate) : 0 };
     });
     const byPlatform = [...new Map(each.map((e) => [e.name, e])).values()].map((e) => `${e.name} ${money(e.rate, cur, "rate")}`);
-    return { list: byPlatform.join(", "), total: money(Math.round(each.reduce((t, e) => t + e.rate, 0) / 100), cur), count: each.length };
+    // Accounts that still have free posts: the general post price is free for them.
+    const freeOn = picked.filter((a) => (prices.accountsFree?.[a.id] ?? 0) > 0).map((a) => a.name);
+    return { list: byPlatform.join(", "), total: money(Math.round(each.reduce((t, e) => t + e.rate, 0) / 100), cur), count: each.length, freeOn };
   })() : null;
   const ttProblem = hasTT && !needsTTMedia ? tiktokProblem(tt, toks, creators, { audited: !!available?.tiktokAudited, videoSeconds: video?.seconds || null }) : "";
   const needsImage = picked.some((a) => a.network === "instagram") && !image;
@@ -455,7 +457,7 @@ export default function Compose() {
           {postCost && (
             <p className="muted" style={{ margin: 0, fontSize: 13 }} role="status">
               Price per post: {postCost.list}{postCost.count > 1 ? `, ${postCost.total} for all ${postCost.count} accounts` : ""}.{" "}
-              {prices?.welcomeLeft ? `${prices.welcomeLeft} free welcome post${prices.welcomeLeft === 1 ? "" : "s"} left (X and video are charged from the first). ` : ""}
+              {postCost.freeOn.length ? `Free on ${postCost.freeOn.join(", ")}: ${postCost.freeOn.length === 1 ? "it still has" : "they still have"} free posts (X and video are charged from the first). ` : ""}
               Charged only once it&apos;s published. <Link className="link" href="/dashboard/settings#prices">All prices</Link>
             </p>
           )}

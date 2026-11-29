@@ -35,7 +35,7 @@ export function PricingView() {
         <div className="stack" style={{ gap: 18 }}>
           <span className="kicker">Pricing</span>
           <h1>Pay for what<br />you <span className="accent">post</span></h1>
-          <p className="lead" style={{ marginTop: 0 }}>No plans and no monthly fees. Connect as many social accounts as you like and invite your team for free. You pay only for the posts that go live{p?.accountTypes.business.welcomePosts ? `, and your first ${p.accountTypes.business.welcomePosts} posts are on us` : ""}. A wallet you top up keeps the bill where you want it.</p>
+          <p className="lead" style={{ marginTop: 0 }}>No plans and no monthly fees. Connect as many social accounts as you like and invite your team for free. You pay only for the posts that go live{p?.accountTypes.business.welcomePosts ? `, and every account you connect gets its first ${p.accountTypes.business.welcomePosts} posts free` : ""}. A wallet you top up keeps the bill where you want it.</p>
         </div>
       </section>
 
@@ -60,7 +60,7 @@ export function PricingView() {
                     <div className="stack" style={{ gap: 6 }}>
                       {x.welcomePosts ? (
                         <div className="row between" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6 }}>
-                          <span>Welcome posts</span><span className="mono">First {x.welcomePosts} free</span>
+                          <span>Free posts</span><span className="mono">First {x.welcomePosts} per account</span>
                         </div>
                       ) : null}
                       {UNIT_KEYS.map((u) => (

@@ -36,8 +36,12 @@ export type Prices = {
   platforms: PlatformPrice[];
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
-  /** Free posts a new workspace gets once, and how many are left (included in free.post this month). */
-  welcomePosts: number; welcomeLeft: number;
+  /** Free posts each connected social account gets once, ever (reconnecting doesn't reset them). */
+  welcomePosts: number;
+  /** Free posts accounts used this month (shown as free on the bill). */
+  freeThisMonth: number;
+  /** Free posts left for each connected account, by account id. */
+  accountsFree: Record<string, number>;
   tiers: { from: number; pct: number }[];
   wallet: boolean; creditBalanceMinor: number; contract: boolean;
 };
@@ -70,6 +74,8 @@ export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boo
 export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled";
 export type Target = {
   accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null;
+  /** This post was one of the account's free posts. */
+  free?: boolean;
   /** For a failed account: what to do about it, in plain words. */
   fix?: string;
   /** Something worth knowing about a published post (e.g. YouTube kept it Private). */

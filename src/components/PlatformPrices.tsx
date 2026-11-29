@@ -11,14 +11,14 @@ type Props = {
   currency: Currency;
   /** Free each month on the general prices (0 with pay per post). */
   free?: { account: number; post: number; video_gb?: number };
-  /** Free posts a new workspace gets once, and (in the dashboard) how many are left. */
-  welcomePosts?: number; welcomeLeft?: number;
+  /** Free posts each connected social account gets once. */
+  welcomePosts?: number;
   /** Platforms that can't be connected yet: still listed, marked "coming soon". */
   soon?: string[];
   contract?: boolean;
 };
 
-export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, welcomeLeft, soon = [], contract }: Props) {
+export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, soon = [], contract }: Props) {
   const list = platforms;
   const extras = list.some((p) => p.extraAccount || p.extraPost || p.extraLinkPost);
   const r = (n: number) => money(n, currency, "rate");
@@ -44,7 +44,7 @@ export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, we
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         {list.every((p) => !p.accountRate) ? "Connect as many accounts as you like for free. " : ""}
         You pay only for posts that go live: failed or cancelled posts are never charged.
-        {welcomePosts ? ` A new workspace gets its first ${welcomePosts} posts free${welcomeLeft != null ? ` (${welcomeLeft} left)` : ""}, except X posts and video storage, which cost from the first one.` : ""}
+        {welcomePosts ? ` Each social account you connect gets its first ${welcomePosts} posts free, once (connecting it again, or in another workspace, doesn't start them again). X posts and video storage cost from the first one.` : ""}
         {free?.post ? ` ${free.post.toLocaleString()} posts each month are free${extras ? ", apart from a platform's own extra" : ""}.` : ""}
         {list.some((p) => p.network === "x") ? " X charges for every post it carries, more when the post has a link, so X costs more." : ""}
       </p>
