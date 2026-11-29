@@ -47,7 +47,7 @@ export function priceFacts(p: Pricing | null): PriceFacts | null {
     welcomePosts: t.welcomePosts ?? 0,
     monthlyFreePosts: t.allowance?.post ?? 0,
     aiPaid: (t.rates.ai_credit ?? 0) > 0,
-    videoPaid: (t.rates.video_gb ?? 0) > 0,
+    videoPaid: (t.rates.video_m ?? 0) > 0 || (t.rates.video_l ?? 0) > 0 || (t.rates.video_gb ?? 0) > 0,
     videoFreeMb: t.videoBands ? t.videoBands.freeMb : null,
     xExtra: plats.some((x) => x.network === "x" && (x.extraPost > 0 || (x.extraLinkPost ?? 0) > 0)),
     tiers: (t.tiers ?? []).some((x) => x.pct < 100),

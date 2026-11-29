@@ -6,13 +6,16 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { CURRENCY_CODES, CURRENCIES, type Currency, money } from "@/lib/money";
 import { estimate } from "@/lib/quote";
-import { TYPE_LABEL, UNIT_KEYS, type Pricing, type Unit } from "@/lib/types";
+import { TYPE_LABEL, UNIT_KEYS, VIDEO_UNITS, type Pricing, type Unit } from "@/lib/types";
+import { sizeText, videoSummary } from "@/lib/video";
 import { SalesForm } from "@/components/SalesForm";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { accountUrl } from "@/lib/site";
 
-const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50, video_gb: 100 };
-const START: Record<Unit, number> = { account: 6, post: 120, ai_credit: 200, seat: 3, video_gb: 2 };
+// The calculator counts videos as medium ones (the free size up to the medium size); see the price list for the others.
+const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50, video_m: 500, video_l: 0, video_gb: 0 };
+const START: Record<Unit, number> = { account: 6, post: 120, ai_credit: 200, seat: 3, video_m: 4, video_l: 0, video_gb: 0 };
+const CALC_UNITS: Unit[] = ["account", "post", "ai_credit", "seat", "video_m"];
 
 export function PricingView() {
   const [cur, setCur] = useState<Currency | null>(null);
@@ -63,12 +66,18 @@ export function PricingView() {
                           <span>Free posts</span><span className="mono">First {x.welcomePosts} per account</span>
                         </div>
                       ) : null}
-                      {UNIT_KEYS.map((u) => (
+                      {UNIT_KEYS.filter((u) => !VIDEO_UNITS.includes(u)).map((u) => (
                         <div key={u} className="row between" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6 }}>
                           <span>{p.units[u].label}</span>
                           <span className="mono">{!x.rates?.[u] ? "Free" : `${x.allowance?.[u] ? `${x.allowance[u]} free · then ` : ""}${money(x.rates[u], cur, "rate")}/${p.units[u].per}`}</span>
                         </div>
                       ))}
+                      {x.rates && (
+                        <div className="stack" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6, gap: 2 }}>
+                          <span>Videos, on each account</span>
+                          {videoSummary(x.rates, x.videoBands, cur).split(" · ").map((l) => <span key={l} className="mono" style={{ fontSize: 13, opacity: 0.85 }}>{l}</span>)}
+                        </div>
+                      )}
                     </div>
                     <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>{x.features.filter(Boolean).map((f) => <li key={f}>{f}</li>)}</ul>
                     <div style={{ marginTop: "auto" }}><a className={`btn ${k === "business" ? "" : "primary"}`} href={accountUrl("signup", "/dashboard", { type: k, currency: cur })}>Start {x.label} free →</a></div>
@@ -91,7 +100,7 @@ export function PricingView() {
                     {(["personal", "business"] as const).map((k) => <button key={k} aria-pressed={k === type} onClick={() => setType(k)}>{TYPE_LABEL[k]}</button>)}
                   </div>
                 </div>
-                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} welcomePosts={t.welcomePosts} />
+                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} welcomePosts={t.welcomePosts} video={t.rates ? { rates: t.rates, bands: t.videoBands } : undefined} />
               </div>
             )}
             {t?.tiers && <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Posts get cheaper as you post more: {t.tiers.map((x) => `${x.pct}% of the rate from post ${x.from.toLocaleString()}`).join(", ")}.</p>}
@@ -103,11 +112,11 @@ export function PricingView() {
             </div>
             <div className="row" style={{ alignItems: "stretch", gap: 20 }}>
               <div className="card stack" style={{ flex: "2 1 420px", gap: 18 }}>
-                {UNIT_KEYS.filter((u) => t?.rates?.[u]).map((u) => (
+                {CALC_UNITS.filter((u) => t?.rates?.[u]).map((u) => (
                   <label key={u} className="field">
                     <span className="row between"><span>{p.units[u].label}</span><span className="mono">{q[u].toLocaleString()}</span></span>
                     <input type="range" min={0} max={LIMIT[u]} value={q[u]} onChange={(e) => setQ({ ...q, [u]: Number(e.target.value) })} style={{ border: 0, padding: 0, minHeight: 28 }} />
-                    <small>{p.units[u].note}</small>
+                    <small>{u === "video_m" && t?.videoBands ? `Videos from ${sizeText(t.videoBands.freeMb)} to ${sizeText(t.videoBands.midMb)}, on each account. Smaller ones are free.` : p.units[u].note}</small>
                   </label>
                 ))}
               </div>

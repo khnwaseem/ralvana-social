@@ -3,11 +3,11 @@
 // Used on /platforms/<id>. Nothing here is hard-coded: it shows what GET /pricing/social returns.
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { sizeText as mb } from "@/lib/video";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { Pricing } from "@/lib/types";
 
-const mb = (n: number) => (n >= 1024 && n % 1024 === 0 ? `${n / 1024} GB` : `${n} MB`);
 
 export function PlatformLivePrice({ network, name }: { network: string; name: string }) {
   const [p, setP] = useState<Pricing | null>(null);
