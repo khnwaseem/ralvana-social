@@ -37,6 +37,8 @@ export type TypePrices = {
 export type Pricing = {
   version: number; currency: Currency; units: Record<Unit, { label: string; per: string; note: string }>;
   accountTypes: Record<AccountType, TypePrices>; packs: { amountMinor: number; bonusPct: number }[]; warnPct: number;
+  /** AI tools customers can use somewhere; the public pages show only these. */
+  ai?: { tasks: string[] };
 };
 /** `unit` is a general unit or a platform's own line (like "instagram_post" or "x_link_post"). */
 export type BillLine = { unit: string; quantity: number; freeQuantity: number; billable: number; rate: number; amountMinor: number };

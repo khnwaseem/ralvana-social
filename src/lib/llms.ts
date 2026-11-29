@@ -1,7 +1,7 @@
 // llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and crawlers.
 // llms-full.txt adds the full text of the key pages so a model can answer without crawling.
 // Only live networks are named. Pricing text comes from the live price book (see pricing-live.ts).
-import { COMING, FEATURE_PAGES, faqs, STEPS } from "./content";
+import { coming, faqs, liveFeatures, STEPS } from "./content";
 import { pricingSummary, type PriceFacts } from "./pricing-live";
 import { BLOG_LIVE, BLOG_PATH, COMPANY_URL, LIVE_PLATFORMS, NETWORKS, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "./site";
 
@@ -22,7 +22,7 @@ Ralvana Social is a social media planner and scheduler made by Ralvana (${COMPAN
 
 - [Home](${SITE_URL}): What Ralvana Social does, how it works, who it is for, and common questions.
 - [Features](${u("/features")}): All features, and what is coming next.
-${FEATURE_PAGES.map((x) => `- [${x.name}](${u(`/features/${x.slug}`)}): ${x.description}`).join("\n")}
+${liveFeatures(f).map((x) => `- [${x.name}](${u(`/features/${x.slug}`)}): ${x.description}`).join("\n")}
 - [Platforms](${u("/platforms")}): The social networks Ralvana Social publishes to.
 ${LIVE_PLATFORMS.map((p) => `- [${p.name} scheduler](${u(`/platforms/${p.id}`)}): What can be posted to ${p.name}, how to connect, and the live price.`).join("\n")}
 - [For agencies](${u("/agencies")}): Portfolios per client, team roles, alerts and sales contact.
@@ -66,11 +66,11 @@ Several accounts of each network can be connected.
 
 ## Features
 
-${FEATURE_PAGES.map((x) => `### ${x.name}\n\n${x.lead}\n\n${x.points.map(([t, b]) => `- **${t}.** ${b}`).join("\n")}`).join("\n\n")}
+${liveFeatures(f).map((x) => `### ${x.name}\n\n${x.lead}\n\n${x.points.map(([t, b]) => `- **${t}.** ${b}`).join("\n")}`).join("\n\n")}
 
 ### Coming soon (not available yet)
 
-${COMING.map(([t, b]) => `- **${t}.** ${b}`).join("\n")}
+${coming(f).map(([t, b]) => `- **${t}.** ${b}`).join("\n")}
 
 ## Pricing
 

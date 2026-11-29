@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { featureBySlug } from "@/lib/content";
+import { liveFeatures } from "@/lib/content";
 import { getPricing, priceFacts } from "@/lib/pricing-live";
 import { pageMeta } from "@/lib/seo";
 import { accountUrl } from "@/lib/site";
@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({ title: "For agencies", description:
 
 export default async function Agencies() {
   const f = priceFacts(await getPricing());
-  const portfolios = featureBySlug("portfolios")!;
+  const portfolios = liveFeatures(f).find((x) => x.slug === "portfolios")!;
   const why: [string, string][] = [
     ...portfolios.points,
     ["Your whole team", "Invite colleagues as admins, editors, approvers or viewers, each with their own Ralvana account."],

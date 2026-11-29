@@ -5,7 +5,7 @@ import { Platforms } from "@/components/Platforms";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { Cta } from "@/components/SitePage";
 import { accountUrl, LIVE_PLATFORMS, PLATFORMS } from "@/lib/site";
-import { FEATURE_PAGES, faqs, STEPS } from "@/lib/content";
+import { faqs, liveFeatures, STEPS } from "@/lib/content";
 import { getPricing, priceFacts, pricingSummary } from "@/lib/pricing-live";
 import { faqLd, JsonLd, pageMeta, softwareLd } from "@/lib/seo";
 import type { Metadata } from "next";
@@ -103,7 +103,7 @@ export default async function Home() {
       <section className="wrap sec">
         <div className="sec-h"><h2>One place for<br />all your posts</h2><p>Stop copying the same post into seven apps. Ralvana Social keeps your plan, your posts, your team and your results together.</p></div>
         <ul className="links">
-          {FEATURE_PAGES.map((f) => (
+          {liveFeatures(facts).map((f) => (
             <li key={f.slug}><Link href={`/features/${f.slug}`}>
               <span className="kicker" style={{ fontSize: 12 }}>{f.kicker}</span><h3>{f.name}</h3><p>{f.lead}</p><span className="more">Learn more →</span>
             </Link></li>
