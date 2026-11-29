@@ -82,7 +82,7 @@ export default async function Home() {
           <span className="label" style={{ padding: "18px 24px 18px 0", border: 0 }}>Publishes to</span>
           {PLATFORMS.map((p) => (
             <Link key={p.id} href={`/platforms/${p.id}`} className={p.status === "soon" ? "soon" : undefined}>
-              <PlatformLogo id={p.id} size={26} />{p.name}{p.status === "soon" && <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Soon</span>}
+              <PlatformLogo id={p.id} size={26} />{p.name}{p.status === "soon" ? <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Soon</span> : p.limited ? <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Limited</span> : null}
             </Link>
           ))}
         </div>

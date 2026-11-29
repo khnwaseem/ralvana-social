@@ -24,7 +24,7 @@ export async function SiteFooter() {
         <div><span className="label">Platforms</span><ul>{PLATFORMS.filter((p) => p.status === "live").map((p) => <li key={p.id}><Link href={`/platforms/${p.id}`}>{p.name}</Link></li>)}</ul></div>
         <div><span className="label">Ralvana</span><ul>
           <li><Link href="/contact">Contact</Link></li><li><a href={COMPANY_URL}>ralvana.com</a></li><li><a href={`${COMPANY_URL}/products`}>More products</a></li><li><a href={`${COMPANY_URL}/company`}>Company</a></li>
-          <li><a href={`${COMPANY_URL}/privacy`}>Privacy</a></li><li><a href={`${COMPANY_URL}/terms`}>Terms</a></li><li><a href={`${COMPANY_URL}/data-deletion`}>Data deletion</a></li>
+          <li><a href={`${COMPANY_URL}/privacy`}>Privacy</a></li><li><a href={`${COMPANY_URL}/terms`}>Terms</a></li><li><a href={`${COMPANY_URL}/refunds`}>Refunds</a></li><li><a href={`${COMPANY_URL}/delivery`}>Delivery</a></li><li><a href={`${COMPANY_URL}/data-deletion`}>Data deletion</a></li>
         </ul></div>
         <p className="copy">© {new Date().getFullYear()} Ralvana.</p>
       </div>
