@@ -18,6 +18,8 @@ type Paid = { credits: number; chargedMinor: number; currency: string };
 export function useAiTask<T>(workspaceId: string, path: string, body: Record<string, unknown>, active: boolean) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
+  // "ai_not_enough_data" and the like: a reason it can't run yet, shown as a hint, not an error.
+  const [quoteCode, setQuoteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needMoney, setNeedMoney] = useState(false);
@@ -25,12 +27,12 @@ export function useAiTask<T>(workspaceId: string, path: string, body: Record<str
   const [nonce, setNonce] = useState(0);
   const key = JSON.stringify(body);
   useEffect(() => {
-    if (!active) { setQuote(null); setQuoteErr(""); return; }
+    if (!active) { setQuote(null); setQuoteErr(""); setQuoteCode(""); return; }
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       api<Quote>(`/social/${workspaceId}/ai/${path}/quote`, { body: JSON.parse(key), signal: ctrl.signal })
-        .then((q) => { setQuote(q); setQuoteErr(""); })
-        .catch((e) => { if ((e as Error).name !== "AbortError") { setQuote(null); setQuoteErr((e as Error).message); } });
+        .then((q) => { setQuote(q); setQuoteErr(""); setQuoteCode(""); })
+        .catch((e) => { if ((e as Error).name !== "AbortError") { setQuote(null); setQuoteErr((e as Error).message); setQuoteCode(e instanceof ApiError ? e.code : ""); } });
     }, 350);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [active, key, workspaceId, path, nonce]);
@@ -51,7 +53,8 @@ export function useAiTask<T>(workspaceId: string, path: string, body: Record<str
     } finally { setBusy(false); }
   };
   const priceText = quote ? `${quote.credits} AI credit${quote.credits === 1 ? "" : "s"}${quote.addMinor > 0 ? ` · ${money(quote.addMinor, quote.currency as Currency)}` : ""}` : "";
-  return { quote, quoteErr, priceText, run, busy, error, needMoney, paid };
+  const notYet = quoteCode === "ai_not_enough_data";
+  return { quote, quoteErr, notYet, priceText, run, busy, error, needMoney, paid };
 }
 
 /** The price line, the Generate button and any error. */
@@ -59,7 +62,7 @@ function RunRow({ t, ready, hint, label = "Generate", busyLabel = "Working…", 
   return (
     <>
       <div className="row between" style={{ gap: 10 }}>
-        <span className="cost-line" style={{ flex: 1 }} role="status">{!ready ? <span className="muted">{hint}</span> : t.quote ? <span>Costs <b>{t.priceText}</b></span> : t.quoteErr ? <span className="error">{t.quoteErr}</span> : <span className="muted">Working out the price…</span>}</span>
+        <span className="cost-line" style={{ flex: 1 }} role="status">{!ready ? <span className="muted">{hint}</span> : t.quote ? <span>Costs <b>{t.priceText}</b></span> : t.notYet ? <span className="muted">{t.quoteErr}</span> : t.quoteErr ? <span className="error">{t.quoteErr}</span> : <span className="muted">Working out the price…</span>}</span>
         <button type="button" className="btn primary" disabled={t.busy || !t.quote || !ready} onClick={onRun}>{t.busy ? busyLabel : label}</button>
       </div>
       {t.quote && !t.quote.allowed && !t.error && <small className="error">Not enough in your wallet for this. <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></small>}
