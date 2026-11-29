@@ -163,16 +163,17 @@ export const createBoard = async (workspaceId: string, accountId: string, name: 
 export const tiktokCreator = async (workspaceId: string, accountId: string) =>
   (await api<{ creator: TikTokCreator; audited: boolean }>(`/social/${workspaceId}/accounts/${encodeURIComponent(accountId)}/tiktok`));
 
-export function usePosts(workspaceId?: string, range?: { from?: string; to?: string }) {
+/** Posts in a date range; with portfolioId, only posts to at least one of that portfolio's accounts. */
+export function usePosts(workspaceId?: string, range?: { from?: string; to?: string; portfolioId?: string }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState("");
-  const from = range?.from, to = range?.to;
+  const from = range?.from, to = range?.to, portfolioId = range?.portfolioId;
   const reload = useCallback(async () => {
     if (!workspaceId) return;
-    const q = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
+    const q = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(portfolioId ? { portfolioId } : {}) });
     try { setPosts((await api<{ posts: Post[] }>(`/social/${workspaceId}/posts?${q}`)).posts); setError(""); }
     catch (e) { setError((e as Error).message); }
-  }, [workspaceId, from, to]);
+  }, [workspaceId, from, to, portfolioId]);
   useEffect(() => { reload(); }, [reload]);
   return { posts, error, reload };
 }
