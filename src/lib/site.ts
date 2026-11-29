@@ -2,19 +2,25 @@ import type { PlatformId } from "@/components/PlatformLogo";
 export const SITE_NAME = "Ralvana Social";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://social.ralvana.com";
 export const COMPANY_URL = "https://ralvana.com";
-export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, right on time.";
-// Networks we publish to through each network's official API and sign-in.
-// Keep this in step with what the dashboard can really connect.
-export type Platform = { id: PlatformId; name: string; status: "live" | "soon"; what: string; note?: string };
+export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X, right on time.";
+// Networks we publish to through each network's official API and sign-in. Each has its own page
+// at /platforms/<id>. Keep this in step with what the dashboard can really connect. TikTok is not
+// listed until TikTok finishes its review; Threads is not offered.
+export type Platform = {
+  id: PlatformId; name: string; status: "live" | "soon"; what: string; note?: string;
+  /** For the platform page: who can connect, what can be posted, how connecting works. */
+  accounts: string; formats: string[]; connect: string; limit: number; extra?: string;
+};
 export const PLATFORMS: Platform[] = [
-  { id: "facebook", name: "Facebook", status: "live", what: "Pages: text and image posts." },
-  { id: "instagram", name: "Instagram", status: "live", what: "Business and creator accounts: image posts." },
-  { id: "linkedin", name: "LinkedIn", status: "live", what: "Personal profiles: text and image posts.", note: "Company Pages coming soon" },
-  { id: "youtube", name: "YouTube", status: "live", what: "Channels: videos and Shorts, with title and privacy." },
-  { id: "pinterest", name: "Pinterest", status: "live", what: "Boards: image and video Pins with a link." },
-  { id: "bluesky", name: "Bluesky", status: "soon", what: "Being built now." },
-  { id: "x", name: "X", status: "soon", what: "Being built now." },
+  { id: "facebook", name: "Facebook", status: "live", what: "Pages: text and image posts.", accounts: "Facebook Pages you manage", formats: ["Text posts", "Image posts", "Links in the text"], connect: "Sign in with Facebook and choose which Pages to share. Instagram accounts linked to those Pages connect at the same time.", limit: 63206 },
+  { id: "instagram", name: "Instagram", status: "live", what: "Business and creator accounts: image posts.", accounts: "Instagram Business and Creator accounts linked to a Facebook Page", formats: ["Image posts with a caption", "Hashtags and mentions in the caption"], connect: "Connect the Facebook Page your Instagram account is linked to. Personal Instagram accounts can't post through Instagram's API, so switch to a free Business or Creator account first.", limit: 2200 },
+  { id: "linkedin", name: "LinkedIn", status: "live", what: "Personal profiles: text and image posts.", note: "Company Pages coming soon", accounts: "Your personal LinkedIn profile (company Pages are coming soon)", formats: ["Text posts", "Image posts", "Links in the text"], connect: "Sign in with LinkedIn and allow Ralvana to post for you. LinkedIn asks you to sign in again every 60 days.", limit: 3000 },
+  { id: "youtube", name: "YouTube", status: "live", what: "Channels: videos and Shorts, with title and privacy.", accounts: "YouTube channels on your Google account", formats: ["Videos", "Shorts (vertical videos)", "Title, description and privacy (public, unlisted or private)"], connect: "Sign in with Google and pick the channel on Google's own screen.", limit: 5000, extra: "Videos are stored privately until they are published, then deleted." },
+  { id: "pinterest", name: "Pinterest", status: "live", what: "Boards: image and video Pins with a link.", accounts: "Pinterest accounts and their boards", formats: ["Image Pins", "Video Pins (MP4 or MOV, 4 seconds to 15 minutes)", "Title, description and a destination link", "Pick an existing board or create one"], connect: "Sign in with Pinterest and allow access for the account you are signed in to.", limit: 800 },
+  { id: "bluesky", name: "Bluesky", status: "live", what: "Text, image and video posts, with alt text.", accounts: "Bluesky accounts", formats: ["Text posts", "Image posts with alt text", "Video posts", "Links and mentions"], connect: "Sign in with Bluesky on Bluesky's own page. No app password needed.", limit: 300 },
+  { id: "x", name: "X", status: "live", what: "Text, image and video posts.", accounts: "X accounts", formats: ["Image posts", "Video posts", "Links (priced higher, because X charges more for them)"], connect: "Sign in with X and allow access for the account you are signed in to.", limit: 280, extra: "X charges for every post made through its API, so X posts cost more and are paid from your wallet from the first post." },
 ];
+export const platformById = (id: string) => PLATFORMS.find((p) => p.id === id);
 export const LIVE_PLATFORMS = PLATFORMS.filter((p) => p.status === "live");
 export const NETWORKS = LIVE_PLATFORMS.map((p) => p.name);
 

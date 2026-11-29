@@ -1,5 +1,6 @@
-import { FAQS, FEATURE_GROUPS } from "@/lib/content";
 import { llmsFullTxt, textResponse } from "@/lib/llms";
+import { getPricing, priceFacts } from "@/lib/pricing-live";
 
-export const dynamic = "force-static";
-export function GET() { return textResponse(llmsFullTxt(FAQS, FEATURE_GROUPS)); }
+// The pricing text comes from the live price book; built again every 10 minutes.
+export const revalidate = 600;
+export async function GET() { return textResponse(llmsFullTxt(priceFacts(await getPricing()))); }

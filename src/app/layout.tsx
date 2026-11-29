@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["social media planner", "social media scheduler", "content calendar", "auto-post to Instagram", "schedule Facebook posts", "LinkedIn scheduler", "YouTube scheduler", "Pinterest scheduler", "Ralvana Social"],
+  keywords: ["social media planner", "social media scheduler", "content calendar", "auto-post to Instagram", "schedule Facebook posts", "LinkedIn scheduler", "YouTube scheduler", "Pinterest scheduler", "Bluesky scheduler", "X scheduler", "social media tool for agencies", "Ralvana Social"],
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: "/", title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image", title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
   formatDetection: { email: false, telephone: false },

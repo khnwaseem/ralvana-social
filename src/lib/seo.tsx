@@ -3,6 +3,8 @@
 // public page goes through here to keep the shared fields and the share image.
 import type { Metadata } from "next";
 import { COMPANY_URL, NETWORKS, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from "./site";
+import { RATE_SCALE } from "./money";
+import { pricingSummary, type PriceFacts } from "./pricing-live";
 
 export const DEFAULT_TITLE = `${SITE_NAME} · Plan once, post everywhere`;
 // app/opengraph-image.tsx. Listed explicitly: a page's own openGraph would otherwise drop it.
@@ -28,34 +30,40 @@ export function JsonLd({ data }: { data: object }) {
 export const ORG_ID = `${COMPANY_URL}/#organization`;
 export const SOFTWARE_ID = `${SITE_URL}/#software`;
 
-export const softwareLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": ORG_ID,
-      name: "Ralvana",
-      url: COMPANY_URL,
-      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png`, width: 512, height: 512 },
-      email: SUPPORT_EMAIL,
-    },
-    {
-      "@type": "SoftwareApplication",
-      "@id": SOFTWARE_ID,
-      name: SITE_NAME,
-      url: SITE_URL,
-      description: SITE_DESCRIPTION,
-      applicationCategory: "BusinessApplication",
-      applicationSubCategory: "Social media management",
-      operatingSystem: "Web",
-      image: `${SITE_URL}/opengraph-image`,
-      publisher: { "@id": ORG_ID },
-      featureList: ["Content calendar", "One composer for every network", "Automatic publishing", "Team approvals", "Analytics", "AI captions and hashtags", ...NETWORKS.map((n) => `Publish to ${n}`)],
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: `${SITE_URL}/pricing`, description: "Free monthly allowance, then pay only for the accounts, posts, AI credits and seats you use." },
-    },
-    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, publisher: { "@id": ORG_ID }, inLanguage: "en" },
-  ],
-};
+/** Organization, app and website. The offer is written from the live price book, never by hand. */
+export function softwareLd(f: PriceFacts | null) {
+  const offers = f?.lowPostRate
+    ? { "@type": "AggregateOffer", lowPrice: String(f.lowPostRate / RATE_SCALE), priceCurrency: f.currency, url: `${SITE_URL}/pricing`, description: pricingSummary(f) }
+    : { "@type": "Offer", price: "0", priceCurrency: f?.currency ?? "USD", url: `${SITE_URL}/pricing`, description: pricingSummary(f) };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": ORG_ID,
+        name: "Ralvana",
+        url: COMPANY_URL,
+        logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png`, width: 512, height: 512 },
+        email: SUPPORT_EMAIL,
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": SOFTWARE_ID,
+        name: SITE_NAME,
+        url: SITE_URL,
+        description: SITE_DESCRIPTION,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Social media management",
+        operatingSystem: "Web",
+        image: `${SITE_URL}/opengraph-image`,
+        publisher: { "@id": ORG_ID },
+        featureList: ["Content calendar", "One composer for every network", "Automatic publishing", "Failure alerts and retry", "Portfolios for agencies", "Team roles", "Analytics", "Prepaid wallet", ...NETWORKS.map((n) => `Publish to ${n}`)],
+        offers,
+      },
+      { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, publisher: { "@id": ORG_ID }, inLanguage: "en" },
+    ],
+  };
+}
 
 export function breadcrumbLd(items: { name: string; path: string }[]) {
   return {

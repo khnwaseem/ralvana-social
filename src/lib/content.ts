@@ -1,32 +1,138 @@
-// Copy shared by the public pages and llms-full.txt / JSON-LD, so they always match.
+// Copy shared by the public pages, llms-full.txt and JSON-LD, so they always match.
+// Prices are never written here: the pricing answers come from the live price book (pricing-live.ts).
+import { CURRENCY_CODES } from "./money";
+import { pricingSummary, type PriceFacts } from "./pricing-live";
+import { COMPANY_URL, PLATFORMS } from "./site";
 
-export const FAQS: { q: string; a: string }[] = [
-  { q: "Which social networks can I post to?", a: "Facebook Pages, Instagram business and creator accounts, LinkedIn profiles, YouTube channels and Pinterest today. LinkedIn company Pages, Bluesky and X are coming soon. You can connect several accounts of each." },
-  { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
-  { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
-  { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
-  { q: "How does pricing work?", a: "There are no plans or monthly fees. Connecting social accounts and adding team members is free. You pay only for posts that go live (X posts and videos cost a little more, because X and storage cost us), from a wallet you top up. Each social account you connect gets its first few posts free, once." },
+const LIVE = PLATFORMS.filter((p) => p.status === "live").map((p) => p.name);
+const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a.join(""));
+
+export type Faq = { q: string; a: string };
+
+/** Every question on /faq. `top` marks the ones the home page shows. */
+export function faqs(f: PriceFacts | null): (Faq & { top?: boolean })[] {
+  return [
+    { top: true, q: "Which social networks can I post to?", a: `${list(LIVE)}. You can connect several accounts of each. LinkedIn company Pages are coming soon.` },
+    { top: true, q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through each network's official API. You don't need to be online." },
+    { top: true, q: "What happens if a post fails?", a: "You get an email and a notice in the app that says what went wrong and how to fix it. Fix it and press Retry. A failed post is never charged." },
+    { top: true, q: "How does pricing work?", a: pricingSummary(f) },
+    { q: "Do I need a subscription?", a: "No. Ralvana Social is prepaid: add money to your wallet with Razorpay (cards, UPI, netbanking and international cards) and each post is paid from it. The app shows what a post costs before you schedule it." },
+    { q: "Why do X posts cost more?", a: "X charges for every post made through its API, and more for posts with a link. That cost is passed on, so X posts have their own price, shown before you post." },
+    { q: "Which currencies can I pay in?", a: `${list([...CURRENCY_CODES])}. We suggest one from where you are, and you can change it until your first payment.` },
+    { top: true, q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect an account anytime." },
+    { q: "Can I manage social accounts for clients?", a: "Yes. Put each client's accounts in a portfolio, then switch between clients from the sidebar. The calendar, queue and analytics show only that client's posts." },
+    { q: "Can my team work with me?", a: "Yes. Invite people by email as admins, editors, approvers or viewers. Everyone signs in with their own Ralvana account." },
+    { q: "Where do I sign in?", a: `One Ralvana account works for every Ralvana product. You sign in at ${COMPANY_URL.replace("https://", "")}, and it takes you back to your dashboard.` },
+    { q: "How do I delete my data?", a: `Disconnect an account in Settings to stop posting to it, or ask us to delete your data at ${COMPANY_URL.replace("https://", "")}/data-deletion.` },
+  ];
+}
+
+export type FeaturePage = {
+  slug: string; name: string; kicker: string; title: string; titleAccent: string;
+  /** Meta description, about 150 characters. */
+  description: string; lead: string;
+  points: [string, string][];
+};
+
+/** /features/<slug>: each feature has its own page. Everything listed here is in the app today. */
+export const FEATURE_PAGES: FeaturePage[] = [
+  {
+    slug: "content-calendar", name: "Content calendar", kicker: "Plan", title: "See your whole", titleAccent: "month",
+    description: "A social media content calendar that shows every scheduled and published post across Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X.",
+    lead: "Every post on every network sits on one calendar, so gaps and clashes are obvious before they happen.",
+    points: [
+      ["Month at a glance", "Scheduled, published and failed posts, each in its own colour, on the day they go out."],
+      ["Every network together", "One calendar for all your accounts instead of a tab per network."],
+      ["Filter by client", "Pick a portfolio and the calendar shows only that client's accounts."],
+      ["Jump to the post", "Open any post from the calendar to see its status or change it."],
+    ],
+  },
+  {
+    slug: "publishing", name: "Compose and auto-publish", kicker: "Publish", title: "Write once,", titleAccent: "post everywhere",
+    description: "Write one post, adjust it for each network, add images or video, schedule it, and Ralvana Social publishes it on time through each network's official API.",
+    lead: "One composer for every network. Pick the accounts, write the post, add your media and choose a time. Ralvana posts it for you.",
+    points: [
+      ["One composer", "Choose any mix of accounts and write the post once."],
+      ["Fits every network", "Live character counts for each network, so a post that's too long for X or Bluesky is caught before it's scheduled."],
+      ["Images and video", "Add images, or upload a video for YouTube, Pinterest, Bluesky and X. Videos are kept privately until they're published, then deleted."],
+      ["Network options", "YouTube title and privacy, Pinterest board and link, Bluesky alt text."],
+      ["Schedule or post now", "Pick a date and time in your own time zone, or publish straight away."],
+      ["Official APIs only", "Posts go out through each network's own API and sign-in. No passwords shared, no browser tricks."],
+    ],
+  },
+  {
+    slug: "queue-and-alerts", name: "Queue, alerts and retry", kicker: "Stay on top", title: "Know when", titleAccent: "something breaks",
+    description: "A queue of every scheduled, published and failed post, with email and in-app alerts that explain what went wrong, how to fix it, and a Retry button.",
+    lead: "Networks reject posts for all kinds of reasons. Ralvana tells you straight away, in plain words, and lets you try again in one click.",
+    points: [
+      ["The queue", "Every post with its status: scheduled, published, partly published, failed or cancelled."],
+      ["Alerts by email and in the app", "A bell in the dashboard and an email when a post fails or an account needs attention."],
+      ["Reasons and fixes", "Each failure says what the network said and what to do about it."],
+      ["Retry", "Fix the problem and send the post again from the alert or the queue."],
+      ["Your choice of alerts", "Choose which alerts you get by email for each topic in Settings."],
+      ["Never charged for failures", "Only posts that go live are paid for."],
+    ],
+  },
+  {
+    slug: "analytics", name: "Analytics", kicker: "Improve", title: "Know what", titleAccent: "works",
+    description: "Social media analytics for every connected account: engagement per day, follower growth, results by account and by post, in one report.",
+    lead: "See how your posts do across every network in one place, so next month's plan is better than this one.",
+    points: [
+      ["Engagement per day", "Likes, comments, shares and views over time, where each network shares them."],
+      ["Followers", "Follower growth for each account."],
+      ["By account", "Compare your accounts side by side."],
+      ["By post", "See which posts did best, with a link to each one on its network."],
+      ["Filter by client", "Pick a portfolio to see one client's numbers on their own."],
+    ],
+  },
+  {
+    slug: "team", name: "Team and roles", kicker: "Work together", title: "Bring your", titleAccent: "team",
+    description: "Invite your team to Ralvana Social as admins, editors, approvers or viewers. Everyone uses their own Ralvana account; no shared passwords.",
+    lead: "Give each person the access they need. Everyone signs in with their own Ralvana account, so nobody shares a password.",
+    points: [
+      ["Roles", "Owner, admin, editor, approver and viewer."],
+      ["Invite by email", "Send an invite from Settings. People join with their own Ralvana account."],
+      ["One account for everything", "The same Ralvana sign-in works for every Ralvana product."],
+      ["Clear ownership", "Owners and admins manage accounts, the team and the wallet; editors write and schedule."],
+    ],
+  },
+  {
+    slug: "portfolios", name: "Portfolios", kicker: "For agencies", title: "One login,", titleAccent: "every client",
+    description: "Group each client's social accounts into a portfolio, switch clients from the sidebar, and see only their calendar, queue and analytics.",
+    lead: "Agencies and freelancers run many brands. Portfolios keep each client's accounts, posts and numbers apart.",
+    points: [
+      ["Group accounts by client", "Put a client's Instagram, Facebook, LinkedIn and other accounts in one portfolio."],
+      ["Switch from the sidebar", "Move from one client to the next in a click."],
+      ["Filtered views", "The calendar, queue and analytics show only the chosen client."],
+      ["Faster composing", "Pick a portfolio in the composer to select all of that client's accounts at once."],
+    ],
+  },
+  {
+    slug: "wallet", name: "Prepaid wallet", kicker: "Pay as you go", title: "Pay only", titleAccent: "for what you post",
+    description: "Ralvana Social is prepaid. Top up your wallet with Razorpay, see what each post costs before you schedule it, and never pay a monthly fee.",
+    lead: "No plans and no surprise bills. Add money when you need it, and each post is paid from your wallet.",
+    points: [
+      ["Top up with Razorpay", "Cards, UPI and netbanking, plus international cards. You get a receipt by email."],
+      ["Price before you post", "The composer shows what a post costs before you schedule it."],
+      ["Your currency", `${list([...CURRENCY_CODES])}.`],
+      ["Clear history", "Your wallet lists every top-up and payment, and the dashboard shows this month's usage."],
+    ],
+  },
+];
+export const featureBySlug = (slug: string) => FEATURE_PAGES.find((f) => f.slug === slug);
+
+/** In progress. Shown as "on the way" so nothing on the site promises what isn't built yet. */
+export const COMING: [string, string][] = [
+  ["Post approvals", "Editors send posts for review, and nothing goes out until an approver says yes."],
+  ["AI captions and hashtags", "Draft, rewrite and translate captions."],
+  ["Best-time suggestions", "A suggested time for each network, from when your audience is active."],
+  ["Client reports", "Share a PDF or CSV report with a client."],
+  ["LinkedIn company Pages", "Waiting for LinkedIn to approve Page access."],
 ];
 
-export const FEATURE_GROUPS: { k: string; items: string[][] }[] = [
-  { k: "Plan", items: [
-    ["Content calendar", "Month, week and list views across every account. Drag a post to move it."],
-    ["Campaigns and labels", "Group posts by launch, client or theme, and filter the calendar by them."],
-    ["Best-time suggestions", "We look at when your audience is active and suggest a time for each network."],
-  ] },
-  { k: "Publish", items: [
-    ["One composer", "Write once, then adjust the text, image crop and hashtags per network."],
-    ["Auto-post", "Ralvana publishes on time through each network's official API, and retries if a network is down."],
-    ["Queue and recurring slots", "Fill weekly slots and let the queue keep your accounts active."],
-  ] },
-  { k: "Work as a team", items: [
-    ["Roles", "Owner, admin, editor, approver and viewer. Approvers and viewers don't take a paid seat."],
-    ["Approvals", "Editors send posts for review. Nothing is published until an approver says yes."],
-    ["Comments and history", "Discuss a post where it lives and see every change."],
-  ] },
-  { k: "Improve", items: [
-    ["Analytics", "Reach, engagement and follower growth for each account in one report."],
-    ["AI help", "Captions, hashtags, rewrites and translations, paid per AI credit used."],
-    ["Exports", "Share a PDF or CSV report with a client or your manager."],
-  ] },
+export const STEPS: { n: string; t: string; b: string }[] = [
+  { n: "1", t: "Connect", b: "Link your social accounts with each network's own secure sign-in." },
+  { n: "2", t: "Plan", b: "Lay your posts out on the content calendar." },
+  { n: "3", t: "Schedule", b: "Write once, adjust per network, and pick a time." },
+  { n: "4", t: "Auto-post", b: "Ralvana publishes on time, tells you if anything fails, and tracks results." },
 ];
