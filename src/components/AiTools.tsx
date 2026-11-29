@@ -289,6 +289,23 @@ export function RepliesTool({ workspaceId }: { workspaceId: string }) {
   );
 }
 
+/** "Suggest an answer": three AI answers to a review or comment; picking one puts it in the box to edit. */
+export function AiReplyButton({ workspaceId, comment, network, onUse }: { workspaceId: string; comment: string; network?: Network; onUse: (text: string) => void }) {
+  const view = useAiView(workspaceId);
+  const [open, setOpen] = useState(false);
+  const [out, setOut] = useState<string[] | null>(null);
+  const t = useAiTask<{ replies: string[] }>(workspaceId, "replies", { comment: comment.slice(0, 2000) || "(a star rating without text)", ...(network ? { network } : {}), tone: "friendly" }, open);
+  if (!view || !hasAi(view, "replies")) return null;
+  if (!open) return <button type="button" className="btn sm ai-open" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}><Spark /> Suggest an answer</button>;
+  return (
+    <div className="ai-box stack" style={{ gap: 8, padding: 10 }}>
+      {!out && <RunRow t={t} ready hint="" label="Suggest answers" busyLabel="Writing…" onRun={async () => { const r = await t.run(); if (r) setOut(r.replies); }} />}
+      {out && out.map((r, i) => <div key={i} className="ai-result"><p style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>{r}</p><button type="button" className="btn sm" onClick={() => { onUse(r); setOpen(false); setOut(null); }}>Use this</button></div>)}
+      <button type="button" className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => { setOpen(false); setOut(null); }}>Cancel</button>
+    </div>
+  );
+}
+
 type Idea = { day: string; title: string; format: string; caption: string };
 export function IdeasTool({ workspaceId, onUse }: { workspaceId: string; onUse: (caption: string) => void }) {
   const view = useAiView(workspaceId);

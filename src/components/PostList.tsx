@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
-import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, fmtWhen, isUnapproved, type Post } from "@/lib/social";
+import { GBP_ACTION_LABEL, GBP_TYPE_LABEL, NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, deleteFromGbp, fmtWhen, isUnapproved, type Post } from "@/lib/social";
 import { ApprovalBox } from "./ApprovalBox";
 import { ThreadsManage } from "./ThreadsManage";
 
@@ -20,6 +20,13 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
   const retry = async (p: Post) => {
     setError(""); setBusy(p.id);
     try { await retryPost(workspaceId, p.id); refreshAlerts(); onChange(); } catch (e) { setError((e as Error).message); }
+    setBusy("");
+  };
+  // Google Business Profile: delete a published post from the profile (it stays here as a record).
+  const removeGbp = async (p: Post, accountId: string) => {
+    if (!window.confirm("Delete this post from the Google Business Profile? It stays in Ralvana as a record.")) return;
+    setError(""); setBusy(`${p.id}:${accountId}`);
+    try { await deleteFromGbp(workspaceId, p.id, accountId); onMessage?.("Deleted from Google."); onChange(); } catch (e) { setError((e as Error).message); }
     setBusy("");
   };
   const cancel = async (p: Post) => {
@@ -38,6 +45,9 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
             {p.pinterest?.title && <p className="text"><b>{p.pinterest.title}</b> <span className="muted" style={{ fontSize: 13 }}>· Pin</span></p>}
             {p.tiktok && p.targets.some((t) => t.network === "tiktok") && <p className="text"><span className="muted" style={{ fontSize: 13 }}>TikTok · {p.tiktok.mode === "draft" ? "sent as a draft" : "direct post"}{p.tiktok.title ? ` · ${p.tiktok.title}` : ""}</span></p>}
             {p.youtube && <p className="text"><b>{p.youtube.title}</b> <span className="muted" style={{ fontSize: 13 }}>· {p.youtube.short ? "Short · " : ""}{p.youtube.privacy}</span></p>}
+            {p.gbp && p.targets.some((t) => t.network === "gbp") && (
+              <p className="text"><span className="muted" style={{ fontSize: 13 }}>Google · {GBP_TYPE_LABEL[p.gbp.type]}{p.gbp.event?.title ? ` · ${p.gbp.event.title}` : ""}{p.gbp.event ? ` · ${p.gbp.event.startDate}${p.gbp.event.endDate !== p.gbp.event.startDate ? ` to ${p.gbp.event.endDate}` : ""}` : ""}{p.gbp.offer?.couponCode ? ` · code ${p.gbp.offer.couponCode}` : ""}{p.gbp.cta ? ` · ${GBP_ACTION_LABEL[p.gbp.cta.type]} button` : ""}</span></p>
+            )}
             {p.text && <p className="text">{p.text}</p>}
             {p.approval && (isUnapproved(p) || p.status === "scheduled") && <ApprovalBox post={p} workspaceId={workspaceId} role={role} compact onChange={(_np, msg) => { onMessage?.(msg); onChange(); }} />}
             <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13 }}>
@@ -50,6 +60,9 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
                   {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                  {t.network === "gbp" && t.status === "published" && !t.deletedAt && t.externalId && canEdit && (
+                    <> <button type="button" className="btn sm" disabled={busy === `${p.id}:${t.accountId}`} onClick={() => removeGbp(p, t.accountId)}>Delete from Google</button></>
+                  )}
                   {t.network === "threads" && t.status === "published" && !t.deletedAt && t.externalId && (
                     <> <button type="button" className="btn sm" aria-expanded={open === `${p.id}:${t.accountId}`} onClick={() => setOpen(open === `${p.id}:${t.accountId}` ? "" : `${p.id}:${t.accountId}`)}>{open === `${p.id}:${t.accountId}` ? "Close" : "Replies & numbers"}</button>
                       {open === `${p.id}:${t.accountId}` && <ThreadsManage workspaceId={workspaceId} post={p} accountId={t.accountId} canEdit={canEdit} onChange={(msg) => { setOpen(""); onMessage?.(msg); onChange(); }} />}

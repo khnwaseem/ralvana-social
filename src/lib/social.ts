@@ -5,14 +5,16 @@ import twitterText from "twitter-text";
 import { API_BASE, ApiError, api } from "./api";
 import type { PlatformPrice } from "./types";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp";
 export type SocialAccount = {
-  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel"; name: string; username: string; pictureUrl: string;
+  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel" | "location"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
   /** Pinterest: "BUSINESS" or "PINNER" (personal). */
   accountType?: string;
   /** LinkedIn only: the day the connection runs out (LinkedIn allows 60 days), or null if it renews itself. */
   expiresAt: string | null;
+  /** Google Business Profile: the location's address, its Maps page, the link that asks for a review, and whether Google lets it post (verified). */
+  address?: string; mapsUri?: string; reviewUri?: string; canPost?: boolean;
 };
 /** Which connect buttons work on this server. */
 export type Available = {
@@ -29,6 +31,8 @@ export type Available = {
   x?: boolean;
   /** Threads can be connected. */
   threads?: boolean;
+  /** Google Business Profile can be connected (only once Google has approved Ralvana's API access). */
+  gbp?: boolean;
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -126,18 +130,52 @@ export const threadsInsights = async (workspaceId: string, postId: string, accou
   (await api<{ insights: ThreadsInsights }>(`${thPath(workspaceId, postId, accountId)}/insights`)).insights;
 export const deleteFromThreads = async (workspaceId: string, postId: string, accountId: string) =>
   (await api<{ post: Post }>(thPath(workspaceId, postId, accountId), { method: "DELETE" })).post;
+// ---------- Google Business Profile ----------
+export type GbpType = "STANDARD" | "EVENT" | "OFFER";
+export type GbpAction = "BOOK" | "ORDER" | "SHOP" | "LEARN_MORE" | "SIGN_UP" | "CALL";
+export const GBP_TYPE_LABEL: Record<GbpType, string> = { STANDARD: "Update", EVENT: "Event", OFFER: "Offer" };
+export const GBP_ACTION_LABEL: Record<GbpAction, string> = { BOOK: "Book", ORDER: "Order online", SHOP: "Buy", LEARN_MORE: "Learn more", SIGN_UP: "Sign up", CALL: "Call now" };
+export const GBP_TITLE_MAX = 58;
+export const GBP_COUPON_MAX = 58;
+export const GBP_IMAGE_MAX = 5 * 1024 * 1024;
+export type GbpOptions = {
+  type: GbpType; cta?: { type: GbpAction; url?: string };
+  event?: { title: string; startDate: string; endDate: string; startTime?: string; endTime?: string };
+  offer?: { couponCode?: string; redeemUrl?: string; terms?: string };
+};
+export type GbpLocation = { id: string; account: string; accountName: string; title: string; address: string; canPost: boolean; mapsUri: string; reviewUri: string; connected: boolean };
+export type GbpReview = { id: string; name: string; pictureUrl: string; stars: number | null; text: string; at: string | null; updatedAt: string | null; reply: { text: string; at: string | null } | null };
+export type GbpReviews = { reviews: GbpReview[]; averageRating: number | null; totalReviewCount: number | null; nextPageToken: string; reviewUri: string; mapsUri: string };
+export type GbpCounts = { searchViews: number; mapsViews: number; calls: number; websiteClicks: number; directions: number; messages: number; bookings: number };
+export type GbpInsights = { days: number; totals: GbpCounts & { views: number }; daily: (GbpCounts & { date: string })[] };
+const gbAcct = (workspaceId: string, accountId: string) => `/social/${workspaceId}/accounts/${encodeURIComponent(accountId)}/gbp`;
+/** The locations from a Google sign-in, to pick from (kept 15 minutes). */
+export const gbpPick = async (workspaceId: string, pickId: string) => api<{ expiresAt: string; locations: GbpLocation[] }>(`/social/${workspaceId}/gbp/picks/${encodeURIComponent(pickId)}`);
+export const connectGbpLocations = async (workspaceId: string, pickId: string, locationIds: string[]) =>
+  (await api<{ accounts: SocialAccount[] }>(`/social/${workspaceId}/gbp/picks/${encodeURIComponent(pickId)}`, { body: { locationIds } })).accounts;
+export const gbpReviews = async (workspaceId: string, accountId: string, pageToken = "") =>
+  api<GbpReviews>(`${gbAcct(workspaceId, accountId)}/reviews${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ""}`);
+export const replyToGbpReview = async (workspaceId: string, accountId: string, reviewId: string, text: string) =>
+  (await api<{ reply: { text: string; at: string } }>(`${gbAcct(workspaceId, accountId)}/reviews/${encodeURIComponent(reviewId)}/reply`, { method: "PUT", body: { text } })).reply;
+export const deleteGbpReply = async (workspaceId: string, accountId: string, reviewId: string) =>
+  api(`${gbAcct(workspaceId, accountId)}/reviews/${encodeURIComponent(reviewId)}/reply`, { method: "DELETE" });
+export const gbpInsights = async (workspaceId: string, accountId: string, days: number) => api<GbpInsights>(`${gbAcct(workspaceId, accountId)}/insights?days=${days}`);
+export const deleteFromGbp = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/gbp/${encodeURIComponent(accountId)}`, { method: "DELETE" })).post;
+
 export type Post = {
   id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
   threads?: ThreadsOptions | null;
+  gbp?: GbpOptions | null;
   approval?: Approval | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads" };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500 };
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500, gbp: 1500 };
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
@@ -169,7 +207,7 @@ export function textLength(text: string, network?: Network) {
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
 /** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "facebook" ? "Facebook Page" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
+  a.network === "facebook" ? "Facebook Page" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
   pending_approval: "Needs approval", changes_requested: "Changes requested",
@@ -213,9 +251,11 @@ export const connectBlueskyUrl = (workspaceId: string, handle = "") =>
 export const connectXUrl = (workspaceId: string) => `${API_BASE}/social/connect/x?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** The API sends the person to Threads to allow access. */
 export const connectThreadsUrl = (workspaceId: string) => `${API_BASE}/social/connect/threads?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** The API sends the person to Google, then back to Settings to pick which locations to connect. */
+export const connectGbpUrl = (workspaceId: string) => `${API_BASE}/social/connect/gbp?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** Where "Reconnect" goes for an account. */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind"> & { username?: string }) =>
-  a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "gbp" ? connectGbpUrl(workspaceId) : a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);
