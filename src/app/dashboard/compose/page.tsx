@@ -14,7 +14,7 @@ import { AccountPicker } from "@/components/AccountPicker";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
@@ -55,6 +55,7 @@ export default function Compose() {
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needMoney, setNeedMoney] = useState(false);
   const [done, setDone] = useState<Post | null>(null);
   const [video, setVideo] = useState<Video | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -233,7 +234,7 @@ export default function Compose() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(""); setBusy(true);
+    setError(""); setNeedMoney(false); setBusy(true);
     try {
       const body = {
         text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
@@ -251,7 +252,10 @@ export default function Compose() {
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       setDone(r.post);
       if (r.post.status === "scheduled" && when === "later") router.push("/dashboard/queue?scheduled=1");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) {
+      setError((e as Error).message);
+      setNeedMoney(e instanceof ApiError && (e.code === "wallet_low" || e.code === "wallet_needed"));
+    }
     finally { setBusy(false); }
   };
 
@@ -484,7 +488,7 @@ export default function Compose() {
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
             <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>

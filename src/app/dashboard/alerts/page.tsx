@@ -13,6 +13,7 @@ const KIND_BADGE: Record<string, [string, string]> = {
   account_disconnected: ["amber", "Reconnect"],
   account_expiring: ["blue", "Expiring soon"],
   usage_cap_reached: ["amber", "Spending cap"],
+  wallet_empty: ["amber", "Add money"],
   invoice_ready: ["", "Invoice"],
 };
 

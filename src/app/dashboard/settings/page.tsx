@@ -78,8 +78,8 @@ export default function Settings() {
 
         {!enterprise && (
           <section className="card stack">
-            <h2>Spending cap</h2>
-            <p className="muted" style={{ fontSize: 13 }}>When the month reaches the cap, new posts and AI wait until next month or until you raise it. Posts you already scheduled still go out.{usage?.kind === "workspace" ? ` So far this month: ${money(usage.totalMinor, w.currency as Currency)}.` : ""}</p>
+            <h2>Spending cap (optional)</h2>
+            <p className="muted" style={{ fontSize: 13 }}>Ralvana is prepaid: paid posts come from your wallet, so you never spend more than you add. A cap is an extra monthly limit on top of that. When the month reaches it, new paid posts and AI wait until next month or until you raise it.{usage?.kind === "workspace" ? ` So far this month: ${money(usage.totalMinor, w.currency as Currency)}.` : ""}</p>
             <div className="row" style={{ alignItems: "flex-end" }}>
               <label className="field" style={{ flex: "1 1 180px" }}>Monthly cap ({w.currency})<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
               <label className="field" style={{ flex: "1 1 140px" }}>Warn me at (%)<input inputMode="numeric" value={warn} onChange={(e) => setWarn(e.target.value)} /></label>
