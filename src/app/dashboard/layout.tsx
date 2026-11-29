@@ -23,6 +23,7 @@ const NAV = [
   { href: "/dashboard", label: "Home" },
   { href: "/dashboard/calendar", label: "Calendar" },
   { href: "/dashboard/compose", label: "Compose" },
+  { href: "/dashboard/library", label: "Media library" },
   { href: "/dashboard/queue", label: "Queue" },
   { href: "/dashboard/inbox", label: "Inbox" },
   { href: "/dashboard/approvals", label: "Approvals" },

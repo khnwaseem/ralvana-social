@@ -33,6 +33,8 @@ import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
+import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
@@ -42,7 +44,10 @@ import {
   MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
 
-type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
+type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number; library?: boolean };
+/** A library video's file name for the format checks below (library names have no extension). */
+const VIDEO_EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/x-matroska": "mkv", "video/x-msvideo": "avi", "video/mpeg": "mpg", "video/3gpp": "3gp" };
+const libVideoName = (it: LibraryItem) => (/\.[a-z0-9]{2,4}$/i.test(it.name) ? it.name : `${it.name}.${VIDEO_EXT[it.type] ?? "mp4"}`);
 /** Pinterest takes MP4 and MOV videos. */
 const pinterestVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 /** TikTok takes MP4, MOV and WebM videos. */
@@ -98,10 +103,23 @@ export default function Compose() {
     const ids = p.accountIds.filter((id) => active.some((a) => a.id === id));
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
+  // From the Media library page: ?library=<id> starts the post with that image or video.
+  const [libFromLink, setLibFromLink] = useState(false);
+  useEffect(() => {
+    if (libFromLink || !accounts || !active.length || !user?.emailVerified || !canPost(w.role)) return;
+    setLibFromLink(true);
+    const id = new URLSearchParams(window.location.search).get("library");
+    if (!id) return;
+    api<{ item: LibraryItem }>(`/social/${w.id}/library/${encodeURIComponent(id)}`).then((r) => pickLibraryItem(r.item)).catch((e) => setError((e as Error).message));
+  }, [accounts, active, libFromLink]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState("");
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
-  const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
+  const [image, setImage] = useState<{ id: string; preview: string; library?: boolean } | null>(null);
+  // Media library: which picker is open, a note while a library image is prepared, "saved" notes.
+  const [libPick, setLibPick] = useState<"image" | "video" | null>(null);
+  const [libBusy, setLibBusy] = useState("");
+  const [libNote, setLibNote] = useState("");
   const [uploading, setUploading] = useState(false);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
@@ -319,6 +337,36 @@ export default function Compose() {
     finally { setProgress(null); }
   };
 
+  // An item picked from the media library: an image (cut to the networks' shape only if needed), or a video.
+  async function pickLibraryItem(it: LibraryItem) {
+    setError(""); setLibNote("");
+    if (it.kind === "image") {
+      setLibBusy("Getting the image ready…");
+      try { setImage({ ...(await forPost(w.id, it, hasYT ? "thumbnail" : "post")), library: true }); setLibPick(null); }
+      catch (e) { setError((e as Error).message); }
+      finally { setLibBusy(""); }
+      return;
+    }
+    const preview = await playUrl(w.id, it.id).catch(() => "");
+    setVideo({ id: it.id, name: libVideoName(it), bytes: it.bytes, preview, width: it.width, height: it.height, seconds: it.seconds, library: true });
+    setLibPick(null);
+    if (!title) setTitle(it.name.replace(/[_-]+/g, " ").slice(0, YT_TITLE_MAX));
+    setShort(it.width > 0 && it.height >= it.width && it.seconds > 0 && it.seconds <= 180);
+    const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
+    if (others.length) {
+      setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
+      setDropped(`Videos go to ${videoTo} only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
+    }
+  }
+  const keepInLibrary = async (id: string, what: "image" | "video") => {
+    setLibNote("");
+    try {
+      const it = await saveToLibrary(w.id, id, { portfolioId: pf?.id ?? null });
+      if (what === "image") setImage((x) => (x ? { ...x, library: true } : x)); else setVideo((x) => (x ? { ...x, library: true } : x));
+      setLibNote(`Saved "${it.name}" in the media library.`);
+    } catch (e) { setError((e as Error).message); }
+  };
+
   const onFile = async (f?: File) => {
     if (!f) return;
     setError(""); setUploading(true);
@@ -427,6 +475,7 @@ export default function Compose() {
                     <span className="muted" style={{ fontSize: 13 }}>{[fmtSize(video.bytes), fmtLength(video.seconds), video.width ? `${video.width}×${video.height}` : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <button type="button" className="btn sm" onClick={() => { setVideo(null); setShort(false); }}>Remove video</button>
+                  {video.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(video.id, "video")}>Save to library</button>}
                 </div>
               ) : uploadingVideo ? (
                 <div className="stack" style={{ gap: 6, maxWidth: 360 }}>
@@ -434,10 +483,13 @@ export default function Compose() {
                   <progress max={1} value={progress ?? 0} style={{ width: "100%" }} aria-label="Video upload" />
                 </div>
               ) : (
-                <label className={hasYT ? "btn primary" : "btn"} style={{ alignSelf: "flex-start" }}>
-                  Add a video
-                  <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg,video/3gpp,.mkv,.mov" hidden onChange={(e) => onVideo(e.target.files?.[0])} />
-                </label>
+                <div className="row" style={{ gap: 8 }}>
+                  <label className={hasYT ? "btn primary" : "btn"} style={{ alignSelf: "flex-start" }}>
+                    Add a video
+                    <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg,video/3gpp,.mkv,.mov" hidden onChange={(e) => onVideo(e.target.files?.[0])} />
+                  </label>
+                  <button type="button" className="btn" onClick={() => setLibPick("video")}>From library</button>
+                </div>
               )}
               {videoCost && (
                 <p className="notice" style={{ margin: 0 }} role="status">
@@ -447,7 +499,7 @@ export default function Compose() {
                   Videos: {videoCost.summary}. Charged only once it&apos;s published.
                 </p>
               )}
-              <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>
+              <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. {video?.library ? "It stays in your media library after it's published." : <>It&apos;s stored privately until it&apos;s published, then deleted, unless you save it to the library.</>}</small>
               {hasBS && <small className="muted">Bluesky takes videos up to 3 minutes and 100 MB, and the Bluesky account needs a confirmed email to post videos.</small>}
               {badBSVideo && <p className="notice" style={{ margin: 0 }}>Bluesky takes MP4, MOV, WebM and MPEG videos only. Untick Bluesky or use an MP4 version of this video.</p>}
               {bigBSVideo && <p className="notice" style={{ margin: 0 }}>This video is over Bluesky&apos;s 100 MB limit. Untick Bluesky or use a smaller version.</p>}
@@ -582,13 +634,19 @@ export default function Compose() {
           <div className="stack" style={{ gap: 8 }}>
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
-              <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button></div>
+              <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
+                {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
+              </div>
             ) : (
-              <label className="btn" style={{ alignSelf: "flex-start" }}>
-                {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
-              </label>
+              <div className="row" style={{ gap: 8 }}>
+                <label className="btn" style={{ alignSelf: "flex-start" }}>
+                  {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
+                </label>
+                <button type="button" className="btn" onClick={() => setLibPick("image")} disabled={uploading}>From library</button>
+              </div>
             )}
+            {libNote && <p className="notice ok" role="status" style={{ margin: 0 }}>{libNote}</p>}
             {!image && !uploading && <AiImageButton workspaceId={w.id} postText={text} onUse={setImage} />}
             <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
@@ -741,6 +799,7 @@ export default function Compose() {
           </div>
         </aside>
       </form>
+      {libPick && <LibraryPicker workspaceId={w.id} kind={libPick} busy={libBusy} onPick={pickLibraryItem} onClose={() => setLibPick(null)} />}
     </>
   );
 }
