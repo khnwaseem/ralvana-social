@@ -29,16 +29,36 @@ function Home() {
               <div key={l.unit} className="card stat">
                 <span className="muted">{unitName(l.unit)}</span>
                 <div className="value">{l.quantity.toLocaleString()}</div>
-                <span className="muted" style={{ fontSize: 13 }}>{l.freeQuantity.toLocaleString()} free{l.amountMinor ? ` · ${money(l.amountMinor, cur)}` : ""}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{l.freeQuantity.toLocaleString()} free{l.quantity > l.freeQuantity ? ` · ${(l.quantity - l.freeQuantity).toLocaleString()} paid` : ""}{l.amountMinor ? ` · cost ${money(l.amountMinor, cur)}` : ""}</span>
               </div>
             ))}
           </div>
+          {usage.kind === "workspace" && usage.cap && (
+            // The same three numbers, in the same words, as the Wallet card in Settings.
+            <div className="grid">
+              {((usage.cap.asYouGo ? [
+                ["Wallet balance", usage.cap.creditBalanceMinor, "What's left in the wallet"],
+                ["Paid this month", usage.cap.paidMinor ?? 0, "Taken from the wallet for posts and AI"],
+                ["Available now", usage.cap.availableMinor ?? 0, (usage.cap.unchargedMinor ?? 0) > 0 ? `${money(usage.cap.unchargedMinor!, cur)} of earlier use isn't paid yet: a recharge settles it and writes off the rest` : "What new paid posts and AI can spend"],
+              ] : [
+                ["Wallet balance", usage.cap.creditBalanceMinor, "Money you've added"],
+                ["Used this month", usage.totalMinor, "Posts and AI so far"],
+                ["Available now", usage.cap.availableMinor ?? 0, "What new posts and AI can spend"],
+              ]) as [string, number, string][]).map(([k, v, note]) => (
+                <div key={k} className={`card stat wallet-stat${k === "Available now" && v <= 0 ? " out" : ""}`}>
+                  <span className="muted">{k}</span>
+                  <div className="value">{money(v, cur)}</div>
+                  <span className="muted" style={{ fontSize: 13 }}>{note}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="card row between">
             {usage.kind === "contract" ? (
               <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.{usage.cap ? <> Wallets <b>{money(usage.cap.availableMinor ?? 0, cur)}</b> available.{usage.cap.state === "paused" ? " Ralvana is prepaid and the wallets are used up: add money to keep posting." : ""}</> : null}</span>
             ) : (
               usage.cap ? (
-                <span>{usage.cap.asYouGo ? <><b>{money(usage.cap.paidMinor ?? 0, cur)}</b> paid from the wallet this month · <b>{money(usage.cap.availableMinor ?? 0, cur)}</b> left to spend. </> : <><b>{money(usage.totalMinor, cur)}</b> used so far · wallet {money(usage.cap.creditBalanceMinor, cur)}, <b>{money(usage.cap.availableMinor ?? Math.max(0, usage.cap.creditBalanceMinor - usage.totalMinor), cur)}</b> available. </>}{usage.cap.state === "paused" ? (usage.cap.limitKind === "cap" ? "Your spending cap is reached: new paid posts wait until you raise it." : "Ralvana is prepaid and the wallet is used up: add money to keep posting.") : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
+                <span>{usage.cap.state === "paused" || usage.cap.state === "warn" ? "" : "Ralvana is prepaid: each paid post and AI use comes off the wallet as it happens. "}{usage.cap.state === "paused" ? (usage.cap.limitKind === "cap" ? "Your spending cap is reached: new paid posts wait until you raise it." : "Ralvana is prepaid and the wallet is used up: add money to keep posting.") : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
               ) : (
                 <span><b>{money(usage.totalMinor, cur)}</b> so far.</span>
               )
