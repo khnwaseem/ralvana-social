@@ -12,7 +12,10 @@ export type Portfolio = {
   approvalRequired?: boolean;
   /** The client review link: url only for owners and admins. */
   reviewLink?: { createdAt: string; createdByName: string; url?: string } | null;
+  /** Who at the client is emailed posts to approve: emails only for owners and admins. */
+  clients?: { count: number; autoEmail: boolean; lastSentAt: string | null; emails?: string[] };
 };
+export const MAX_CLIENT_EMAILS = 5;
 export const PORTFOLIO_COLORS: PortfolioColor[] = ["blue", "teal", "amber", "midnight"];
 export const COLOR_LABEL: Record<PortfolioColor, string> = { blue: "Blue", teal: "Teal", amber: "Amber", midnight: "Midnight" };
 export const PORTFOLIO_NAME_MAX = 60;
@@ -31,6 +34,10 @@ type Ctx = {
   setApproval: (id: string, required: boolean) => Promise<Portfolio>;
   /** A new client review link (the old one stops working), or null to turn it off. */
   reviewLink: (id: string, on: boolean) => Promise<Portfolio>;
+  /** Client email addresses, and whether they're emailed by themselves (owners and admins). */
+  setClients: (id: string, body: { emails?: string[]; autoEmail?: boolean }) => Promise<Portfolio>;
+  /** Email the client every post in this portfolio waiting for approval. */
+  sendToClient: (id: string, note?: string) => Promise<{ sent: number; posts: number }>;
 };
 const PortfolioCtx = createContext<Ctx | null>(null);
 const keyFor = (workspaceId: string) => `ralvana-social-portfolio:${workspaceId}`;
@@ -85,9 +92,20 @@ export function PortfolioProvider({ workspaceId, children }: { workspaceId?: str
     return p;
   }, [workspaceId, reload]);
 
+  const setClients: Ctx["setClients"] = useCallback(async (id, body) => {
+    const p = (await api<{ portfolio: Portfolio }>(`/social/${workspaceId}/portfolios/${encodeURIComponent(id)}/clients`, { method: "PUT", body })).portfolio;
+    await reload();
+    return p;
+  }, [workspaceId, reload]);
+  const sendToClient: Ctx["sendToClient"] = useCallback(async (id, note = "") => {
+    const r = await api<{ sent: number; posts: number }>(`/social/${workspaceId}/portfolios/${encodeURIComponent(id)}/send-review`, { body: { note } });
+    await reload();
+    return { sent: r.sent, posts: r.posts };
+  }, [workspaceId, reload]);
+
   // A portfolio deleted elsewhere (another tab or teammate) quietly falls back to every account.
   const selected = useMemo(() => portfolios?.find((p) => p.id === selectedId) ?? null, [portfolios, selectedId]);
-  const value = useMemo(() => ({ portfolios, error, selected, select, reload, create, update, remove, setApproval, reviewLink }), [portfolios, error, selected, select, reload, create, update, remove, setApproval, reviewLink]);
+  const value = useMemo(() => ({ portfolios, error, selected, select, reload, create, update, remove, setApproval, reviewLink, setClients, sendToClient }), [portfolios, error, selected, select, reload, create, update, remove, setApproval, reviewLink, setClients, sendToClient]);
   return <PortfolioCtx.Provider value={value}>{children}</PortfolioCtx.Provider>;
 }
 

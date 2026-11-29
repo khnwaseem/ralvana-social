@@ -2,15 +2,16 @@
 // Portfolios: group connected accounts by client or brand. Pick one in the sidebar to see only its
 // posts and numbers, or in Compose to post to all of its accounts at once. Free, as many as needed.
 // Owners and admins can make every post to a portfolio need approval, and share a review link so
-// the client can approve or send back that portfolio's posts without a Ralvana account.
+// the client can approve or send back that portfolio's posts without a Ralvana account. Client
+// email addresses get those posts by email ("Send to client", or by themselves as posts start waiting).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/lib/auth";
-import { COLOR_LABEL, PORTFOLIO_COLORS, PORTFOLIO_NAME_MAX, Swatch, usePortfolios, type Portfolio, type PortfolioColor } from "@/lib/portfolios";
-import { accountKind, accountLabel, canManage, canPost, useAccounts, type SocialAccount } from "@/lib/social";
+import { COLOR_LABEL, MAX_CLIENT_EMAILS, PORTFOLIO_COLORS, PORTFOLIO_NAME_MAX, Swatch, usePortfolios, type Portfolio, type PortfolioColor } from "@/lib/portfolios";
+import { accountKind, accountLabel, canApprove, canManage, canPost, useAccounts, type SocialAccount } from "@/lib/social";
 
 type Draft = { name: string; color: PortfolioColor; accountIds: string[] };
 
@@ -59,8 +60,99 @@ function PortfolioForm({ accounts, start, submitLabel, onSave, onCancel }: {
   );
 }
 
+const shortDate = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** "Send to client": emails the client every post in this portfolio waiting for approval, with an optional note. */
+function SendToClient({ p }: { p: Portfolio }) {
+  const { sendToClient } = usePortfolios();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const count = p.clients?.count ?? 0;
+  const send = async () => {
+    setBusy(true); setError(""); setMsg("");
+    try {
+      const r = await sendToClient(p.id, note.trim());
+      setMsg(`Sent ${r.posts} post${r.posts === 1 ? "" : "s"} to ${r.sent} client address${r.sent === 1 ? "" : "es"}.`);
+      setOpen(false); setNote("");
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {open ? (
+        <>
+          <textarea className="input" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the client (optional), e.g. Here are next week's posts" aria-label="Note for the client" />
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn sm primary" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send email"}</button>
+            <button className="btn sm" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <button className="btn sm primary" onClick={() => { setOpen(true); setMsg(""); setError(""); }}>Send to client</button>
+          <small className="muted">Emails {count} address{count === 1 ? "" : "es"} every post waiting for approval{p.clients?.lastSentAt ? `. Last sent ${shortDate(p.clients.lastSentAt)}` : ""}.</small>
+        </div>
+      )}
+      {msg && <small className="notice ok" role="status" style={{ margin: 0 }}>{msg}</small>}
+      {error && <small className="error" role="alert">{error}</small>}
+    </div>
+  );
+}
+
+/** Who at the client gets emailed (owners and admins), whether automatically, and Send to client. */
+function ClientEmails({ p }: { p: Portfolio }) {
+  const { setClients } = usePortfolios();
+  const emails = p.clients?.emails ?? [];
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const save = async (what: string, body: { emails?: string[]; autoEmail?: boolean }) => {
+    setBusy(what); setError("");
+    try { await setClients(p.id, body); if (what === "add") setDraft(""); } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  };
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const more = draft.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (more.length) save("add", { emails: [...emails, ...more] });
+  };
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="label">Client emails</span>
+      {emails.length > 0 && (
+        <ul className="row" style={{ gap: 6, listStyle: "none", margin: 0, padding: 0, flexWrap: "wrap" }}>
+          {emails.map((e) => (
+            <li key={e} className="badge" style={{ textTransform: "none", gap: 6, display: "inline-flex", alignItems: "center" }}>
+              {e}
+              <button type="button" className="link" disabled={!!busy} aria-label={`Remove ${e}`} onClick={() => save("remove", { emails: emails.filter((x) => x !== e), ...(emails.length === 1 ? { autoEmail: false } : {}) })} style={{ background: "none", border: 0, cursor: "pointer", padding: 0 }}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {emails.length < MAX_CLIENT_EMAILS && (
+        <form className="row" style={{ gap: 8 }} onSubmit={add}>
+          <input className="input" type="text" inputMode="email" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="client@example.com" aria-label={`Client email for ${p.name}`} style={{ flex: "1 1 200px", width: "auto" }} />
+          <button className="btn sm" disabled={!!busy || !draft.trim()}>{busy === "add" ? "Adding…" : "Add"}</button>
+        </form>
+      )}
+      <small className="muted">{emails.length ? "They get your posts to approve by email, with the review link. They don't need an account." : `Add up to ${MAX_CLIENT_EMAILS} people at the client. They'll get posts to approve by email, with the review link.`}</small>
+      {emails.length > 0 && (
+        <label className="switch-row" style={{ fontSize: 14 }}>
+          <input type="checkbox" checked={!!p.clients?.autoEmail} disabled={!!busy || !p.reviewLink} onChange={(e) => save("auto", { autoEmail: e.target.checked })} />
+          <span><b>Email the client by itself</b><br /><small className="muted">When posts start waiting for approval, the client gets one email about them. New posts are grouped for 10 minutes, so a batch makes one email.</small></span>
+        </label>
+      )}
+      {emails.length > 0 && !p.reviewLink && <small className="muted">The review link is off, so the client can&apos;t be emailed. Make a new link above.</small>}
+      {emails.length > 0 && p.reviewLink && <SendToClient p={p} />}
+      {error && <small className="error" role="alert">{error}</small>}
+    </div>
+  );
+}
+
 /** Approval for one portfolio: the switch, and the client review link (owners and admins). */
-function PortfolioApproval({ p, manager, personal }: { p: Portfolio; manager: boolean; personal: boolean }) {
+function PortfolioApproval({ p, manager, personal, canSend }: { p: Portfolio; manager: boolean; personal: boolean; canSend: boolean }) {
   const { setApproval, reviewLink } = usePortfolios();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -74,7 +166,13 @@ function PortfolioApproval({ p, manager, personal }: { p: Portfolio; manager: bo
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setError("Couldn't copy. Select the link and copy it."); } };
   if (!manager) {
     if (!p.approvalRequired && !p.reviewLink) return null;
-    return <p className="muted" style={{ fontSize: 13, margin: 0 }}>{p.approvalRequired ? "Posts to this portfolio need approval." : ""}{p.reviewLink ? " The client has a review link." : ""}</p>;
+    const emailable = canSend && !!p.reviewLink && (p.clients?.count ?? 0) > 0;
+    return (
+      <div className="stack" style={{ gap: 8 }}>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>{p.approvalRequired ? "Posts to this portfolio need approval." : ""}{p.reviewLink ? " The client has a review link." : ""}{p.clients?.autoEmail ? " The client is emailed when posts need approval." : ""}</p>
+        {emailable && <SendToClient p={p} />}
+      </div>
+    );
   }
   return (
     <div className="stack pf-approval" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
@@ -107,11 +205,12 @@ function PortfolioApproval({ p, manager, personal }: { p: Portfolio; manager: bo
         </div>
       )}
       {error && <span className="error" role="alert" style={{ fontSize: 13 }}>{error}</span>}
+      <ClientEmails p={p} />
     </div>
   );
 }
 
-function PortfolioCard({ p, accounts, editable, manager, personal, active, onOpen }: { p: Portfolio; accounts: SocialAccount[]; editable: boolean; manager: boolean; personal: boolean; active: boolean; onOpen: () => void }) {
+function PortfolioCard({ p, accounts, editable, manager, canSend, personal, active, onOpen }: { p: Portfolio; accounts: SocialAccount[]; editable: boolean; manager: boolean; canSend: boolean; personal: boolean; active: boolean; onOpen: () => void }) {
   const { update, remove } = usePortfolios();
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
   const [busy, setBusy] = useState(false);
@@ -145,7 +244,7 @@ function PortfolioCard({ p, accounts, editable, manager, personal, active, onOpe
           {members.length > 12 && <li className="muted" style={{ alignSelf: "center", fontSize: 13 }}>+{members.length - 12}</li>}
         </ul>
       ) : <p className="muted" style={{ fontSize: 14 }}>No accounts yet.{editable ? " Edit it to add some." : ""}</p>}
-      {mode === "view" && <PortfolioApproval p={p} manager={manager} personal={personal} />}
+      {mode === "view" && <PortfolioApproval p={p} manager={manager} personal={personal} canSend={canSend} />}
       {mode === "delete" ? (
         <div className="pf-confirm" role="alertdialog" aria-label={`Delete ${p.name}?`}>
           <span>Delete <b>{p.name}</b>? Its accounts stay connected and its posts stay scheduled. Only the group goes.</span>
@@ -214,7 +313,7 @@ export default function PortfoliosPage() {
         <>
           <div className="pf-list">
             {portfolios.map((p) => (
-              <PortfolioCard key={p.id} p={p} accounts={all} editable={editable} manager={canManage(w.role)} personal={w.accountType === "personal"} active={selected?.id === p.id}
+              <PortfolioCard key={p.id} p={p} accounts={all} editable={editable} manager={canManage(w.role)} canSend={canPost(w.role) || canApprove(w.role)} personal={w.accountType === "personal"} active={selected?.id === p.id}
                 onOpen={() => { select(p.id); router.push("/dashboard/calendar"); }} />
             ))}
           </div>
