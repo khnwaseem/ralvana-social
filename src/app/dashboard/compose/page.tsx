@@ -400,7 +400,7 @@ export default function Compose() {
   const first = picked[0];
   return (
     <>
-      <div className="page-h"><h1>Compose</h1></div>
+      <div className="page-h"><h1>Compose</h1><Link className="btn" href="/dashboard/compose/bulk">Bulk upload from CSV</Link></div>
       <form className="compose" onSubmit={submit}>
         <div className="card stack">
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
