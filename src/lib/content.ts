@@ -13,6 +13,7 @@ export type Faq = { q: string; a: string };
 export function faqs(f: PriceFacts | null): (Faq & { top?: boolean })[] {
   return [
     { top: true, q: "Which social networks can I post to?", a: `${list(LIVE)}. You can connect several accounts of each. LinkedIn company Pages are coming soon.` },
+    { q: "Can I move a post after scheduling it?", a: "Yes. Drag it to another day or time on the calendar, or open it to change the text or time. You can do this until it starts going out." },
     { top: true, q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through each network's official API. You don't need to be online." },
     { top: true, q: "What happens if a post fails?", a: "You get an email and a notice in the app that says what went wrong and how to fix it. Fix it and press Retry. A failed post is never charged." },
     { top: true, q: "How does pricing work?", a: pricingSummary(f) },
@@ -38,13 +39,15 @@ export type FeaturePage = {
 export const FEATURE_PAGES: FeaturePage[] = [
   {
     slug: "content-calendar", name: "Content calendar", kicker: "Plan", title: "See your whole", titleAccent: "month",
-    description: "A social media content calendar that shows every scheduled and published post across Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X.",
-    lead: "Every post on every network sits on one calendar, so gaps and clashes are obvious before they happen.",
+    description: "A drag-and-drop social media calendar with Month, Week and Day views for Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X. Preview, create and reschedule posts in place.",
+    lead: "Every post on every network sits on one calendar. Preview a post by resting on it, start one by clicking an empty slot, and drag it to a new time.",
     points: [
-      ["Month at a glance", "Scheduled, published and failed posts, each in its own colour, on the day they go out."],
-      ["Every network together", "One calendar for all your accounts instead of a tab per network."],
+      ["Month, Week and Day", "See the whole month, or a week or day by the hour, with a line at the current time."],
+      ["Hover to preview", "Rest the pointer on a post to see its text, image, accounts and status."],
+      ["Click a slot to post", "Click an empty day or time to write a post for that moment, then schedule it without leaving the calendar."],
+      ["Drag to reschedule", "Drag a post that hasn't gone out yet to another day or time."],
+      ["Details in one panel", "Open a post to edit its text, move it, cancel it, copy it, or retry it if it failed."],
       ["Filter by client", "Pick a portfolio and the calendar shows only that client's accounts."],
-      ["Jump to the post", "Open any post from the calendar to see its status or change it."],
     ],
   },
   {
@@ -52,9 +55,9 @@ export const FEATURE_PAGES: FeaturePage[] = [
     description: "Write one post, adjust it for each network, add images or video, schedule it, and Ralvana Social publishes it on time through each network's official API.",
     lead: "One composer for every network. Pick the accounts, write the post, add your media and choose a time. Ralvana posts it for you.",
     points: [
-      ["One composer", "Choose any mix of accounts and write the post once."],
+      ["One composer", "Choose any mix of accounts and write the post once, or start a quick post right from the calendar."],
       ["Fits every network", "Live character counts for each network, so a post that's too long for X or Bluesky is caught before it's scheduled."],
-      ["Images and video", "Add images, or upload a video for YouTube, Pinterest, Bluesky and X. Videos are kept privately until they're published, then deleted."],
+      ["Images and video", "Add images, or upload a video for YouTube, Pinterest, Bluesky and X. Video prices depend on size, as shown on the pricing page. Videos are kept privately until they're published, then deleted."],
       ["Network options", "YouTube title and privacy, Pinterest board and link, Bluesky alt text."],
       ["Schedule or post now", "Pick a date and time in your own time zone, or publish straight away."],
       ["Official APIs only", "Posts go out through each network's own API and sign-in. No passwords shared, no browser tricks."],
@@ -113,7 +116,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
     lead: "No plans and no surprise bills. Add money when you need it, and each post is paid from your wallet.",
     points: [
       ["Top up with Razorpay", "Cards, UPI and netbanking, plus international cards. You get a receipt by email."],
-      ["Price before you post", "The composer shows what a post costs before you schedule it."],
+      ["Price before you post", "The composer and the calendar show what a post costs before you schedule it, and which accounts still have free posts."],
       ["Your currency", `${list([...CURRENCY_CODES])}.`],
       ["Clear history", "Your wallet lists every top-up and payment, and the dashboard shows this month's usage."],
     ],
@@ -132,7 +135,7 @@ export const COMING: [string, string][] = [
 
 export const STEPS: { n: string; t: string; b: string }[] = [
   { n: "1", t: "Connect", b: "Link your social accounts with each network's own secure sign-in." },
-  { n: "2", t: "Plan", b: "Lay your posts out on the content calendar." },
+  { n: "2", t: "Plan", b: "Lay your posts out on the calendar, and drag them until the plan looks right." },
   { n: "3", t: "Schedule", b: "Write once, adjust per network, and pick a time." },
   { n: "4", t: "Auto-post", b: "Ralvana publishes on time, tells you if anything fails, and tracks results." },
 ];

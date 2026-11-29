@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMeta({ title: "How it works", description:
 
 const DETAIL: { more: string; link: string; label: string }[] = [
   { more: "You sign in on Facebook, LinkedIn, Google, Pinterest, Bluesky or X itself, and pick the accounts to share. Ralvana never sees your passwords.", link: "/platforms", label: "Supported platforms" },
-  { more: "The calendar shows every scheduled and published post across all your accounts. Agencies can filter it by client.", link: "/features/content-calendar", label: "Content calendar" },
+  { more: "Switch between Month, Week and Day. Click an empty slot to start a post for that time, and drag posts around until the plan looks right. Agencies can filter it by client.", link: "/features/content-calendar", label: "Content calendar" },
   { more: "Choose the accounts, write the post, add images or a video, and fix anything that's too long for a network. Then pick a time.", link: "/features/publishing", label: "Compose and auto-publish" },
   { more: "Ralvana posts through each network's official API at the time you chose. If a network rejects a post, you get an alert with the reason and a Retry button.", link: "/features/queue-and-alerts", label: "Queue, alerts and retry" },
 ];

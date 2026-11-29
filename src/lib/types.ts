@@ -28,6 +28,8 @@ export type TypePrices = {
   features: string[]; defaultCapMinor?: number; minCommitYearlyMinor?: number; platforms?: PlatformPrice[];
   /** Free posts for a new workspace, once. */
   welcomePosts?: number;
+  /** Video size bands in MB (price book from 29 Nov 2026): free up to freeMb, then medium, large, then per GB. */
+  videoBands?: { freeMb: number; midMb: number; largeMb: number };
 };
 export type Pricing = {
   version: number; currency: Currency; units: Record<Unit, { label: string; per: string; note: string }>;
