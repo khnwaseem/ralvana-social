@@ -5,7 +5,7 @@ export const FAQS: { q: string; a: string }[] = [
   { q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through the network's official API. If a network has a problem, we retry and let you know." },
   { q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect anytime." },
   { q: "Can my team review posts first?", a: "Yes. Editors draft posts and send them for approval. Nothing goes out until an approver says yes. Approvers don't take a paid seat." },
-  { q: "How does pricing work?", a: "There are no fixed plans. Every month includes a free allowance, then you pay only for the accounts you connect, the posts you publish and the AI credits you use. Set a monthly spending cap so there are no surprises." },
+  { q: "How does pricing work?", a: "There are no plans or monthly fees. Connecting social accounts and adding team members is free. You pay only for posts that go live (X posts and videos cost a little more, because X and storage cost us), from a wallet you top up. Each social account you connect gets its first few posts free, once." },
 ];
 
 export const FEATURE_GROUPS: { k: string; items: string[][] }[] = [

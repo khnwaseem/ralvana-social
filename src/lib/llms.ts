@@ -15,7 +15,7 @@ Ralvana Social is a social media planner and scheduler made by Ralvana (${COMPAN
 
 - Publishes to: ${NETWORKS.join(", ")}.
 - Coming soon: ${ANNOUNCED.join(" and ")}.
-- Pricing: no fixed plans. A free allowance every month, then pay only for connected accounts, published posts, AI credits and team seats, with a monthly spending cap. Prices in INR, USD, AED and EUR. Enterprise contracts available.
+- Pricing: no plans or monthly fees. Connecting social accounts and team seats are free; you pay per published post (X posts and video storage cost more), from a prepaid wallet. Each connected social account gets its first few posts free, once. Prices in INR, USD, AED and EUR. Enterprise contracts available.
 - Sign-in uses one Ralvana account at ralvana.com. The app itself is at ${u("/dashboard")} and needs an account.
 
 ## Pages
@@ -64,7 +64,7 @@ ${features.map((g) => `### ${g.k}\n\n${g.items.map(([t, b]) => `- **${t}.** ${b}
 
 ## Pricing
 
-There are no fixed plans. Every month includes a free allowance. After that you pay for connected accounts and team seats (charged by the day), published posts (cheaper as you post more), AI credits and video storage. A monthly spending cap keeps the bill predictable. Account types are Personal, Business and Enterprise. Enterprise customers get a yearly contract with their own rates, paid by invoice or purchase order. Each workspace has a prepaid wallet that can be recharged with Razorpay. Current prices: ${u("/pricing")}.
+There are no plans or monthly fees. Connecting any number of social accounts and adding team members is free. You pay per published post (cheaper as you post more), plus AI credits, video storage and a higher price for X posts, because Ralvana pays X and storage providers for those. Each connected social account gets its first few posts free, once in its life: disconnecting and reconnecting it, or connecting it in another workspace, does not reset them. Account types are Personal, Business and Enterprise. Enterprise customers get a yearly contract with their own rates, paid from a prepaid wallet. Each workspace has a prepaid wallet that can be recharged with Razorpay. Current prices: ${u("/pricing")}.
 
 ## Frequently asked questions
 

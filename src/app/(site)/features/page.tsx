@@ -28,7 +28,7 @@ export default function Features() {
       <Platforms />
       <section className="wrap sec">
         <div className="cta">
-          <div className="stack" style={{ gap: 8 }}><h2>Try it on your own accounts</h2><span style={{ color: "#E8ECFF" }}>Every month starts with a free allowance.</span></div>
+          <div className="stack" style={{ gap: 8 }}><h2>Try it on your own accounts</h2><span style={{ color: "#E8ECFF" }}>Connect your accounts free. Your first posts are on us.</span></div>
           <div className="row"><a className="btn lg" href={accountUrl("signup")}>Start free →</a></div>
         </div>
       </section>

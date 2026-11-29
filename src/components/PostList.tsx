@@ -36,7 +36,7 @@ export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { pos
               {p.targets.map((t) => (
                 <li key={t.accountId}>
                   {NETWORK_LABEL[t.network]} · {t.name}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}:{" "}
-                  {t.status === "published" ? (t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">published ↗</a> : "published")
+                  {t.status === "published" ? <>{t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">published ↗</a> : "published"}{t.free ? <span className="muted"> · free post</span> : null}</>
                     : t.status === "scheduled" && t.stage === "processing" && !t.error ? <span className="muted">{NETWORK_LABEL[t.network]} is preparing the {p.video ? "video" : "post"}</span>
                     : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to {NETWORK_LABEL[t.network]}, {Math.round(t.progress * 100)}% sent</span>
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}

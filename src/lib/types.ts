@@ -26,6 +26,8 @@ export type TypePrices = {
   accountType: AccountType; label: string; who: string; currency: Currency;
   allowance?: Record<Unit, number>; rates?: Record<Unit, number>; tiers?: { from: number; pct: number }[];
   features: string[]; defaultCapMinor?: number; minCommitYearlyMinor?: number; platforms?: PlatformPrice[];
+  /** Free posts for a new workspace, once. */
+  welcomePosts?: number;
 };
 export type Pricing = {
   version: number; currency: Currency; units: Record<Unit, { label: string; per: string; note: string }>;

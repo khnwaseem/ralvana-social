@@ -102,7 +102,7 @@ export function ConnectedAccounts() {
               <Avatar src={a.pictureUrl} name={a.name} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <b>{accountLabel(a)}</b>
-                <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}{priceOf(a.network) ? ` · ${money(priceOf(a.network)!.accountRate, cur, "rate")}/month, ${money(priceOf(a.network)!.postRate, cur, "rate")}/post` : ""}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}{priceOf(a.network) ? ` · ${priceOf(a.network)!.accountRate ? `${money(priceOf(a.network)!.accountRate, cur, "rate")}/month, ` : ""}${money(priceOf(a.network)!.postRate, cur, "rate")}/post` : ""}{prices?.welcomePosts ? ` · ${prices.accountsFree?.[a.id] ?? 0} of ${prices.welcomePosts} free posts left` : ""}</span>
                 {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
                 {a.status === "active" && a.expiresAt && (
                   <span className={expiringSoon(a) ? "error" : "muted"} style={{ fontSize: 13 }}>LinkedIn connection lasts until {fmtDay(a.expiresAt)}. Reconnect before then to keep posting.</span>
@@ -170,7 +170,7 @@ export function ConnectedAccounts() {
       {prices && (
         <div id="prices" className="stack" style={{ gap: 10, marginTop: 8 }}>
           <h3 style={{ margin: 0 }}>What each platform costs{prices.contract ? " on your contract" : ""} · {prices.currency}</h3>
-          <PlatformPrices platforms={prices.platforms} currency={cur} free={prices.free} contract={prices.contract} soon={available ? prices.platforms.map((p) => p.network).filter((n) => !connectable(available).includes(n) && !(accounts ?? []).some((a) => a.network === n)) : []} />
+          <PlatformPrices platforms={prices.platforms} currency={cur} free={prices.free} welcomePosts={prices.welcomePosts} contract={prices.contract} soon={available ? prices.platforms.map((p) => p.network).filter((n) => !connectable(available).includes(n) && !(accounts ?? []).some((a) => a.network === n)) : []} />
         </div>
       )}
     </section>
