@@ -5,9 +5,9 @@ import twitterText from "twitter-text";
 import { API_BASE, ApiError, api } from "./api";
 import type { PlatformPrice } from "./types";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp" | "telegram" | "mastodon" | "tumblr";
 export type SocialAccount = {
-  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel" | "location"; name: string; username: string; pictureUrl: string;
+  id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel" | "location" | "group" | "blog"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
   /** Pinterest: "BUSINESS" or "PINNER" (personal). */
   accountType?: string;
@@ -15,6 +15,10 @@ export type SocialAccount = {
   expiresAt: string | null;
   /** Google Business Profile: the location's address, its Maps page, the link that asks for a review, and whether Google lets it post (verified). */
   address?: string; mapsUri?: string; reviewUri?: string; canPost?: boolean;
+  /** Mastodon: the most characters its server allows, and its biggest video (bytes). */
+  maxChars?: number; videoMax?: number;
+  /** Mastodon and Tumblr: the profile or blog's address. */
+  url?: string;
 };
 /** Which connect buttons work on this server. */
 export type Available = {
@@ -33,6 +37,12 @@ export type Available = {
   threads?: boolean;
   /** Google Business Profile can be connected (only once Google has approved Ralvana's API access). */
   gbp?: boolean;
+  /** Telegram channels and groups can be connected (through Ralvana's bot). */
+  telegram?: boolean;
+  /** Mastodon accounts on any server can be connected. */
+  mastodon?: boolean;
+  /** Tumblr blogs can be connected. */
+  tumblr?: boolean;
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -163,6 +173,18 @@ export const gbpInsights = async (workspaceId: string, accountId: string, days: 
 export const deleteFromGbp = async (workspaceId: string, postId: string, accountId: string) =>
   (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/gbp/${encodeURIComponent(accountId)}`, { method: "DELETE" })).post;
 
+export type TelegramOptions = { silent?: boolean; noPreview?: boolean };
+export type MastodonVisibility = "public" | "unlisted" | "private";
+export const MASTODON_VISIBILITY_LABEL: Record<MastodonVisibility, string> = { public: "Public", unlisted: "Quiet public (not in trends or public timelines)", private: "Followers only" };
+export type MastodonOptions = { visibility?: MastodonVisibility; spoiler?: string; altText?: string; sensitive?: boolean };
+export type TumblrState = "published" | "draft" | "queue";
+export const TUMBLR_STATE_LABEL: Record<TumblrState, string> = { published: "Publish", draft: "Save as a draft on Tumblr", queue: "Add to the blog's queue" };
+export type TumblrOptions = { tags?: string[]; state?: TumblrState; altText?: string };
+/** Connecting a Telegram chat: a one-time code to post there once Ralvana's bot is an admin. */
+export type TelegramCode = { code: string; bot: string; expiresAt: string };
+export type TelegramCodeState = { state: "waiting" | "connected" | "expired"; error: string; account: SocialAccount | null; expiresAt?: string };
+export const startTelegramConnect = async (workspaceId: string) => api<TelegramCode>(`/social/${workspaceId}/telegram/connect`, { method: "POST" });
+export const telegramCodeState = async (workspaceId: string, code: string) => api<TelegramCodeState>(`/social/${workspaceId}/telegram/connect/${encodeURIComponent(code)}`);
 export type Post = {
   id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
@@ -170,17 +192,31 @@ export type Post = {
   x?: { link: boolean; altText?: string } | null;
   threads?: ThreadsOptions | null;
   gbp?: GbpOptions | null;
+  telegram?: TelegramOptions | null;
+  mastodon?: MastodonOptions | null;
+  tumblr?: TumblrOptions | null;
   approval?: Approval | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile" };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile", telegram: "Telegram", mastodon: "Mastodon", tumblr: "Tumblr" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500, gbp: 1500 };
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500, gbp: 1500, telegram: 4096, mastodon: 500, tumblr: 4096 };
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
 /** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads"];
+export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr"];
+/** Telegram: a caption (text with an image or video) can be up to 1,024 characters; bots send videos up to 50 MB. */
+export const TELEGRAM_CAPTION_MAX = 1024;
+export const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024;
+/** Mastodon: alt text and content warning lengths; videos up to the server's limit (99 MB on most). */
+export const MASTODON_ALT_MAX = 1500;
+export const MASTODON_SPOILER_MAX = 500;
+export const MASTODON_VIDEO_MAX = 99 * 1024 * 1024;
+/** Tumblr: videos up to 500 MB; up to 30 tags. */
+export const TUMBLR_VIDEO_MAX = 500 * 1024 * 1024;
+export const TUMBLR_TAGS_MAX = 30;
+export const TUMBLR_ALT_MAX = 4096;
 /** Threads videos: MP4 or MOV, up to 1 GB and 5 minutes. Carousels: 2 to 20 images. */
 export const THREADS_VIDEO_MAX = 1024 * 1024 * 1024;
 export const THREADS_CAROUSEL_MAX = 20;
@@ -197,7 +233,9 @@ export const BLUESKY_ALT_MAX = 2000;
 /** Characters as a network counts them. Bluesky counts what people see (an emoji is one); X counts a link as 23 and most emoji as 2. */
 export function textLength(text: string, network?: Network) {
   if (network === "x") return twitterText.parseTweet(text).weightedLength;
-  if (network !== "bluesky" && network !== "threads") return text.length;
+  // Mastodon counts a link as 23 and @user@server as @user; then each character people see.
+  if (network === "mastodon") text = text.replace(/\bhttps?:\/\/[^\s<>"']+/gi, "x".repeat(23)).replace(/(^|[^\w])@(\w+)@[\w.-]+\w/g, "$1@$2");
+  if (network !== "bluesky" && network !== "threads" && network !== "mastodon") return text.length;
   let n = 0;
   // Threads counts an emoji as its UTF-8 bytes (usually 4).
   for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) n += network === "threads" && /\p{Extended_Pictographic}/u.test(segment) ? new TextEncoder().encode(segment).length : 1;
@@ -207,7 +245,7 @@ export function textLength(text: string, network?: Network) {
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
 /** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "facebook" ? "Facebook Page" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
+  a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
   pending_approval: "Needs approval", changes_requested: "Changes requested",
@@ -253,9 +291,14 @@ export const connectXUrl = (workspaceId: string) => `${API_BASE}/social/connect/
 export const connectThreadsUrl = (workspaceId: string) => `${API_BASE}/social/connect/threads?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** The API sends the person to Google, then back to Settings to pick which locations to connect. */
 export const connectGbpUrl = (workspaceId: string) => `${API_BASE}/social/connect/gbp?workspaceId=${encodeURIComponent(workspaceId)}`;
-/** Where "Reconnect" goes for an account. */
+/** The API sends the person to their Mastodon server's sign-in (host like mastodon.social). */
+export const connectMastodonUrl = (workspaceId: string, instance: string) =>
+  `${API_BASE}/social/connect/mastodon?workspaceId=${encodeURIComponent(workspaceId)}&instance=${encodeURIComponent(instance)}`;
+/** The API sends the person to Tumblr; every blog they run connects. */
+export const connectTumblrUrl = (workspaceId: string) => `${API_BASE}/social/connect/tumblr?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** Where "Reconnect" goes for an account (Telegram reconnects with a new code, in Settings). */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind"> & { username?: string }) =>
-  a.network === "gbp" ? connectGbpUrl(workspaceId) : a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "mastodon" ? connectMastodonUrl(workspaceId, (a.username ?? "").split("@").pop() ?? "") : a.network === "tumblr" ? connectTumblrUrl(workspaceId) : a.network === "gbp" ? connectGbpUrl(workspaceId) : a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);

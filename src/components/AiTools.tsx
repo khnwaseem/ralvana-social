@@ -222,7 +222,7 @@ function Repurpose({ view, workspaceId, text, networks, onUse, onClose }: { view
 }
 
 // ---------- Alt text: a button next to an alt text field ----------
-export function AiAltButton({ workspaceId, mediaId, network, postText, onUse }: { workspaceId: string; mediaId?: string; network: "bluesky" | "x" | "pinterest" | "threads"; postText: string; onUse: (alt: string) => void }) {
+export function AiAltButton({ workspaceId, mediaId, network, postText, onUse }: { workspaceId: string; mediaId?: string; network: "bluesky" | "x" | "pinterest" | "threads" | "mastodon" | "tumblr"; postText: string; onUse: (alt: string) => void }) {
   const view = useAiView(workspaceId);
   const [open, setOpen] = useState(false);
   const t = useAiTask<{ altText: string }>(workspaceId, "alt-text", { mediaId, network, text: postText.slice(0, 2000) }, open && !!mediaId);
