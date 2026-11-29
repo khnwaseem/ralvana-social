@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
+import { FeatureClip } from "@/components/FeatureClip";
 import { Platforms } from "@/components/Platforms";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { Cta } from "@/components/SitePage";
@@ -32,6 +33,12 @@ export const metadata: Metadata = pageMeta({
   description: "Social media planner and scheduler. Plan on one calendar, write once, and auto-publish to Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X. Pay per post.",
   path: "/",
 });
+
+const SHOWCASE = [
+  { name: "cal-drag", t: "Drag to reschedule", b: "Move a post to a new day or time by dragging it.", href: "/features/content-calendar", more: "The calendar", alt: "Dragging a post from Tuesday to Wednesday on the week view; the calendar confirms the new time with an Undo button." },
+  { name: "cal-slot", t: "Click a slot to post", b: "Click an empty time and write the post right there.", href: "/features/content-calendar", more: "The calendar", alt: "Clicking an empty time on the calendar opens a quick post for that time, with the text typed and a client picked." },
+  { name: "alerts", t: "Fix and retry", b: "If a network rejects a post, you're told why and can try again.", href: "/features/queue-and-alerts", more: "Alerts and retry", alt: "An alert for a post that failed on Pinterest, saying what happened and how to fix it, with a Retry button." },
+];
 
 export default async function Home() {
   const facts = priceFacts(await getPricing());
@@ -77,6 +84,18 @@ export default async function Home() {
             <Link key={p.id} href={`/platforms/${p.id}`} className={p.status === "soon" ? "soon" : undefined}>
               <PlatformLogo id={p.id} size={26} />{p.name}{p.status === "soon" && <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Soon</span>}
             </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="wrap sec">
+        <div className="sec-h"><h2>See it in action</h2><p>Real screens from Ralvana Social, with sample posts.</p></div>
+        <div className="clip-row">
+          {SHOWCASE.map((c) => (
+            <article key={c.name}>
+              <FeatureClip name={c.name} alt={c.alt} />
+              <div><h3>{c.t}</h3><p className="muted">{c.b}</p><Link className="link" href={c.href}>{c.more} →</Link></div>
+            </article>
           ))}
         </div>
       </section>
