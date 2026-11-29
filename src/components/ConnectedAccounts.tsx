@@ -7,7 +7,9 @@
 // "Sign in with Bluesky" (on bsky.social, or the server of the handle typed). X connects one account
 // per sign-in, shown once it's set up on the server; X charges per post, so X posts come from the wallet.
 // Google Business Profile shows once Google has approved Ralvana: one Google sign-in, then the person
-// picks which locations to connect (GbpPicker).
+// picks which locations to connect (GbpPicker). Telegram connects a channel or group through
+// Ralvana's bot and a one-time code (TelegramConnect). Mastodon asks for the person's server first,
+// then signs in there. Tumblr connects every blog the person runs in one sign-in.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -15,14 +17,16 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { type Currency, money } from "@/lib/money";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectPinterestUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectMastodonUrl, connectPinterestUrl, connectTumblrUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
 import { InlineMsg, type Msg } from "@/components/InlineMsg";
 import { GbpPicker } from "@/components/GbpPicker";
+import { TelegramConnect } from "@/components/TelegramConnect";
 
 /** Platforms that can be connected on this server (the price list shows these). */
 const connectable = (a: Available | null | undefined) => [
   ...(a?.meta !== false ? ["facebook", "instagram"] : []), ...(a?.linkedin ? ["linkedin"] : []), ...(a?.youtube ? ["youtube"] : []),
   ...(a?.pinterest ? ["pinterest"] : []), ...(a?.tiktok ? ["tiktok"] : []), ...(a?.bluesky ? ["bluesky"] : []), ...(a?.x ? ["x"] : []), ...(a?.threads ? ["threads"] : []), ...(a?.gbp ? ["gbp"] : []),
+  ...(a?.telegram ? ["telegram"] : []), ...(a?.mastodon ? ["mastodon"] : []), ...(a?.tumblr ? ["tumblr"] : []),
 ];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
@@ -34,6 +38,14 @@ function Result() {
   if (p.get("network") === "gbp") {
     if (c === "cancelled") return <p className="notice" role="status">Google Business Profile connection cancelled. Nothing was changed.</p>;
     if (c === "pick") return null; // the location picker shows instead
+  }
+  if (p.get("network") === "mastodon") {
+    if (c === "ok") return <p className="notice ok" role="status">Connected the Mastodon account {p.get("account") ?? ""}. To add another account on the same server, sign out of it there and connect again.</p>;
+    if (c === "cancelled") return <p className="notice" role="status">Mastodon connection cancelled. Nothing was changed.</p>;
+  }
+  if (p.get("network") === "tumblr") {
+    if (c === "ok") return <p className="notice ok" role="status">Connected {p.get("account") ?? "your Tumblr blog"} on Tumblr. Every blog you run connects; disconnect any you don&apos;t want to post to.</p>;
+    if (c === "cancelled") return <p className="notice" role="status">Tumblr connection cancelled. Nothing was changed.</p>;
   }
   if (p.get("network") === "threads") {
     if (c === "ok") return <p className="notice ok" role="status">Connected the Threads account {p.get("account") ?? ""}. You can answer and hide replies to its posts from the Queue. To add another account, sign out of Threads in this browser and connect again.</p>;
@@ -90,6 +102,10 @@ export function ConnectedAccounts() {
   // Bluesky: a small form for an optional handle (empty = sign in on bsky.social).
   const [bsky, setBsky] = useState(false);
   const [handle, setHandle] = useState("");
+  // Telegram: the code panel. Mastodon: a small form for the server.
+  const [tgOpen, setTgOpen] = useState(false);
+  const [mastoOpen, setMastoOpen] = useState(false);
+  const [server, setServer] = useState("");
   // Google Business Profile: the sign-in to pick locations from (?connect=pick&network=gbp&pick=…).
   const params = useSearchParams();
   const gbpPickId = params.get("connect") === "pick" && params.get("network") === "gbp" ? params.get("pick") ?? "" : "";
@@ -109,7 +125,7 @@ export function ConnectedAccounts() {
       <InlineMsg msg={msg} />
       {error && <p className="error">{error}</p>}
       {gbpPickId && allowed && <GbpPicker workspaceId={w.id} pickId={gbpPickId} onDone={async (text) => { setMsg({ ok: true, text }); await reload(); }} />}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.gbp ? " On Google Business Profile you sign in with the Google account that manages the business, then pick its locations." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.gbp ? " On Google Business Profile you sign in with the Google account that manages the business, then pick its locations." : ""}{available?.telegram ? " For Telegram you make Ralvana's bot an admin of your channel or group and post a code there." : ""}{available?.mastodon ? " On Mastodon you sign in on your own server." : ""}{available?.tumblr ? " On Tumblr you allow access once and every blog you run connects." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
 
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
@@ -126,7 +142,9 @@ export function ConnectedAccounts() {
                 )}
               </span>
               <span className="row" style={{ gap: 8, marginLeft: "auto" }}>
-                {(a.status === "needs_reconnect" || expiringSoon(a)) && allowed && verified && <a className="btn sm primary" href={reconnectUrl(w.id, a)}>Reconnect</a>}
+                {(a.status === "needs_reconnect" || expiringSoon(a)) && allowed && verified && (a.network === "telegram"
+                  ? <button type="button" className="btn sm primary" onClick={() => setTgOpen(true)}>Reconnect</button>
+                  : <a className="btn sm primary" href={reconnectUrl(w.id, a)}>Reconnect</a>)}
                 {allowed && <button className="btn sm" disabled={busy === a.id} onClick={() => disconnect(a.id, a.name)}>Disconnect</button>}
               </span>
             </li>
@@ -147,6 +165,9 @@ export function ConnectedAccounts() {
             {available?.x && <button className="btn" disabled title="Confirm your email first">Connect X</button>}
             {available?.threads && <button className="btn" disabled title="Confirm your email first">Connect Threads</button>}
             {available?.gbp && <button className="btn" disabled title="Confirm your email first">Connect Google Business Profile</button>}
+            {available?.telegram && <button className="btn" disabled title="Confirm your email first">Connect Telegram</button>}
+            {available?.mastodon && <button className="btn" disabled title="Confirm your email first">Connect Mastodon</button>}
+            {available?.tumblr && <button className="btn" disabled title="Confirm your email first">Connect Tumblr</button>}
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
@@ -176,6 +197,13 @@ export function ConnectedAccounts() {
           {available?.gbp
             ? <a className="btn" href={connectGbpUrl(w.id)}>{accounts?.some((a) => a.network === "gbp") ? "Connect more Business Profile locations" : "Connect Google Business Profile"}</a>
             : <button className="btn" disabled title="Waiting for Google to approve Ralvana">Google Business Profile (soon)</button>}
+          {available?.telegram
+            ? <button type="button" className="btn" aria-expanded={tgOpen} onClick={() => setTgOpen(!tgOpen)}>{accounts?.some((a) => a.network === "telegram") ? "Connect another Telegram chat" : "Connect Telegram"}</button>
+            : <button className="btn" disabled title="Coming soon">Telegram</button>}
+          {available?.mastodon && <button type="button" className="btn" aria-expanded={mastoOpen} onClick={() => setMastoOpen(!mastoOpen)}>{accounts?.some((a) => a.network === "mastodon") ? "Connect another Mastodon account" : "Connect Mastodon"}</button>}
+          {available?.tumblr
+            ? <a className="btn" href={connectTumblrUrl(w.id)}>{accounts?.some((a) => a.network === "tumblr") ? "Connect more Tumblr blogs" : "Connect Tumblr"}</a>
+            : <button className="btn" disabled title="Coming soon">Tumblr</button>}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}
       {allowed && verified && available?.bluesky && bsky && (
@@ -188,6 +216,23 @@ export function ConnectedAccounts() {
           <div className="row">
             <button className="btn primary">Sign in with Bluesky</button>
             <button type="button" className="btn" onClick={() => setBsky(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      {allowed && verified && available?.telegram && tgOpen && (
+        <TelegramConnect workspaceId={w.id} onClose={() => setTgOpen(false)} onDone={async (a) => { setTgOpen(false); setMsg({ ok: true, text: `Connected the Telegram ${a.kind === "group" ? "group" : "channel"} ${a.name}.` }); await reload(); }} />
+      )}
+      {allowed && verified && available?.mastodon && mastoOpen && (
+        <form className="card stack" style={{ gap: 10, maxWidth: 520 }} onSubmit={(e) => { e.preventDefault(); if (server.trim()) window.location.href = connectMastodonUrl(w.id, server.trim()); }}>
+          <b>Connect Mastodon</b>
+          <label className="field" style={{ margin: 0 }}>Your Mastodon server
+            <input className="input" value={server} onChange={(e) => setServer(e.target.value)} placeholder="mastodon.social" autoComplete="url" autoCapitalize="none" spellCheck={false} autoFocus required />
+            <small>The address you sign in at, like mastodon.social or fosstodon.org. You can also paste your handle, like @you@mastodon.social.</small>
+          </label>
+          <div className="row">
+            <button className="btn primary" disabled={!server.trim()}>Sign in on Mastodon</button>
+            <button type="button" className="btn" onClick={() => setMastoOpen(false)}>Cancel</button>
           </div>
         </form>
       )}
