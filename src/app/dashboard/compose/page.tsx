@@ -18,7 +18,7 @@
 import Link from "next/link";
 import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { approvalFor, usePortfolios } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
@@ -31,6 +31,7 @@ import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } f
 import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
+import { SnippetPicker } from "@/components/SnippetPicker";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
@@ -99,6 +100,7 @@ export default function Compose() {
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
+  const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
@@ -556,12 +558,13 @@ export default function Compose() {
           )}
 
           <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
-            <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
+            <textarea ref={textRef} rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{textLength(text, hasX ? "x" : hasBS ? "bluesky" : undefined).toLocaleString()} characters{hasX ? " as X counts them (a link is 23)" : ""}{(() => {
               const tight = picked.filter((a) => !ownTexts[a.network]).reduce<null | { n: string; max: number }>((m, a) => (limitOf(a) < (m?.max ?? Infinity) ? { n: a.network === "mastodon" ? a.username : NETWORK_LABEL[a.network], max: limitOf(a) } : m), null);
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
           </label>
+          <SnippetPicker workspaceId={w.id} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
           <SampleHelp text={text} onUse={setText} />
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
