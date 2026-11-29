@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { usePortfolios } from "@/lib/portfolios";
+import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
@@ -56,6 +57,18 @@ export default function Compose() {
   useEffect(() => {
     if (prefilled || !accounts || !portfolios) return;
     setPrefilled(true);
+    // From the Calendar: a time (?at=), and a draft started there (?draft=1) with its text, accounts and image.
+    const q = new URLSearchParams(window.location.search);
+    const at = new Date(q.get("at") ?? "");
+    if (!Number.isNaN(at.getTime()) && at.getTime() > Date.now()) { setWhen("later"); setAt(localInput(at)); }
+    const draft = q.get("draft") ? takeDraft() : null;
+    if (draft) {
+      setText(draft.text ?? "");
+      if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
+      if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
+      const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
+      if (ids.length) { setChosen(ids); return; }
+    }
     const fromLink = new URLSearchParams(window.location.search).get("portfolio");
     const p = portfolios.find((x) => x.id === fromLink) ?? pf;
     if (!p) return;
