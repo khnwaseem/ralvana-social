@@ -31,6 +31,7 @@ import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } f
 import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
+import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -402,7 +403,7 @@ export default function Compose() {
   const first = picked[0];
   return (
     <>
-      <div className="page-h"><h1>Compose</h1></div>
+      <div className="page-h"><h1>Compose</h1><Link className="btn" href="/dashboard/compose/bulk">Bulk upload from CSV</Link></div>
       <form className="compose" onSubmit={submit}>
         <div className="card stack">
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
@@ -561,6 +562,7 @@ export default function Compose() {
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
           </label>
+          <SampleHelp text={text} onUse={setText} />
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
           <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />

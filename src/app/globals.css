@@ -501,3 +501,29 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
   .bill-t .price-parts { min-width: 0; }
   .bill-t td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-2); font-size: 13px; }
 }
+/* Get started and the tour (components/GetStarted.tsx, Tour.tsx, SamplePosts.tsx) */
+.get-started { border-left: 6px solid var(--blue); }
+.gs-bar { height: 8px; border: 2px solid var(--rule); background: var(--soft); }
+.gs-bar span { display: block; height: 100%; background: var(--teal); transition: width .4s ease; }
+.gs-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.gs-steps li { display: grid; grid-template-columns: 36px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.gs-n { width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid var(--rule); font-family: var(--mono); font-weight: 600; background: var(--paper); }
+.gs-steps li.now .gs-n { background: var(--blue); color: #fff; box-shadow: var(--shadow-sm); }
+.gs-steps li.done .gs-n { background: var(--teal); color: var(--midnight); }
+.gs-steps li.done b { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-2); }
+@media (max-width: 560px) { .gs-steps li { grid-template-columns: 36px 1fr; } .gs-steps li > .btn { grid-column: 2; justify-self: start; } }
+.sample-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.sample { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--rule); padding: 14px; background: var(--paper); }
+.sample p { font-size: 14px; flex: 1; }
+.sample .btn { align-self: flex-start; }
+.sample:hover { box-shadow: var(--shadow-sm); }
+.sample-grid.compact .sample p { font-size: 13.5px; }
+.tour { position: fixed; inset: 0; z-index: 40; }
+.tour-scrim { position: fixed; inset: 0; background: rgba(15, 27, 61, .55); }
+.tour-light { position: fixed; box-shadow: 0 0 0 9999px rgba(15, 27, 61, .55); outline: 3px solid var(--amber); pointer-events: none; transition: all .25s ease; }
+.tour-card { position: fixed; width: min(360px, calc(100vw - 32px)); z-index: 41; outline: none; }
+.tour-card h2 { font-size: 20px; text-transform: uppercase; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots span { width: 18px; height: 6px; background: var(--line); }
+.tour-dots span.on { background: var(--blue); }
+@media (prefers-reduced-motion: reduce) { .tour-light, .gs-bar span { transition: none; } }
