@@ -18,7 +18,7 @@
 import Link from "next/link";
 import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { approvalFor, usePortfolios } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
@@ -32,6 +32,7 @@ import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
 import { TrackLinks } from "@/components/TrackLinks";
+import { SnippetPicker } from "@/components/SnippetPicker";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
@@ -88,6 +89,7 @@ export default function Compose() {
     const draft = q.get("draft") ? takeDraft() : null;
     if (draft) {
       setText(draft.text ?? "");
+      if (draft.feedItem) setFeedItem(draft.feedItem);
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -100,6 +102,9 @@ export default function Compose() {
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
+  // The feed article this post is made from (Feeds → Write post), if any.
+  const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
@@ -370,6 +375,7 @@ export default function Compose() {
         } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
+        ...(feedItem ? { feedItemId: feedItem.id } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
@@ -415,6 +421,7 @@ export default function Compose() {
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
+            {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
           {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu) && (
@@ -557,12 +564,13 @@ export default function Compose() {
           )}
 
           <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
-            <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
+            <textarea ref={textRef} rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{textLength(text, hasX ? "x" : hasBS ? "bluesky" : undefined).toLocaleString()} characters{hasX ? " as X counts them (a link is 23)" : ""}{(() => {
               const tight = picked.filter((a) => !ownTexts[a.network]).reduce<null | { n: string; max: number }>((m, a) => (limitOf(a) < (m?.max ?? Infinity) ? { n: a.network === "mastodon" ? a.username : NETWORK_LABEL[a.network], max: limitOf(a) } : m), null);
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
           </label>
+          <SnippetPicker workspaceId={w.id} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
           <SampleHelp text={text} onUse={setText} />
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
