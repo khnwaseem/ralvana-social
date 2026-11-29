@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
+import { usePortfolios } from "@/lib/portfolios";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
@@ -48,6 +49,19 @@ export default function Compose() {
   const { usage } = useUsage(w.id);
   const active = useMemo(() => (accounts ?? []).filter((a) => a.status === "active"), [accounts]);
   const [chosen, setChosen] = useState<string[]>([]);
+  const { portfolios, selected: pf } = usePortfolios();
+  const [pfNote, setPfNote] = useState("");
+  // Start with a portfolio's accounts ticked: the one in the link (?portfolio=, from Portfolios), else the one chosen in the sidebar.
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (prefilled || !accounts || !portfolios) return;
+    setPrefilled(true);
+    const fromLink = new URLSearchParams(window.location.search).get("portfolio");
+    const p = portfolios.find((x) => x.id === fromLink) ?? pf;
+    if (!p) return;
+    const ids = p.accountIds.filter((id) => active.some((a) => a.id === id));
+    if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
+  }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -287,10 +301,11 @@ export default function Compose() {
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
             <legend className="label" style={{ marginBottom: 8 }}>Post to</legend>
             {!accounts ? <p className="muted">Loading accounts…</p> : (
-              <AccountPicker accounts={pickable} chosen={chosen} onChange={(ids) => { setChosen(ids); setDropped(""); }} />
+              <AccountPicker accounts={pickable} chosen={chosen} portfolios={portfolios ?? undefined} onChange={(ids) => { setChosen(ids); setDropped(""); setPfNote(""); }} />
             )}
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
+            {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
           </fieldset>
 
           {(hasYT || video || hasPin || hasTT || hasBS || hasX) && (

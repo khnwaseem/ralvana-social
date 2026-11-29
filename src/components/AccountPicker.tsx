@@ -1,13 +1,15 @@
 "use client";
 // Choose which Pages, Instagram accounts, LinkedIn profiles/Pages, YouTube channels, Pinterest, TikTok, Bluesky and X accounts a post goes to. Nothing is chosen at first.
 // Search and the network filter narrow the list; "Select shown" ticks what's visible.
+// With portfolios, one click adds (or removes) every account of a client.
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { Swatch, type Portfolio } from "@/lib/portfolios";
 import { NETWORK_LABEL, accountKind, accountLabel as label, type Network, type SocialAccount } from "@/lib/social";
 
 const ORDER: Network[] = ["facebook", "instagram", "linkedin", "youtube", "pinterest", "tiktok", "bluesky", "x"];
 
-export function AccountPicker({ accounts, chosen, onChange }: { accounts: SocialAccount[]; chosen: string[]; onChange: (ids: string[]) => void }) {
+export function AccountPicker({ accounts, chosen, onChange, portfolios }: { accounts: SocialAccount[]; chosen: string[]; onChange: (ids: string[]) => void; portfolios?: Portfolio[] }) {
   const [q, setQ] = useState("");
   const [net, setNet] = useState<"all" | Network>("all");
   const counts = useMemo(() => Object.fromEntries(ORDER.map((n) => [n, accounts.filter((a) => a.network === n).length])) as Record<Network, number>, [accounts]);
@@ -21,8 +23,31 @@ export function AccountPicker({ accounts, chosen, onChange }: { accounts: Social
   const allShownChosen = shown.length > 0 && shown.every((a) => chosen.includes(a.id));
   const chosenAccounts = accounts.filter((a) => chosen.includes(a.id));
 
+  // A portfolio's accounts that can be picked here (e.g. only video networks while a video is attached).
+  const pfIds = (p: Portfolio) => p.accountIds.filter((id) => accounts.some((a) => a.id === id));
+  const togglePortfolio = (p: Portfolio) => {
+    const ids = pfIds(p);
+    onChange(ids.every((id) => chosen.includes(id)) ? chosen.filter((id) => !ids.includes(id)) : [...new Set([...chosen, ...ids])]);
+  };
+
   return (
     <div className="stack" style={{ gap: 10 }}>
+      {!!portfolios?.length && (
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="muted" style={{ fontSize: 13 }}>Portfolios: one click picks all of a client&apos;s accounts</span>
+          <div className="pf-chips" role="group" aria-label="Portfolios">
+            {portfolios.map((p) => {
+              const ids = pfIds(p);
+              return (
+                <button key={p.id} type="button" disabled={!ids.length} aria-pressed={ids.length > 0 && ids.every((id) => chosen.includes(id))} onClick={() => togglePortfolio(p)}
+                  title={ids.length ? `${ids.length} account${ids.length === 1 ? "" : "s"}` : "No accounts here can take this post"}>
+                  <Swatch color={p.color} />{p.name} ({ids.length})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="row" style={{ gap: 8 }}>
         <input className="input" style={{ flex: "1 1 200px", width: "auto", minHeight: 40 }} type="search" placeholder="Search Pages and accounts" aria-label="Search accounts" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg" role="group" aria-label="Network">

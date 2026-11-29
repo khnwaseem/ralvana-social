@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePortfolios } from "@/lib/portfolios";
+import { PortfolioNote } from "@/components/PortfolioSwitch";
 import { NETWORK_LABEL, accountKind, type Network, type SocialAccount } from "@/lib/social";
 
 type APost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; views?: number | null; saves?: number | null; clicks?: number | null; engagement: number; viaRalvana: boolean };
@@ -96,13 +98,16 @@ export default function AnalyticsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const { selected } = usePortfolios();
+  const portfolioId = selected?.id ?? "";
+  useEffect(() => { setOnly("all"); }, [portfolioId]);
 
   const load = useCallback(async (refresh = false) => {
     setBusy(true); setError("");
-    try { setData(await api<Analytics>(`/social/${w.id}/analytics?days=${days}${refresh ? "&refresh=1" : ""}`)); }
+    try { setData(await api<Analytics>(`/social/${w.id}/analytics?days=${days}${refresh ? "&refresh=1" : ""}${portfolioId ? `&portfolioId=${encodeURIComponent(portfolioId)}` : ""}`)); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
-  }, [w.id, days]);
+  }, [w.id, days, portfolioId]);
   useEffect(() => { load(); }, [load]);
 
   const shown = useMemo(() => (data?.accounts ?? []).filter((a) => only === "all" || a.accountId === only), [data, only]);
@@ -135,6 +140,19 @@ export default function AnalyticsPage() {
   }, [ok]);
   const updated = ok.map((a) => a.fetchedAt).filter(Boolean).sort()[0];
 
+  if (data && !data.accounts.length && selected) {
+    return (
+      <>
+        <div className="page-h"><h1>Analytics</h1></div>
+        <PortfolioNote what="analytics" />
+        <div className="card stack" style={{ alignItems: "flex-start" }}>
+          <h2>{selected.name} has no accounts yet</h2>
+          <p className="muted">Add its Pages and profiles to the portfolio to see their followers and engagement here.</p>
+          <Link className="btn primary" href="/dashboard/portfolios">Edit portfolios →</Link>
+        </div>
+      </>
+    );
+  }
   if (data && !data.accounts.length) {
     return (
       <>
@@ -159,6 +177,7 @@ export default function AnalyticsPage() {
           <button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Loading…" : "Refresh"}</button>
         </div>
       </div>
+      <PortfolioNote what="analytics" />
       {error && <p className="error" role="alert">{error}</p>}
       {!data ? <p className="muted">Loading…</p> : (
         <>
@@ -166,7 +185,7 @@ export default function AnalyticsPage() {
             <label className="field" style={{ margin: 0, minWidth: 260 }}>
               <span className="label">Account</span>
               <select value={only} onChange={(e) => setOnly(e.target.value)}>
-                <option value="all">All accounts ({data.accounts.length})</option>
+                <option value="all">{selected ? `All of ${selected.name}` : "All accounts"} ({data.accounts.length})</option>
                 {data.accounts.map((a) => <option key={a.accountId} value={a.accountId}>{NETWORK_LABEL[a.network]} · {a.name}</option>)}
               </select>
             </label>

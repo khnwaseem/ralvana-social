@@ -52,7 +52,7 @@ function Home() {
       )}
 
       <section className="grid">
-        {[["Connect accounts", "Link Instagram, LinkedIn, YouTube and more.", "/dashboard/settings#accounts"], ["Plan the month", "Open the calendar and add posts.", "/dashboard/calendar"], ["Invite your team", "Editors draft, approvers sign off.", "/dashboard/settings#team"]].map(([t, b, h]) => (
+        {[["Connect accounts", "Link Instagram, LinkedIn, YouTube and more.", "/dashboard/settings#accounts"], ["Plan the month", "Open the calendar and add posts.", "/dashboard/calendar"], ["Group by client", "Portfolios keep each client's accounts together.", "/dashboard/portfolios"], ["Invite your team", "Editors draft, approvers sign off.", "/dashboard/settings#team"]].map(([t, b, h]) => (
           <Link key={t} href={h} className="card stack" style={{ textDecoration: "none" }}><h2>{t}</h2><span className="muted">{b}</span></Link>
         ))}
       </section>
