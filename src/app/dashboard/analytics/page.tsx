@@ -3,6 +3,8 @@
 // Instagram account and LinkedIn Page, read from each network with the permissions the app already
 // has. LinkedIn personal profiles have no numbers (LinkedIn doesn't share them); the account says
 // so. Reach and impressions need extra permissions and are listed at the bottom as coming later.
+// Google Business Profile locations have no followers or per-post numbers; their own numbers (views on
+// Search and Maps, calls, website clicks, directions, rating) are in a section of their own.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -19,6 +21,7 @@ type AAccount = {
   accountId: string; network: Network; kind?: SocialAccount["kind"]; name: string; username: string; pictureUrl: string; status: string; error: string; note?: string; fetchedAt: string | null; missing?: string[];
   followers: number | null; following: number | null; mediaCount: number | null; followerChange?: number | null;
   history: { date: string; followers: number }[]; totals: Totals | null; posts: APost[];
+  business?: { searchViews: number; mapsViews: number; views: number; calls: number; websiteClicks: number; directions: number; messages: number; bookings: number; rating: number | null; reviews: number | null };
 };
 type Analytics = { days: number; accounts: AAccount[]; later: { metric: string; permission: string }[] };
 
@@ -258,6 +261,32 @@ export default function AnalyticsPage() {
               <p className="muted" style={{ fontSize: 13 }}>X charges for every read, so for X accounts Ralvana shows followers (updated twice a day) and not the numbers of each post. Your X posts are in the Queue.</p>
             )}
           </section>
+
+          {shown.some((a) => a.business) && (
+            <section className="card stack">
+              <h2>Google Business Profile</h2>
+              <div className="table-box">
+                <table className="t">
+                  <thead><tr><th>Location</th><th className="num">Search views</th><th className="num">Maps views</th><th className="num">Calls</th><th className="num">Website clicks</th><th className="num">Directions</th><th className="num">Rating</th><th></th></tr></thead>
+                  <tbody>
+                    {shown.filter((a) => a.business).map((a) => (
+                      <tr key={a.accountId}>
+                        <td><b>{a.name}</b></td>
+                        <td className="num">{n(a.business!.searchViews)}</td>
+                        <td className="num">{n(a.business!.mapsViews)}</td>
+                        <td className="num">{n(a.business!.calls)}</td>
+                        <td className="num">{n(a.business!.websiteClicks)}</td>
+                        <td className="num">{n(a.business!.directions)}</td>
+                        <td className="num">{a.business!.rating != null ? `${a.business!.rating} ★ (${n(a.business!.reviews)})` : "–"}</td>
+                        <td><Link className="link" href={`/dashboard/reviews?account=${encodeURIComponent(a.accountId)}`}>Reviews</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="muted" style={{ fontSize: 13 }}>From Google, for the last {days} days. Google&apos;s numbers arrive a few days late, so the newest days may still be empty.</p>
+            </section>
+          )}
 
           <section className="card stack">
             <div className="row between">

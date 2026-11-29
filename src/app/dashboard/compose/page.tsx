@@ -10,6 +10,8 @@
 // Threads takes up to 500 characters (an emoji counts as 4), an image or a carousel of up to 20 (the
 // extra images go to Threads only), or one video up to 5 minutes, with who can reply, a topic tag, alt
 // text and, on text posts, a link preview.
+// Google Business Profile takes up to 1,500 characters and one photo (no video): an update, an event or
+// an offer, with a button (see components/GbpSettings). Only verified locations can be picked.
 import Link from "next/link";
 import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
@@ -20,6 +22,7 @@ import { ApprovalNotice } from "@/components/ApprovalBox";
 import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { WalletNudge } from "@/components/WalletBanner";
+import { GbpSettings, GBP_START, gbpBody, gbpProblem } from "@/components/GbpSettings";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { AiCaption } from "@/components/AiCaption";
@@ -29,7 +32,7 @@ import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
-  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice,
+  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
@@ -56,7 +59,7 @@ export default function Compose() {
   const w = current!;
   const router = useRouter();
   const { accounts, available } = useAccounts(w.id);
-  const active = useMemo(() => (accounts ?? []).filter((a) => a.status === "active"), [accounts]);
+  const active = useMemo(() => (accounts ?? []).filter((a) => a.status === "active" && (a.network !== "gbp" || a.canPost !== false)), [accounts]);
   const [chosen, setChosen] = useState<string[]>([]);
   const { portfolios, selected: pf } = usePortfolios();
   const [pfNote, setPfNote] = useState("");
@@ -121,6 +124,7 @@ export default function Compose() {
   const [thLink, setThLink] = useState("");
   const [thMore, setThMore] = useState<{ id: string; preview: string }[]>([]);
   const [thUploading, setThUploading] = useState(false);
+  const [gb, setGb] = useState<GbpOptions>(GBP_START);
   // What each platform costs this workspace, live from the price book (shown under the accounts).
   const { prices } = usePrices(w.id);
   // X: what a post costs here (read once an X account is ticked).
@@ -212,6 +216,9 @@ export default function Compose() {
   const badTopic = hasTh && (topic.length > THREADS_TOPIC_MAX || /[.&]/.test(topic));
   const badThLink = hasTh && !image && !video && !!thLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(thLink.trim());
   const carousel = hasTh && !!image && !video ? thMore : [];
+  const hasGb = picked.some((a) => a.network === "gbp");
+  const gbText = texts.gbp ?? text;
+  const gbProblem = hasGb ? gbpProblem(gb, { text: gbText, hasImage: !!image }) : "";
   const xLink = hasX && xHasLink(texts.x ?? text);
   // X posts come out of the wallet (Enterprise: the contract), so without one they can't be made.
   const xNoWallet = hasX && !!xPrice && !xPrice.wallet;
@@ -317,6 +324,7 @@ export default function Compose() {
             ...(carousel.length ? { carouselIds: carousel.map((c) => c.id) } : {}),
           },
         } : {}),
+        ...(hasGb ? { gbp: gbpBody(gb) } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
       };
@@ -344,7 +352,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -608,6 +616,8 @@ export default function Compose() {
             </div>
           )}
 
+          {hasGb && <GbpSettings value={gb} onChange={setGb} text={gbText} />}
+
           {hasX && xCost && (
             <p className="notice" style={{ margin: 0 }} role="status">
               {xNoWallet
@@ -648,6 +658,7 @@ export default function Compose() {
           {needsPinMedia && <p className="notice">Pins need an image or a video.</p>}
           {needsTTMedia && <p className="notice">TikTok posts need a video or a photo.</p>}
           {ttProblem && <p className="notice">{ttProblem}</p>}
+          {gbProblem && <p className="notice">{gbProblem}</p>}
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
@@ -656,7 +667,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>

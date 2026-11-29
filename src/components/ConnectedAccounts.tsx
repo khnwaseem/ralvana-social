@@ -6,6 +6,8 @@
 // server (it isn't yet: TikTok's developer site isn't reachable from India). Bluesky connects one account per
 // "Sign in with Bluesky" (on bsky.social, or the server of the handle typed). X connects one account
 // per sign-in, shown once it's set up on the server; X charges per post, so X posts come from the wallet.
+// Google Business Profile shows once Google has approved Ralvana: one Google sign-in, then the person
+// picks which locations to connect (GbpPicker).
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -13,13 +15,14 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { type Currency, money } from "@/lib/money";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectPinterestUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectPinterestUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
 import { InlineMsg, type Msg } from "@/components/InlineMsg";
+import { GbpPicker } from "@/components/GbpPicker";
 
 /** Platforms that can be connected on this server (the price list shows these). */
 const connectable = (a: Available | null | undefined) => [
   ...(a?.meta !== false ? ["facebook", "instagram"] : []), ...(a?.linkedin ? ["linkedin"] : []), ...(a?.youtube ? ["youtube"] : []),
-  ...(a?.pinterest ? ["pinterest"] : []), ...(a?.tiktok ? ["tiktok"] : []), ...(a?.bluesky ? ["bluesky"] : []), ...(a?.x ? ["x"] : []), ...(a?.threads ? ["threads"] : []),
+  ...(a?.pinterest ? ["pinterest"] : []), ...(a?.tiktok ? ["tiktok"] : []), ...(a?.bluesky ? ["bluesky"] : []), ...(a?.x ? ["x"] : []), ...(a?.threads ? ["threads"] : []), ...(a?.gbp ? ["gbp"] : []),
 ];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
@@ -28,6 +31,10 @@ const expiringSoon = (a: SocialAccount) => !!a.expiresAt && new Date(a.expiresAt
 function Result() {
   const p = useSearchParams();
   const c = p.get("connect");
+  if (p.get("network") === "gbp") {
+    if (c === "cancelled") return <p className="notice" role="status">Google Business Profile connection cancelled. Nothing was changed.</p>;
+    if (c === "pick") return null; // the location picker shows instead
+  }
   if (p.get("network") === "threads") {
     if (c === "ok") return <p className="notice ok" role="status">Connected the Threads account {p.get("account") ?? ""}. You can answer and hide replies to its posts from the Queue. To add another account, sign out of Threads in this browser and connect again.</p>;
     if (c === "cancelled") return <p className="notice" role="status">Threads connection cancelled. Nothing was changed.</p>;
@@ -83,6 +90,9 @@ export function ConnectedAccounts() {
   // Bluesky: a small form for an optional handle (empty = sign in on bsky.social).
   const [bsky, setBsky] = useState(false);
   const [handle, setHandle] = useState("");
+  // Google Business Profile: the sign-in to pick locations from (?connect=pick&network=gbp&pick=…).
+  const params = useSearchParams();
+  const gbpPickId = params.get("connect") === "pick" && params.get("network") === "gbp" ? params.get("pick") ?? "" : "";
 
   const disconnect = async (id: string, name: string) => {
     if (!window.confirm(`Disconnect ${name}? Scheduled posts to it won't go out.`)) return;
@@ -98,7 +108,8 @@ export function ConnectedAccounts() {
       <Result />
       <InlineMsg msg={msg} />
       {error && <p className="error">{error}</p>}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
+      {gbpPickId && allowed && <GbpPicker workspaceId={w.id} pickId={gbpPickId} onDone={async (text) => { setMsg({ ok: true, text }); await reload(); }} />}
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.gbp ? " On Google Business Profile you sign in with the Google account that manages the business, then pick its locations." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
 
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
@@ -107,6 +118,7 @@ export function ConnectedAccounts() {
               <Avatar src={a.pictureUrl} name={a.name} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <b>{accountLabel(a)}</b>
+                {a.network === "gbp" && a.address && <span className="muted" style={{ fontSize: 13 }}>{a.address}</span>}
                 <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}{priceOf(a.network) ? ` · ${priceOf(a.network)!.accountRate ? `${money(priceOf(a.network)!.accountRate, cur, "rate")}/month, ` : ""}${money(priceOf(a.network)!.postRate, cur, "rate")}/post` : ""}{prices?.welcomePosts ? ` · ${prices.accountsFree?.[a.id] ?? 0} of ${prices.welcomePosts} free posts left` : ""}</span>
                 {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
                 {a.status === "active" && a.expiresAt && (
@@ -134,6 +146,7 @@ export function ConnectedAccounts() {
             {available?.bluesky && <button className="btn" disabled title="Confirm your email first">Connect Bluesky</button>}
             {available?.x && <button className="btn" disabled title="Confirm your email first">Connect X</button>}
             {available?.threads && <button className="btn" disabled title="Confirm your email first">Connect Threads</button>}
+            {available?.gbp && <button className="btn" disabled title="Confirm your email first">Connect Google Business Profile</button>}
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
@@ -160,6 +173,9 @@ export function ConnectedAccounts() {
           {available?.threads
             ? <a className="btn" href={connectThreadsUrl(w.id)}>{accounts?.some((a) => a.network === "threads") ? "Connect another Threads account" : "Connect Threads"}</a>
             : <button className="btn" disabled title="Coming soon">Threads</button>}
+          {available?.gbp
+            ? <a className="btn" href={connectGbpUrl(w.id)}>{accounts?.some((a) => a.network === "gbp") ? "Connect more Business Profile locations" : "Connect Google Business Profile"}</a>
+            : <button className="btn" disabled title="Waiting for Google to approve Ralvana">Google Business Profile (soon)</button>}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}
       {allowed && verified && available?.bluesky && bsky && (
