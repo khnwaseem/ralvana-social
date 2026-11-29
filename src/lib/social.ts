@@ -102,7 +102,7 @@ export type Target = {
   stage?: string | null;
 };
 export type Post = {
-  id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
+  id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
