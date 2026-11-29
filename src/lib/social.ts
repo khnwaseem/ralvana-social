@@ -36,6 +36,9 @@ export type Prices = {
   platforms: PlatformPrice[];
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
+  /** Video prices by size: the rates (video_m, video_l, video_gb) and the sizes they apply to. */
+  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number };
+  videoBands: import("./video").VideoBands;
   /** Free posts each connected social account gets once, ever (reconnecting doesn't reset them). */
   welcomePosts: number;
   /** Free posts accounts used this month (shown as free on the bill). */

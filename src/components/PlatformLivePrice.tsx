@@ -3,6 +3,7 @@
 // Used on /platforms/<id>. Nothing here is hard-coded: it shows what GET /pricing/social returns.
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { videoSummary } from "@/lib/video";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { Pricing } from "@/lib/types";
@@ -20,7 +21,7 @@ export function PlatformLivePrice({ network, name }: { network: string; name: st
     ["Connecting an account", x.accountRate ? `${r(x.accountRate)} a month` : "Free"],
     ["Each post that goes live", r(x.postRate)],
     ...(x.linkPostRate != null ? [["A post with a link", r(x.linkPostRate)] as [string, string]] : []),
-    ...(x.video && x.videoGbRate ? [["Video uploads", `${r(x.videoGbRate)} per GB`] as [string, string]] : []),
+    ...(x.video && t.rates ? [["Videos, by size", videoSummary(t.rates, t.videoBands, p.currency)] as [string, string]] : []),
   ];
   const extra = x.extraPost > 0 || (x.extraLinkPost ?? 0) > 0;
   return (
