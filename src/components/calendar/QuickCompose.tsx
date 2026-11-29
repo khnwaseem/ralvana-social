@@ -10,7 +10,8 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { composeUrl, fmtDayLong, fmtTime, localInput, mediaPreview, postCost, saveDraft } from "@/lib/calendar";
 import { money, type Currency } from "@/lib/money";
-import type { Portfolio } from "@/lib/portfolios";
+import { approvalFor, type Portfolio } from "@/lib/portfolios";
+import { ApprovalNotice } from "@/components/ApprovalBox";
 import { NETWORK_LABEL, TEXT_LIMIT, textLength, toPostJpeg, uploadImage, xHasLink, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
 
 /** Networks a quick post can go to. */
@@ -23,7 +24,8 @@ type Props = {
 };
 
 export function QuickCompose({ at: start, workspaceId, accounts, prices, portfolios, portfolio, onClose, onDone }: Props) {
-  const { user } = useAuth();
+  const { user, current } = useAuth();
+  const [approveNow, setApproveNow] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [at, setAt] = useState(localInput(start));
   useEffect(() => setAt(localInput(start)), [start]);
@@ -83,11 +85,13 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
     saveDraft({ text, accountIds: chosen, imageId: image?.id });
     window.location.assign(composeUrl(past ? undefined : when, portfolio?.id, true));
   };
+  const need = approvalFor(current?.approvalRequired, portfolios, picked.map((a) => a.id));
+  const waits = need.needed && !approveNow;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(""); setNeedMoney(false); setBusy(true);
     try {
-      const r = await api<{ post: Post }>(`/social/${workspaceId}/posts`, { body: { text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when.toISOString() } });
+      const r = await api<{ post: Post }>(`/social/${workspaceId}/posts`, { body: { text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when.toISOString(), ...(need.needed && approveNow ? { approveNow: true } : {}) } });
       onDone(r.post);
     } catch (err) {
       setError((err as Error).message);
@@ -149,10 +153,11 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 </p>
               )}
               {hasX && <small className="muted">X charges for every post, so posts to X are paid from your wallet{xHasLink(text) ? ", and cost more with a link" : ""}.</small>}
+              <ApprovalNotice need={need} role={current?.role} approveNow={approveNow} onApproveNow={setApproveNow} />
               {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn primary" disabled={busy || uploading || past || !picked.length || needsImage || !!tooLong || (!text.trim() && !image)}>
-                  {busy ? "Scheduling…" : !picked.length ? "Choose accounts" : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
+                  {busy ? (waits ? "Sending…" : "Scheduling…") : !picked.length ? "Choose accounts" : waits ? "Send for approval" : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
                 </button>
                 <button type="button" className="btn" onClick={more}>More options →</button>
               </div>

@@ -22,6 +22,8 @@ export type User = { id: string; name: string; email: string; emailVerified: boo
 export type Workspace = {
   id: string; name: string; product: string; accountType: AccountType; currency: Currency; currencyLocked: boolean;
   capMinor: number | null; warnPct: number | null; paymentMode: string; creditBalanceMinor: number; contractId: string | null; status: string; role?: string;
+  /** Every post needs approval before it goes out. */
+  approvalRequired?: boolean;
 };
 export type TypePrices = {
   accountType: AccountType; label: string; who: string; currency: Currency;

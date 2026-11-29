@@ -10,15 +10,18 @@ import { canRetry, fmtDayLong, fmtTime, isWaiting, localInput, postCost, saveDra
 import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, textLength, type Post, type Prices } from "@/lib/social";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { postTitle } from "./PostBits";
+import { ApprovalBox } from "@/components/ApprovalBox";
 
 type Props = {
   post: Post; workspaceId: string; canEdit: boolean; prices: Prices | null;
+  /** The person's role in the workspace (approvers approve, editors send posts again). */
+  role?: string;
   onClose: () => void;
   /** The saved post (or null when it was cancelled), and a message to show. */
   onChanged: (p: Post | null, msg: string, undo?: { id: string; at: string }) => void;
 };
 
-export function PostPanel({ post: p, workspaceId, canEdit, prices, onClose, onChanged }: Props) {
+export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose, onChanged }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(p.text);
@@ -71,6 +74,8 @@ export function PostPanel({ post: p, workspaceId, canEdit, prices, onClose, onCh
           </div>
           <button ref={closeRef} className="btn sm" onClick={onClose}>Close <span className="mono" style={{ fontSize: 11 }}>Esc</span></button>
         </div>
+
+        {p.approval && <ApprovalBox post={p} workspaceId={workspaceId} role={role} onChange={(np, msg) => onChanged(np, msg)} />}
 
         {(p.mediaUrls[0] || p.video) && (
           <div className="preview">
