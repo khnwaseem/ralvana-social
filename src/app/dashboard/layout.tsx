@@ -18,29 +18,130 @@ import { hasAi, useAiView } from "@/components/AiCaption";
 import { useAccounts } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
 import { useSupportUnread } from "@/components/SupportChat";
+import { NAV_REVEAL } from "@/lib/onboarding";
 
-const NAV = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/dashboard/calendar", label: "Calendar" },
-  { href: "/dashboard/compose", label: "Compose" },
-  { href: "/dashboard/library", label: "Media library" },
-  { href: "/dashboard/queue", label: "Queue" },
-  { href: "/dashboard/feeds", label: "Feeds" },
-  { href: "/dashboard/saved", label: "Captions & hashtags" },
-  { href: "/dashboard/evergreen", label: "Evergreen" },
-  { href: "/dashboard/inbox", label: "Inbox" },
-  { href: "/dashboard/approvals", label: "Approvals" },
-  { href: "/dashboard/analytics", label: "Analytics" },
-  { href: "/dashboard/links", label: "Links" },
-  { href: "/dashboard/reports", label: "Reports" },
-  { href: "/dashboard/reviews", label: "Reviews" },
-  { href: "/dashboard/ai", label: "AI helper" },
-  { href: "/dashboard/portfolios", label: "Portfolios" },
-  { href: "/dashboard/alerts", label: "Alerts" },
-  { href: "/dashboard/billing", label: "Usage & billing" },
-  { href: "/dashboard/settings", label: "Settings" },
-  { href: "/dashboard/guide", label: "Video guide" },
+type Item = { href: string; label: string };
+type Group = { label: string; icon: string; items: Item[] };
+type Entry = (Item & { icon: string }) | Group;
+const I = {
+  home: "M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5",
+  create: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  plan: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4",
+  engage: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  results: "M4 20V10M10 20V4M16 20v-8M22 20H2",
+  clients: "M3 7h18v13H3zM8 7V4h8v3M3 12h18",
+  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM10 8l6 4-6 4z",
+};
+// The menu, grouped by what people do (as in the admin panel): single links, and parent groups that
+// open and close. Items this person can't use are dropped; a group with one item left becomes a plain
+// link, and a group with none hides.
+const NAV: Entry[] = [
+  { href: "/dashboard", label: "Home", icon: I.home },
+  { label: "Create", icon: I.create, items: [
+    { href: "/dashboard/compose", label: "Compose" },
+    { href: "/dashboard/compose/bulk", label: "Bulk upload" },
+    { href: "/dashboard/saved", label: "Captions & hashtags" },
+    { href: "/dashboard/library", label: "Media library" },
+    { href: "/dashboard/ai", label: "AI helper" },
+  ] },
+  { label: "Plan", icon: I.plan, items: [
+    { href: "/dashboard/calendar", label: "Calendar" },
+    { href: "/dashboard/queue", label: "Queue" },
+    { href: "/dashboard/approvals", label: "Approvals" },
+    { href: "/dashboard/evergreen", label: "Evergreen" },
+    { href: "/dashboard/feeds", label: "Feeds" },
+  ] },
+  { label: "Engage", icon: I.engage, items: [
+    { href: "/dashboard/inbox", label: "Inbox" },
+    { href: "/dashboard/reviews", label: "Reviews" },
+    { href: "/dashboard/alerts", label: "Alerts" },
+  ] },
+  { label: "Results", icon: I.results, items: [
+    { href: "/dashboard/analytics", label: "Analytics" },
+    { href: "/dashboard/reports", label: "Reports" },
+    { href: "/dashboard/links", label: "Links" },
+  ] },
+  { href: "/dashboard/portfolios", label: "Portfolios", icon: I.clients },
+  { label: "Account", icon: I.account, items: [
+    { href: "/dashboard/billing", label: "Usage & billing" },
+    { href: "/dashboard/settings", label: "Settings" },
+  ] },
+  { href: "/dashboard/guide", label: "Video guide", icon: I.help },
 ];
+const isGroup = (e: Entry): e is Group => "items" in e;
+const OPEN_KEY = "ralvana-social-nav";
+// Open the first time, before someone opens or closes a group themselves.
+const OPEN_FIRST = ["Create", "Plan"];
+const tourKey = (href: string) => href.split("/").slice(2).join("-") || "home";
+const Icon = ({ d }: { d: string }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+
+/** The menu item that matches the page best: Home only exactly, others by path segment, longest wins. */
+function activeHref(path: string, hrefs: string[]) {
+  let best = "";
+  for (const h of hrefs) {
+    const hit = h === "/dashboard" ? path === h : path === h || path.startsWith(h + "/");
+    if (hit && h.length > best.length) best = h;
+  }
+  return best;
+}
+
+function SideNav({ path, show, counts }: { path: string; show: (href: string) => boolean; counts: Record<string, number> }) {
+  const entries = NAV.map((e) => (isGroup(e) ? { ...e, items: e.items.filter((i) => show(i.href)) } : e))
+    .filter((e) => (isGroup(e) ? e.items.length > 0 : show(e.href)));
+  const current = activeHref(path, entries.flatMap((e) => (isGroup(e) ? e.items : [e])).map((i) => i.href));
+  const groupOf = (href: string) => entries.find((e) => isGroup(e) && e.items.some((i) => i.href === href))?.label;
+  const currentGroup = groupOf(current);
+
+  const [open, setOpen] = useState<string[]>(OPEN_FIRST);
+  useEffect(() => {
+    let saved: unknown = null;
+    try { const raw = localStorage.getItem(OPEN_KEY); saved = raw === null ? null : JSON.parse(raw); } catch { /* private mode */ }
+    if (Array.isArray(saved)) setOpen(saved);
+  }, []);
+  // The group holding the page you are on always opens, also after a link from inside a page.
+  useEffect(() => { if (currentGroup) setOpen((o) => (o.includes(currentGroup) ? o : [...o, currentGroup])); }, [currentGroup]);
+  const save = (next: string[]) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* ignore */ } return next; };
+  const toggle = (label: string) => setOpen((o) => save(o.includes(label) ? o.filter((x) => x !== label) : [...o, label]));
+  // The tour lights up menu items, so it opens the group an item sits in (without remembering it).
+  useEffect(() => {
+    const reveal = (ev: Event) => {
+      const key = (ev as CustomEvent<string>).detail;
+      const g = entries.find((e) => isGroup(e) && e.items.some((i) => tourKey(i.href) === key));
+      if (g) setOpen((o) => (o.includes(g.label) ? o : [...o, g.label]));
+    };
+    window.addEventListener(NAV_REVEAL, reveal);
+    return () => window.removeEventListener(NAV_REVEAL, reveal);
+  });
+
+  const count = (n: number, what: string) => n > 0 && <span className="count" aria-label={`${n} ${what}`}>{n > 99 ? "99+" : n}</span>;
+  const link = (i: Item & { icon?: string }, kid = false) => (
+    <Link key={i.href} href={i.href} className={kid ? "kid" : undefined} data-tour={tourKey(i.href)} aria-current={current === i.href ? "page" : undefined}>
+      {!kid && i.icon && <Icon d={i.icon} />}{i.label}
+      {count(counts[i.href] ?? 0, i.href.endsWith("/inbox") ? "to answer" : "unread")}
+    </Link>
+  );
+  return (
+    <nav aria-label="Dashboard">
+      {entries.map((e) => {
+        if (!isGroup(e)) return link(e);
+        if (e.items.length === 1) return link({ ...e.items[0], icon: e.icon });
+        const isOpen = open.includes(e.label);
+        const id = `nav-${e.label.toLowerCase()}`;
+        // A closed group still shows how many things inside it are waiting.
+        const waiting = e.items.reduce((n, i) => n + (counts[i.href] ?? 0), 0);
+        return (
+          <div key={e.label} className={`nav-group${isOpen ? " open" : ""}${currentGroup === e.label ? " has-on" : ""}`}>
+            <button type="button" className="nav-parent" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(e.label)}>
+              <Icon d={e.icon} /><span>{e.label}</span>{!isOpen && count(waiting, "waiting")}<i aria-hidden="true" />
+            </button>
+            <div className="nav-kids" id={id} hidden={!isOpen}>{e.items.map((i) => link(i, true))}</div>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -73,6 +174,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
 
+  const role = current?.role ?? "";
+  // Who sees what: AI helper while switched on, Reviews once a location is connected, Usage & billing
+  // for owners, admins and editors, Approvals where posts can need approval.
+  const show = (href: string) =>
+    href === "/dashboard/ai" ? aiHelper
+    : href === "/dashboard/reviews" ? reviews || path === href
+    : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
+    : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal"
+    : true;
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
   return (
     <PortfolioProvider workspaceId={current?.id}>
@@ -95,13 +205,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
         <div id="dash-menu" className="side-menu">
         {current && <PortfolioSwitch />}
-        <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/ai" || aiHelper).filter((n) => n.href !== "/dashboard/reviews" || reviews || path === n.href).filter((n) => n.href !== "/dashboard/billing" || ["owner", "admin", "editor"].includes(current?.role ?? "")).filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
-          <Link key={n.href} href={n.href} data-tour={n.href.split("/")[2] ?? "home"} aria-current={path === n.href ? "page" : undefined}>
-            {n.label}
-            {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}
-            {n.href === "/dashboard/inbox" && inboxOpen > 0 && <span className="count" aria-label={`${inboxOpen} to answer`}>{inboxOpen > 99 ? "99+" : inboxOpen}</span>}
-          </Link>
-        ))}</nav>
+        <SideNav path={path} show={show} counts={{ "/dashboard/alerts": unread, "/dashboard/inbox": inboxOpen }} />
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
           <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
           <div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={signOut}>Sign out</button></div>
