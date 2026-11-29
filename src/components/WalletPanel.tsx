@@ -11,6 +11,7 @@ import { fromMajor, money, type Currency } from "@/lib/money";
 import { PAYMENT_STATUS, checkout, type Invoice, type Order, type PaymentOptions } from "@/lib/razorpay";
 import { InlineMsg } from "@/components/InlineMsg";
 import { RECHARGE_EVENT, WALLET_PAID_EVENT } from "@/lib/wallet";
+import { COMPANY_URL } from "@/lib/site";
 
 type Props = { workspaceId: string; currency: Currency; manager: boolean; onPaid?: () => void; footer?: React.ReactNode };
 
@@ -154,7 +155,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
           </form>
           {w && <small className={amount && !customOk ? "error" : "muted"} style={{ marginTop: -4 }}>{amount && !customOk ? `Enter an amount from ${money(w.min, cur)} to ${money(w.max, cur)}.` : `You can add from ${money(w.min, cur)} to ${money(w.max, cur)} at a time.`}</small>}
           <InlineMsg msg={msg} />
-          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge to this wallet, here or on ralvana.com, is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>.</p>
+          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge to this wallet, here or on ralvana.com, is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>. Unused money can be refunded on request: see <a className="link" href={`${COMPANY_URL}/refunds`}>refunds</a>.</p>
         </div>
       )}
 
