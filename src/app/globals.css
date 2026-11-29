@@ -382,3 +382,16 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
 .facts > li { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; }
 .facts > li:last-child { border-bottom: 0; }
 .facts > li::before { content: "→"; font-family: var(--mono); color: var(--blue); }
+
+/* AI caption (components/AiCaption.tsx) */
+.ai-open { align-self: flex-start; gap: 6px; }
+.ai-open svg { color: var(--blue); }
+.ai-box { border: 2px solid var(--rule); background: var(--paper); box-shadow: var(--shadow-sm); padding: 14px; gap: 12px; }
+.ai-box .label svg { color: var(--blue); }
+.ai-box .field textarea { min-height: 64px; }
+.ai-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.ai-result { border: 2px solid var(--rule); background: var(--soft); padding: 10px 12px; }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.ai-grid > label:last-child { grid-column: 1 / -1; }

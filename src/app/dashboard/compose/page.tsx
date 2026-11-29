@@ -17,12 +17,13 @@ import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
+import { AiCaption } from "@/components/AiCaption";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
-  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Post, type Privacy, type TikTokOptions, type XPrice,
+  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
@@ -75,6 +76,8 @@ export default function Compose() {
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
+  // A different text for some networks (from the AI's per-network versions), { network: text }.
+  const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [when, setWhen] = useState<"now" | "later">("now");
@@ -182,7 +185,7 @@ export default function Compose() {
   const badXVideo = hasX && !!video && !xVideo(video.name);
   const bigXVideo = hasX && !!video && video.bytes > X_VIDEO_MAX;
   const longXVideo = hasX && !!video && video.seconds > 140;
-  const xLink = hasX && xHasLink(text);
+  const xLink = hasX && xHasLink(texts.x ?? text);
   // X posts come out of the wallet (Enterprise: the contract), so without one they can't be made.
   const xNoWallet = hasX && !!xPrice && !xPrice.wallet;
   const xCost = hasX && xPrice ? (() => {
@@ -216,7 +219,11 @@ export default function Compose() {
   const needsBoard = pins.some((a) => !pinBoard(a.id));
   const badPinVideo = hasPin && !!video && !pinterestVideo(video.name);
   const badLink = !!pinLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(pinLink.trim());
-  const tooLong = picked.find((a) => textLength(text, a.network) > LIMIT[a.network]);
+  const pickedNets = [...new Set(picked.map((a) => a.network))];
+  // Own texts only count for networks still ticked.
+  const ownTexts = Object.fromEntries(Object.entries(texts).filter(([n, t]) => pickedNets.includes(n as Network) && t?.trim())) as Partial<Record<Network, string>>;
+  const textOn = (n: Network) => ownTexts[n] ?? text;
+  const tooLong = picked.find((a) => textLength(textOn(a.network), a.network) > LIMIT[a.network]);
   const looksShort = !!video && video.width > 0 && video.height >= video.width && video.seconds > 0 && video.seconds <= 180;
   const uploadingVideo = progress !== null;
   // What the video adds to the bill: priced by its size, on each account it goes to (lib/video.ts).
@@ -265,7 +272,7 @@ export default function Compose() {
     setError(""); setNeedMoney(false); setBusy(true);
     try {
       const body = {
-        text, mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
+        text, ...(Object.keys(ownTexts).length ? { texts: ownTexts } : {}), mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
         ...(video ? { videoId: video.id, ...(hasYT ? { youtube: { title: title.trim(), privacy, madeForKids: kids, short } } : {}) } : {}),
         ...(hasPin ? {
           pinterest: {
@@ -300,7 +307,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -450,10 +457,24 @@ export default function Compose() {
           <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{textLength(text, hasX ? "x" : hasBS ? "bluesky" : undefined).toLocaleString()} characters{hasX ? " as X counts them (a link is 23)" : ""}{(() => {
-              const tight = picked.reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
+              const tight = picked.filter((a) => !ownTexts[a.network]).reduce<null | { n: string; max: number }>((m, a) => (LIMIT[a.network] < (m?.max ?? Infinity) ? { n: NETWORK_LABEL[a.network], max: LIMIT[a.network] } : m), null);
               return tight && tight.max < 10000 ? ` · ${tight.n} allows ${tight.max.toLocaleString()}` : "";
             })()}</small>
           </label>
+
+          <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
+
+          {pickedNets.filter((n) => texts[n] !== undefined).map((n) => {
+            const t = texts[n] ?? "";
+            const over = textLength(t, n) > LIMIT[n];
+            return (
+              <label key={n} className="field own-text">
+                <span className="row between"><span>Text for {NETWORK_LABEL[n]} only</span><button type="button" className="btn sm" onClick={() => setTexts(({ [n]: _drop, ...rest }) => rest)}>Use the main text</button></span>
+                <textarea rows={3} value={t} onChange={(e) => setTexts((x) => ({ ...x, [n]: e.target.value }))} />
+                <small className={over ? "error" : undefined}>{textLength(t, n).toLocaleString()} / {LIMIT[n].toLocaleString()}{n === "x" ? " as X counts them" : ""}{over ? `. Too long for ${NETWORK_LABEL[n]}.` : ""}</small>
+              </label>
+            );
+          })}
 
           <div className="stack" style={{ gap: 8 }}>
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
@@ -537,7 +558,7 @@ export default function Compose() {
             {video && hasYT && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
             {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
             {hasTT && !video && tt.title && <p><b>{tt.title}</b></p>}
-            <p>{text || <span className="muted">{video ? "Your description appears here." : "Your text appears here."}</span>}</p>
+            <p style={{ whiteSpace: "pre-wrap" }}>{(first ? textOn(first.network) : text) || <span className="muted">{video ? "Your description appears here." : "Your text appears here."}</span>}</p>
           </div>
         </aside>
       </form>
