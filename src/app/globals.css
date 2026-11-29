@@ -677,6 +677,20 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .linkish { border: 0; background: none; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; }
 
 
+/* tracked links */
+.track-price { display: flex; flex-direction: column; gap: 4px; border: 2px solid var(--rule); border-left: 5px solid var(--blue); background: var(--blue-soft); padding: 10px 12px; font-size: 14px; }
+.track-price .muted { font-size: 13px; }
+.track-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.track-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1.5px solid var(--rule); padding: 6px 10px; background: var(--paper); }
+.track-list .mono { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chart .teal-bar { fill: var(--teal); }
+.chart .teal-bar:hover { fill: var(--teal-ink); }
+.share-row { display: grid; gap: 4px; }
+.share-bar { display: block; height: 8px; background: var(--soft); border: 1.5px solid var(--rule); }
+.share-bar span { display: block; height: 100%; background: var(--teal); }
+.link-top { border-top: 1.5px solid var(--rule); padding-top: 8px; gap: 12px; flex-wrap: nowrap; }
+.link-top .mono { overflow-wrap: anywhere; }
+.ink { color: var(--ink); }
 /* Feeds (RSS auto-post) */
 .feed-head { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
 .feed-head h2 { font-size: 22px; }
