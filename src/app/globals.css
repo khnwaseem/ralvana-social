@@ -395,3 +395,28 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
 .ai-result { border: 2px solid var(--rule); background: var(--soft); padding: 10px 12px; }
 .seg button:disabled { opacity: .45; cursor: not-allowed; }
 .ai-grid > label:last-child { grid-column: 1 / -1; }
+/* ---------- Approvals ---------- */
+.chip.s-pending_approval, .tg-post.s-pending_approval { background: repeating-linear-gradient(135deg, var(--amber-soft) 0 8px, var(--paper) 8px 12px); border-style: dashed; }
+.chip.s-changes_requested, .tg-post.s-changes_requested { background: var(--amber-soft); border-style: dashed; border-left: 5px solid var(--danger); }
+.cal-legend i.s-pending_approval { background: repeating-linear-gradient(135deg, var(--amber-soft) 0 4px, var(--paper) 4px 6px); border-style: dashed; }
+.dot.s-pending_approval { background: var(--amber); } .dot.s-changes_requested { background: var(--danger); }
+.appr { border: 2px solid var(--rule); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--soft); }
+.appr.compact { padding: 10px 12px; gap: 8px; font-size: 14px; }
+.appr-wait { background: var(--amber-soft); border-style: dashed; }
+.appr-late { background: var(--amber-soft); border-left: 6px solid var(--amber); }
+.appr-back { background: var(--amber-soft); border-left: 6px solid var(--danger); }
+.appr-ok { background: var(--teal-soft); }
+.appr-head { margin: 0; }
+.appr-comment { margin: 0; padding: 8px 12px; border-left: 3px solid var(--rule); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
+.appr-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.appr-history q { display: block; margin-top: 2px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.appr-history q::before, .appr-history q::after { content: ""; }
+.appr details summary { cursor: pointer; font-size: 13px; }
+.appr textarea, .review-post textarea { width: 100%; min-height: 64px; resize: vertical; }
+.appr.compact textarea { min-height: 44px; }
+.switch-row { display: flex; gap: 12px; align-items: flex-start; }
+.switch-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--blue); flex: none; }
+.review-shell { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+.review-post { border: 2px solid var(--rule); box-shadow: var(--shadow-sm); background: var(--paper); padding: 16px; display: grid; grid-template-columns: 120px 1fr; gap: 16px; }
+.review-post .media { width: 120px; height: 120px; object-fit: cover; border: 2px solid var(--rule); }
+@media (max-width: 560px) { .review-post { grid-template-columns: 1fr; } .review-post .media { width: 100%; height: auto; max-height: 320px; } .review-post .media.ph { display: none; } }

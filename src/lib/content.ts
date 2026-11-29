@@ -23,6 +23,7 @@ export function faqs(f: PriceFacts | null): (Faq & { top?: boolean })[] {
     { top: true, q: "Is my account safe?", a: "You sign in on each network's own page. Ralvana never sees or stores your social passwords, and you can disconnect an account anytime." },
     { q: "Can I manage social accounts for clients?", a: "Yes. Put each client's accounts in a portfolio, then switch between clients from the sidebar. The calendar, queue and analytics show only that client's posts." },
     { q: "Can my team work with me?", a: "Yes. Invite people by email as admins, editors, approvers or viewers. Everyone signs in with their own Ralvana account." },
+    { q: "Can posts be approved before they go out?", a: "Yes, on Business and Enterprise. Turn on approvals for the whole workspace or for one client's portfolio. Posts then wait until an owner, admin or approver approves them, or the client does through a review link that needs no account. Nothing is published or charged before that, and a post whose time passes while it waits is held, never sent unapproved." },
     { q: "Where do I sign in?", a: `One Ralvana account works for every Ralvana product. You sign in at ${COMPANY_URL.replace("https://", "")}, and it takes you back to your dashboard.` },
     { q: "How do I delete my data?", a: `Disconnect an account in Settings to stop posting to it, or ask us to delete your data at ${COMPANY_URL.replace("https://", "")}/data-deletion.` },
   ];
@@ -96,7 +97,20 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Roles", "Owner, admin, editor, approver and viewer."],
       ["Invite by email", "Send an invite from Settings. People join with their own Ralvana account."],
       ["One account for everything", "The same Ralvana sign-in works for every Ralvana product."],
-      ["Clear ownership", "Owners and admins manage accounts, the team and the wallet; editors write and schedule."],
+      ["Clear ownership", "Owners and admins manage accounts, the team and the wallet; editors write and schedule; approvers sign off."],
+    ],
+  },
+  {
+    slug: "approvals", name: "Post approvals", kicker: "Sign off", title: "Nothing goes out", titleAccent: "unapproved",
+    description: "Post approvals for teams and agencies: editors send posts for review, approvers or clients approve or ask for changes, and nothing is published until approved.",
+    lead: "Editors write, approvers sign off. Turn it on for the whole workspace or for one client, and nothing is published until someone says yes.",
+    points: [
+      ["For the workspace or one client", "Ask for approval on every post, or only on a client's portfolio."],
+      ["Approve or ask for changes", "Approvers approve in one click, or send a post back with a comment the author sees."],
+      ["Client review link", "Share a link so a client can approve their posts without a Ralvana account. Turn it off anytime."],
+      ["Never sent unapproved", "If a post's time comes before anyone approves it, Ralvana holds it and tells the approvers and the author."],
+      ["Alerts and history", "Approvers get an email and an alert in the app, and every post keeps who approved it and what they said."],
+      ["Approvers are free", "Approvers don't take a paid seat, and nothing is charged until a post goes out."],
     ],
   },
   {
@@ -126,7 +140,6 @@ export const featureBySlug = (slug: string) => FEATURE_PAGES.find((f) => f.slug 
 
 /** In progress. Shown as "on the way" so nothing on the site promises what isn't built yet. */
 export const COMING: [string, string][] = [
-  ["Post approvals", "Editors send posts for review, and nothing goes out until an approver says yes."],
   ["AI captions and hashtags", "Draft, rewrite and translate captions."],
   ["Best-time suggestions", "A suggested time for each network, from when your audience is active."],
   ["Client reports", "Share a PDF or CSV report with a client."],

@@ -74,7 +74,20 @@ export type Board = { id: string; name: string; privacy: string; pinCount: numbe
 export type PinterestOptions = { title: string; link: string; altText: string; boards: Record<string, { id: string; name: string }> };
 export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
-export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled";
+/** pending_approval and changes_requested: the post needs approval first and won't go out until it has it. */
+export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested";
+export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue";
+/** A post that needed approval: where it stands and who said what. via "client": through a portfolio's review link. */
+export type Approval = {
+  state: "pending" | "approved" | "changes_requested";
+  /** It was "post now": it goes out as soon as it's approved. */
+  asap: boolean;
+  requestedAt: string; requestedByName: string; decidedAt: string | null; decidedByName: string; via: "team" | "client" | "";
+  comment: string;
+  /** Its time came while it waited, so it's held. */
+  overdue: boolean;
+  history: { action: ApprovalAction; byName: string; via: "team" | "client" | "system"; comment: string; at: string }[];
+};
 export type Target = {
   accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null;
   /** This post was one of the account's free posts. */
@@ -93,6 +106,7 @@ export type Post = {
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
+  approval?: Approval | null;
 };
 
 export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X" };
@@ -124,9 +138,30 @@ export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "userna
 /** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
   a.network === "facebook" ? "Facebook Page" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
-export const STATUS_LABEL: Record<PostStatus, string> = { scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled" };
-export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "" };
+export const STATUS_LABEL: Record<PostStatus, string> = {
+  scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
+  pending_approval: "Needs approval", changes_requested: "Changes requested",
+};
+export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber" };
 export const canPost = (role?: string) => role === "owner" || role === "admin" || role === "editor";
+/** Owners, admins and approvers approve posts or send them back. */
+export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";
+export const canManage = (role?: string) => role === "owner" || role === "admin";
+/** Waiting for approval, or sent back to its author. */
+export const isUnapproved = (p: Pick<Post, "status">) => p.status === "pending_approval" || p.status === "changes_requested";
+
+/** Approve a post (it goes out at its time, or now if that has passed or a new time). */
+export const approvePost = async (workspaceId: string, postId: string, body: { comment?: string; scheduledAt?: string } = {}) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/approve`, { body })).post;
+/** Send a post back to its author with what should change. */
+export const requestChanges = async (workspaceId: string, postId: string, comment: string) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/request-changes`, { body: { comment } })).post;
+/** Send a post that had changes requested for approval again. */
+export const resubmitPost = async (workspaceId: string, postId: string, comment = "") =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/submit`, { body: { comment } })).post;
+/** Every post in the workspace needs approval (owners and admins; Business and Enterprise). */
+export const setWorkspaceApproval = async (workspaceId: string, required: boolean) =>
+  api<{ approvalRequired: boolean }>(`/social/${workspaceId}/approvals`, { method: "PUT", body: { required } });
 
 /** A full-page link: the API sends the person to Facebook and back to Settings. */
 export const connectFacebookUrl = (workspaceId: string) => `${API_BASE}/social/connect/facebook?workspaceId=${encodeURIComponent(workspaceId)}`;

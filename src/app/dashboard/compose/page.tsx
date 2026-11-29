@@ -12,7 +12,8 @@ import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
-import { usePortfolios } from "@/lib/portfolios";
+import { approvalFor, usePortfolios } from "@/lib/portfolios";
+import { ApprovalNotice } from "@/components/ApprovalBox";
 import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
@@ -52,6 +53,7 @@ export default function Compose() {
   const [chosen, setChosen] = useState<string[]>([]);
   const { portfolios, selected: pf } = usePortfolios();
   const [pfNote, setPfNote] = useState("");
+  const [approveNow, setApproveNow] = useState(false);
   // Start with a portfolio's accounts ticked: the one in the link (?portfolio=, from Portfolios), else the one chosen in the sidebar.
   const [prefilled, setPrefilled] = useState(false);
   useEffect(() => {
@@ -169,6 +171,9 @@ export default function Compose() {
   const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
+  // Needs approval (the workspace, or a portfolio of a chosen account, asks for it): it waits for an approver.
+  const need = approvalFor(w.approvalRequired, portfolios, picked.map((a) => a.id));
+  const waits = need.needed && !approveNow;
   const hasYT = picked.some((a) => a.network === "youtube");
   const pins = picked.filter((a) => a.network === "pinterest");
   const hasPin = pins.length > 0;
@@ -283,8 +288,10 @@ export default function Compose() {
         ...(hasBS && bsAlt.trim() && (image || video) ? { bluesky: { altText: bsAlt.trim() } } : {}),
         ...(hasX && xAlt.trim() && image && !video ? { x: { altText: xAlt.trim() } } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
+        ...(need.needed && approveNow ? { approveNow: true } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
+      if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
       setDone(r.post);
       if (r.post.status === "scheduled" && when === "later") router.push("/dashboard/queue?scheduled=1");
     } catch (e) {
@@ -541,10 +548,11 @@ export default function Compose() {
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
           {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
+          <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
             <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
-              {busy ? (when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
+              {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
         </div>

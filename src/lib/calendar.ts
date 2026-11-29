@@ -43,8 +43,9 @@ export function titleFor(view: View, anchor: Date) {
 /** "2026-11-28T18:30" for <input type="datetime-local">, in the browser's time zone. */
 export const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-/** A post that hasn't started going out can be moved, edited or cancelled. */
-export const isWaiting = (p: Post) => p.status === "scheduled" && p.targets.every((t) => t.status === "scheduled" && t.progress == null && !t.stage);
+/** A post that hasn't started going out (or still waits for approval) can be moved, edited or cancelled. */
+export const isWaiting = (p: Post) =>
+  p.status === "pending_approval" || p.status === "changes_requested" || (p.status === "scheduled" && p.targets.every((t) => t.status === "scheduled" && t.progress == null && !t.stage));
 export const canRetry = (p: Post) => (p.status === "failed" || p.status === "partial") && p.targets.some((t) => t.status === "failed") && !p.video?.deleted;
 /** The first problem worth showing on a post (a failed account, or a temporary error while retrying). */
 export const problemOf = (p: Post) => p.targets.find((t) => t.status === "failed")?.error || p.targets.find((t) => t.status === "scheduled" && t.error)?.error || "";
