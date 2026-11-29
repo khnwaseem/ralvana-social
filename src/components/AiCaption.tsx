@@ -11,7 +11,7 @@ import { money, type Currency } from "@/lib/money";
 import { NETWORK_LABEL, type Network } from "@/lib/social";
 
 type Model = { id: string; label: string; provider: string; note: string; credits: number };
-export type AiView = { ready: boolean; defaultModel: string; tasks?: Record<string, string>; repurpose?: Record<string, string>; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
+export type AiView = { ready: boolean; defaultModel: string; tasks?: Record<string, string>; repurpose?: Record<string, string>; imageSizes?: Record<string, string>; imageStyles?: string[]; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
 type Quote = { credits: number; addMinor: number; currency: string; allowed: boolean; captions: number };
 export type AiResult = { network: Network | null; text: string; length: number; limit: number; trimmed: boolean };
 

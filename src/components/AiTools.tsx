@@ -9,6 +9,7 @@ import { api, ApiError } from "@/lib/api";
 import { money, type Currency } from "@/lib/money";
 import { NETWORK_LABEL, type Network } from "@/lib/social";
 import { Spark, hasAi, useAiView, type AiView } from "@/components/AiCaption";
+import { mediaPreview } from "@/lib/calendar";
 
 type Quote = { credits: number; addMinor: number; currency: string; allowed: boolean };
 type Paid = { credits: number; chargedMinor: number; currency: string };
@@ -229,6 +230,29 @@ export function AiAltButton({ workspaceId, mediaId, network, postText, onUse }: 
       <RunRow t={t} ready hint="" label="Describe the image" busyLabel="Looking…" onRun={async () => { const r = await t.run(); if (r) { onUse(r.altText); setOpen(false); } }} />
       <button type="button" className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(false)}>Cancel</button>
     </div>
+  );
+}
+
+/** "Create with AI": an image made from a description, saved to the workspace like an upload. */
+export function AiImageButton({ workspaceId, postText, onUse }: { workspaceId: string; postText: string; onUse: (img: { id: string; preview: string }) => void }) {
+  const view = useAiView(workspaceId);
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [size, setSize] = useState("square");
+  const [style, setStyle] = useState("");
+  const t = useAiTask<{ mediaId: string; url: string }>(workspaceId, "image", { prompt, size, ...(style ? { style } : {}) }, open && !!prompt.trim());
+  if (!hasAi(view, "image")) return null;
+  if (!open) return <button type="button" className="btn ai-open" style={{ alignSelf: "flex-start" }} onClick={() => { setPrompt((p) => p || postText.slice(0, 300)); setOpen(true); }}><Spark /> Create with AI</button>;
+  return (
+    <Box title="Create an image with AI" onClose={() => setOpen(false)}>
+      <label className="field">Describe the image<textarea className="input" rows={3} value={prompt} maxLength={2000} onChange={(e) => setPrompt(e.target.value)} placeholder="A tray of colourful Diwali sweets on a brass plate, warm evening light" /></label>
+      <div className="ai-grid">
+        <label className="field">Shape<select className="input" value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(view?.imageSizes ?? { square: "Square (1:1)" }).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="field">Style<select className="input" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">Any</option>{(view?.imageStyles ?? []).map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></label>
+      </div>
+      <small className="muted">Check the image before you post it. AI images can get details, hands and any text wrong.</small>
+      <RunRow t={t} ready={!!prompt.trim()} hint="Describe the image first." label="Create the image" busyLabel="Creating… (up to a minute)" onRun={async () => { const r = await t.run(); if (r) { onUse({ id: r.mediaId, preview: mediaPreview(r.mediaId) }); setOpen(false); } }} />
+    </Box>
   );
 }
 
