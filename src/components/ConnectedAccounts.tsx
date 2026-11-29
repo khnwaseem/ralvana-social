@@ -18,7 +18,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { type Currency, money } from "@/lib/money";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectMastodonUrl, connectPinterestUrl, connectTumblrUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectMastodonUrl, connectPinterestUrl, connectTumblrUrl, connectSnapchatUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
 import { InlineMsg, type Msg } from "@/components/InlineMsg";
 import { GbpPicker } from "@/components/GbpPicker";
 import { TelegramConnect } from "@/components/TelegramConnect";
@@ -27,7 +27,7 @@ import { TelegramConnect } from "@/components/TelegramConnect";
 const connectable = (a: Available | null | undefined) => [
   ...(a?.meta !== false ? ["facebook", "instagram"] : []), ...(a?.linkedin ? ["linkedin"] : []), ...(a?.youtube ? ["youtube"] : []),
   ...(a?.pinterest ? ["pinterest"] : []), ...(a?.tiktok ? ["tiktok"] : []), ...(a?.bluesky ? ["bluesky"] : []), ...(a?.x ? ["x"] : []), ...(a?.threads ? ["threads"] : []), ...(a?.gbp ? ["gbp"] : []),
-  ...(a?.telegram ? ["telegram"] : []), ...(a?.mastodon ? ["mastodon"] : []), ...(a?.tumblr ? ["tumblr"] : []),
+  ...(a?.telegram ? ["telegram"] : []), ...(a?.mastodon ? ["mastodon"] : []), ...(a?.tumblr ? ["tumblr"] : []), ...(a?.snapchat ? ["snapchat"] : []),
 ];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 /** LinkedIn connections without auto-renewal: due within 7 days (or past). */
@@ -47,6 +47,10 @@ function Result() {
   if (p.get("network") === "tumblr") {
     if (c === "ok") return <p className="notice ok" role="status">Connected {p.get("account") ?? "your Tumblr blog"} on Tumblr. Every blog you run connects; disconnect any you don&apos;t want to post to.</p>;
     if (c === "cancelled") return <p className="notice" role="status">Tumblr connection cancelled. Nothing was changed.</p>;
+  }
+  if (p.get("network") === "snapchat") {
+    if (c === "ok") return <p className="notice ok" role="status">Connected the Snapchat Public Profile {p.get("account") ?? ""}. Snapchat posts need an image or a video. To add another profile, sign out of Snapchat in this browser and connect again.</p>;
+    if (c === "cancelled") return <p className="notice" role="status">Snapchat connection cancelled. Nothing was changed.</p>;
   }
   if (p.get("network") === "threads") {
     if (c === "ok") return <p className="notice ok" role="status">Connected the Threads account {p.get("account") ?? ""}. You can answer and hide replies to its posts from the Queue. To add another account, sign out of Threads in this browser and connect again.</p>;
@@ -170,6 +174,7 @@ export function ConnectedAccounts() {
             {available?.telegram && <button className="btn" disabled title="Confirm your email first">Connect Telegram</button>}
             {available?.mastodon && <button className="btn" disabled title="Confirm your email first">Connect Mastodon</button>}
             {available?.tumblr && <button className="btn" disabled title="Confirm your email first">Connect Tumblr</button>}
+            {available?.snapchat && <button className="btn" disabled title="Confirm your email first">Connect Snapchat</button>}
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirm your email address to connect accounts. The link is in your inbox; you can resend it from the bar at the top.</p>
         </div>
@@ -206,6 +211,7 @@ export function ConnectedAccounts() {
           {available?.tumblr
             ? <a className="btn" href={connectTumblrUrl(w.id)}>{accounts?.some((a) => a.network === "tumblr") ? "Connect more Tumblr blogs" : "Connect Tumblr"}</a>
             : <button className="btn" disabled title="Coming soon">Tumblr</button>}
+          {available?.snapchat && <a className="btn" href={connectSnapchatUrl(w.id)}>{accounts?.some((a) => a.network === "snapchat") ? "Connect another Snapchat profile" : "Connect Snapchat"}</a>}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Only owners, admins and editors can connect accounts.</p>}
       {allowed && verified && available?.bluesky && bsky && (

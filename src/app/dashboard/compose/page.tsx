@@ -26,7 +26,7 @@ import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { WalletNudge } from "@/components/WalletBanner";
 import { GbpSettings, GBP_START, gbpBody, gbpProblem } from "@/components/GbpSettings";
-import { MastodonSettings, TelegramSettings, TumblrSettings, tumblrTags } from "@/components/MoreNetworkSettings";
+import { MastodonSettings, SnapchatSettings, TelegramSettings, TumblrSettings, tumblrTags } from "@/components/MoreNetworkSettings";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
@@ -39,7 +39,7 @@ import { money, type Currency } from "@/lib/money";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
-  MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
+  MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, SNAPCHAT_VIDEO_MAX, snapchatTextProblem, type SnapchatOptions, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
 
 type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
@@ -57,6 +57,8 @@ const threadsVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 const telegramVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 const mastodonVideo = (name: string) => /\.(mp4|m4v|mov|webm)$/i.test(name);
 const tumblrVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
+/** Snapchat takes MP4 videos only. */
+const snapchatVideo = (name: string) => /\.(mp4|m4v)$/i.test(name);
 const TT_START: TikTokOptions = { mode: "direct", title: "", privacy: {}, allowComment: false, allowDuet: false, allowStitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
@@ -140,6 +142,7 @@ export default function Compose() {
   const [ma, setMa] = useState<MastodonOptions>({});
   const [tu, setTu] = useState<TumblrOptions>({});
   const [tuTags, setTuTags] = useState("");
+  const [sc, setSc] = useState<SnapchatOptions>({});
   // What each platform costs this workspace, live from the price book (shown under the accounts).
   const { prices } = usePrices(w.id);
   // X: what a post costs here (read once an X account is ticked).
@@ -200,7 +203,7 @@ export default function Compose() {
 
   // With a video, only YouTube channels, Pinterest, Bluesky and (once switched on) TikTok accounts can be picked.
   // TikTok and Bluesky are only mentioned when they can be connected on this server.
-  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : []), ...(available?.threads ? ["Threads"] : []), ...(available?.telegram ? ["Telegram"] : []), ...(available?.mastodon ? ["Mastodon"] : []), ...(available?.tumblr ? ["Tumblr"] : [])];
+  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : []), ...(available?.threads ? ["Threads"] : []), ...(available?.telegram ? ["Telegram"] : []), ...(available?.mastodon ? ["Mastodon"] : []), ...(available?.tumblr ? ["Tumblr"] : []), ...(available?.snapchat ? ["Snapchat"] : [])];
   const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
@@ -244,6 +247,15 @@ export default function Compose() {
   const badTuVideo = hasTu && !!video && !tumblrVideo(video.name);
   const bigTuVideo = hasTu && !!video && video.bytes > TUMBLR_VIDEO_MAX;
   const tooManyTags = hasTu && tumblrTags(tuTags).length > TUMBLR_TAGS_MAX;
+  const hasSc = picked.some((a) => a.network === "snapchat");
+  const scKind = sc.kind === "spotlight" && video ? "spotlight" : "story";
+  const needsScMedia = hasSc && !image && !video;
+  const badScVideo = hasSc && !!video && !snapchatVideo(video.name);
+  const bigScVideo = hasSc && !!video && video.bytes > SNAPCHAT_VIDEO_MAX;
+  const lenScVideo = hasSc && !!video && video.seconds > 0 && (video.seconds < 5 || video.seconds > 300);
+  const badScLink = hasSc && !!sc.link?.trim() && !/^https?:\/\/\S+\.\S+/i.test(sc.link.trim());
+  const scProblem = hasSc ? snapchatTextProblem((texts.snapchat ?? text).trim(), scKind) : "";
+  const scFlatVideo = hasSc && !!video && video.width > 0 && video.width >= video.height && (!!(texts.snapchat ?? text).trim() || !!sc.link?.trim());
   const gbText = texts.gbp ?? text;
   const gbProblem = hasGb ? gbpProblem(gb, { text: gbText, hasImage: !!image }) : "";
   const xLink = hasX && xHasLink(texts.x ?? text);
@@ -367,6 +379,12 @@ export default function Compose() {
             ...(image && !video && tu.altText?.trim() ? { altText: tu.altText.trim() } : {}),
           },
         } : {}),
+        ...(hasSc ? {
+          snapchat: {
+            kind: scKind, ...(scKind === "story" && sc.ttl && sc.ttl !== "ONE_DAY" ? { ttl: sc.ttl } : {}),
+            ...(sc.link?.trim() ? { link: sc.link.trim(), ...(sc.linkText?.trim() ? { linkText: sc.linkText.trim() } : {}) } : {}),
+          },
+        } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
       };
@@ -394,7 +412,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -416,7 +434,7 @@ export default function Compose() {
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
           </fieldset>
 
-          {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu) && (
+          {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu || hasSc) && (
             <div className="stack" style={{ gap: 8 }}>
               <span className="label">{hasYT && !hasPin && !hasTT ? "Video for YouTube" : hasPin && !hasYT && !hasTT ? "Video for Pinterest (optional)" : hasTT && !hasYT && !hasPin && !hasBS ? "Video for TikTok (or add a photo below)" : hasBS && !hasYT && !hasPin && !hasTT ? "Video for Bluesky (optional)" : hasX && !hasYT && !hasPin && !hasTT && !hasBS ? "Video for X (optional)" : "Video"}</span>
               {video ? (
@@ -467,6 +485,11 @@ export default function Compose() {
               {bigMaVideo && <p className="notice" style={{ margin: 0 }}>This video is over the {Math.floor((bigMaVideo.videoMax ?? MASTODON_VIDEO_MAX) / 1024 ** 2)} MB {bigMaVideo.username.split("@").pop()} allows. Untick {bigMaVideo.name} or use a smaller version.</p>}
               {badTuVideo && <p className="notice" style={{ margin: 0 }}>Tumblr takes MP4 and MOV videos only. Untick Tumblr or use an MP4 version of this video.</p>}
               {bigTuVideo && <p className="notice" style={{ margin: 0 }}>This video is over Tumblr&apos;s 500 MB limit. Untick Tumblr or use a smaller version.</p>}
+              {hasSc && <small className="muted">Snapchat takes MP4 videos of 5 seconds to 5 minutes, up to 1 GB.</small>}
+              {badScVideo && <p className="notice" style={{ margin: 0 }}>Snapchat takes MP4 videos only. Untick Snapchat or use an MP4 version of this video.</p>}
+              {bigScVideo && <p className="notice" style={{ margin: 0 }}>This video is over Snapchat&apos;s 1 GB limit. Untick Snapchat or use a smaller version.</p>}
+              {lenScVideo && !bigScVideo && <p className="notice" style={{ margin: 0 }}>Snapchat takes videos of 5 seconds to 5 minutes. Untick Snapchat or use a video of that length.</p>}
+              {scFlatVideo && <p className="notice" style={{ margin: 0 }}>This video isn&apos;t vertical, so Snapchat won&apos;t show a caption or link on it. Use a 9:16 video, or give Snapchat its own empty text and no link.</p>}
               {badTTVideo && <p className="notice" style={{ margin: 0 }}>TikTok takes MP4, MOV and WebM videos only. Untick TikTok or use an MP4 version of this video.</p>}
               {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
@@ -669,6 +692,7 @@ export default function Compose() {
           {hasGb && <GbpSettings value={gb} onChange={setGb} text={gbText} />}
           {hasTg && <TelegramSettings value={tg} onChange={setTg} media={!!(image || video)} />}
           {hasMa && <MastodonSettings value={ma} onChange={setMa} media={video ? "video" : image ? "image" : null} workspaceId={w.id} imageId={image?.id} postText={text} />}
+          {hasSc && <SnapchatSettings value={sc} onChange={setSc} video={!!video} />}
           {hasTu && <TumblrSettings value={tu} onChange={setTu} tags={tuTags} onTags={setTuTags} image={!!image && !video} workspaceId={w.id} imageId={image?.id} postText={text} />}
 
           {hasX && xCost && (
@@ -711,6 +735,9 @@ export default function Compose() {
           {needsTitle && <p className="notice">Give the video a title.</p>}
           {needsPinMedia && <p className="notice">Pins need an image or a video.</p>}
           {needsTTMedia && <p className="notice">TikTok posts need a video or a photo.</p>}
+          {needsScMedia && <p className="notice">Snapchat posts need an image or a video.</p>}
+          {scProblem && !needsScMedia && <p className="notice">{scProblem}</p>}
+          {badScLink && <p className="notice">The Snapchat link must start with https://.</p>}
           {ttProblem && <p className="notice">{ttProblem}</p>}
           {gbProblem && <p className="notice">{gbProblem}</p>}
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
@@ -721,7 +748,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>

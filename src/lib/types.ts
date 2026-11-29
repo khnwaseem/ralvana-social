@@ -10,7 +10,7 @@ export const VIDEO_UNITS: Unit[] = ["video_m", "video_l", "video_gb"];
  * account and post price plus the platform's own extra. Rates in rate units (1/10,000 of the currency).
  */
 export type PlatformPrice = {
-  network: "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp" | "telegram" | "mastodon" | "tumblr"; label: string;
+  network: "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp" | "telegram" | "mastodon" | "tumblr" | "snapchat"; label: string;
   accountRate: number; postRate: number; extraAccount: number; extraPost: number;
   /** X only: a post with a link. */
   linkPostRate?: number; extraLinkPost?: number;

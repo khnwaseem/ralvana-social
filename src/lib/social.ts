@@ -5,7 +5,7 @@ import twitterText from "twitter-text";
 import { API_BASE, ApiError, api } from "./api";
 import type { PlatformPrice } from "./types";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp" | "telegram" | "mastodon" | "tumblr";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads" | "gbp" | "telegram" | "mastodon" | "tumblr" | "snapchat";
 export type SocialAccount = {
   id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel" | "location" | "group" | "blog"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
@@ -43,6 +43,8 @@ export type Available = {
   mastodon?: boolean;
   /** Tumblr blogs can be connected. */
   tumblr?: boolean;
+  /** Snapchat Public Profiles can be connected (testers only until Snap approves Ralvana). */
+  snapchat?: boolean;
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -180,6 +182,25 @@ export type MastodonOptions = { visibility?: MastodonVisibility; spoiler?: strin
 export type TumblrState = "published" | "draft" | "queue";
 export const TUMBLR_STATE_LABEL: Record<TumblrState, string> = { published: "Publish", draft: "Save as a draft on Tumblr", queue: "Add to the blog's queue" };
 export type TumblrOptions = { tags?: string[]; state?: TumblrState; altText?: string };
+/** Snapchat: a Story (image or video) or a Spotlight (video only); how long a Story stays up; a link sticker. */
+export type SnapchatKind = "story" | "spotlight";
+export type SnapchatTtl = "ONE_DAY" | "TWO_DAYS" | "THREE_DAYS" | "ONE_WEEK";
+export const SNAPCHAT_TTL_LABEL: Record<SnapchatTtl, string> = { ONE_DAY: "24 hours", TWO_DAYS: "2 days", THREE_DAYS: "3 days", ONE_WEEK: "1 week" };
+export type SnapchatOptions = { kind?: SnapchatKind; ttl?: SnapchatTtl; link?: string; linkText?: string };
+/** Snapchat: Story captions are one line of up to 250 characters, without emoji; Spotlight descriptions up to 160. */
+export const SNAPCHAT_CAPTION_MAX = 250;
+export const SNAPCHAT_DESCRIPTION_MAX = 160;
+export const SNAPCHAT_LINK_TEXT_MAX = 40;
+export const SNAPCHAT_VIDEO_MAX = 1024 * 1024 * 1024;
+export const hasEmoji = (t: string) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(t);
+/** What's wrong with this text for Snapchat, or "". */
+export function snapchatTextProblem(text: string, kind: SnapchatKind = "story") {
+  if (kind === "spotlight") return text.length > SNAPCHAT_DESCRIPTION_MAX ? `Snapchat Spotlight descriptions can be up to ${SNAPCHAT_DESCRIPTION_MAX} characters.` : "";
+  const line = text.replace(/\s*\n+\s*/g, " ").trim();
+  if (line.length > SNAPCHAT_CAPTION_MAX) return `Snapchat Story captions are one line of up to ${SNAPCHAT_CAPTION_MAX} characters.`;
+  if (hasEmoji(line)) return "Snapchat Story captions can't have emoji. Remove them, or give Snapchat its own text.";
+  return "";
+}
 /** Connecting a Telegram chat: a one-time code to post there once Ralvana's bot is an admin. */
 export type TelegramCode = { code: string; bot: string; expiresAt: string };
 export type TelegramCodeState = { state: "waiting" | "connected" | "expired"; error: string; account: SocialAccount | null; expiresAt?: string };
@@ -195,17 +216,18 @@ export type Post = {
   telegram?: TelegramOptions | null;
   mastodon?: MastodonOptions | null;
   tumblr?: TumblrOptions | null;
+  snapchat?: SnapchatOptions | null;
   approval?: Approval | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile", telegram: "Telegram", mastodon: "Mastodon", tumblr: "Tumblr" };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile", telegram: "Telegram", mastodon: "Mastodon", tumblr: "Tumblr", snapchat: "Snapchat" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500, gbp: 1500, telegram: 4096, mastodon: 500, tumblr: 4096 };
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500, gbp: 1500, telegram: 4096, mastodon: 500, tumblr: 4096, snapchat: 250 };
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
 /** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr"];
+export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr", "snapchat"];
 /** Telegram: a caption (text with an image or video) can be up to 1,024 characters; bots send videos up to 50 MB. */
 export const TELEGRAM_CAPTION_MAX = 1024;
 export const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024;
@@ -245,7 +267,7 @@ export function textLength(text: string, network?: Network) {
 export const accountLabel = (a: Pick<SocialAccount, "network" | "name" | "username">) => (a.network === "instagram" && a.username ? `@${a.username}` : a.name);
 /** "Facebook Page", "Instagram", "LinkedIn profile", "LinkedIn Page", "YouTube channel", "Pinterest". */
 export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
-  a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
+  a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "snapchat" ? "Snapchat Public Profile" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
   pending_approval: "Needs approval", changes_requested: "Changes requested",
@@ -299,9 +321,11 @@ export const connectMastodonUrl = (workspaceId: string, instance: string) =>
   `${API_BASE}/social/connect/mastodon?workspaceId=${encodeURIComponent(workspaceId)}&instance=${encodeURIComponent(instance)}`;
 /** The API sends the person to Tumblr; every blog they run connects. */
 export const connectTumblrUrl = (workspaceId: string) => `${API_BASE}/social/connect/tumblr?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** The API sends the person to Snapchat to connect their Public Profile. */
+export const connectSnapchatUrl = (workspaceId: string) => `${API_BASE}/social/connect/snapchat?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** Where "Reconnect" goes for an account (Telegram reconnects with a new code, in Settings). */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind"> & { username?: string }) =>
-  a.network === "mastodon" ? connectMastodonUrl(workspaceId, (a.username ?? "").split("@").pop() ?? "") : a.network === "tumblr" ? connectTumblrUrl(workspaceId) : a.network === "gbp" ? connectGbpUrl(workspaceId) : a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "mastodon" ? connectMastodonUrl(workspaceId, (a.username ?? "").split("@").pop() ?? "") : a.network === "tumblr" ? connectTumblrUrl(workspaceId) : a.network === "snapchat" ? connectSnapchatUrl(workspaceId) : a.network === "gbp" ? connectGbpUrl(workspaceId) : a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);
