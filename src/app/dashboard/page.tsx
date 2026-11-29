@@ -35,7 +35,7 @@ function Home() {
           </div>
           <div className="card row between">
             {usage.kind === "contract" ? (
-              <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.</span>
+              <span>Enterprise contract {usage.ref}. Usage so far {money(usage.usageMinor ?? 0, cur)}, monthly commitment {money(usage.commitMonthlyMinor ?? 0, cur)}.{usage.cap ? <> Wallets <b>{money(usage.cap.availableMinor ?? 0, cur)}</b> available.{usage.cap.state === "paused" ? " Ralvana is prepaid and the wallets are used up: add money to keep posting." : ""}</> : null}</span>
             ) : (
               usage.cap ? (
                 <span><b>{money(usage.totalMinor, cur)}</b> used so far · wallet {money(usage.cap.creditBalanceMinor, cur)}, <b>{money(usage.cap.availableMinor ?? Math.max(0, usage.cap.creditBalanceMinor - usage.totalMinor), cur)}</b> available. {usage.cap.state === "paused" ? (usage.cap.limitKind === "cap" ? "Your spending cap is reached: new paid posts wait until you raise it." : "Ralvana is prepaid and the wallet is used up: add money to keep posting.") : usage.cap.state === "warn" ? "Wallet running low." : ""}</span>
@@ -45,7 +45,7 @@ function Home() {
             )}
             <span className="row" style={{ gap: 8 }}>
               <Link className="btn sm" href="/dashboard/settings#prices">Prices per platform</Link>
-              <Link className="btn sm" href="/dashboard/settings#wallet">{usage.kind === "contract" ? "Settings" : "Wallet · recharge"}</Link>
+              <Link className="btn sm" href="/dashboard/settings#wallet">Wallet · recharge</Link>
             </span>
           </div>
         </section>

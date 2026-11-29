@@ -55,9 +55,9 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
 
       <div className="row" style={{ gap: 12, alignItems: "stretch" }}>
         {[
-          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.prepaid ? "Prepaid: paid posts come from this" : "Covered by your contract"],
+          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Prepaid: paid posts come from this"],
           ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", "Taken from the wallet on the 1st"],
-          ["Available now", w ? money(w.availableMinor, cur) : "…", "For new posts and AI this month"],
+          ["Available now", w ? money(w.availableMinor, cur) : "…", w?.contract ? "Beyond what your contract includes" : "For new posts and AI this month"],
         ].map(([k, v, note]) => (
           <div key={k} className="card" style={{ flex: "1 1 180px", padding: 16 }}>
             <span className="label">{k}</span>

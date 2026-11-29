@@ -8,7 +8,7 @@ import type { Currency } from "./money";
 export type Order = { orderId: string; keyId: string; amount: number; currency: string; name: string; description: string; notes: Record<string, string>; prefill: { name: string; email: string } };
 export type CheckoutResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 export type Pack = { index: number; amountMinor: number; bonusPct: number; creditMinor: number };
-export type Wallet = { balanceMinor: number; monthUsageMinor: number; availableMinor: number; prepaid: boolean; min: number; max: number };
+export type Wallet = { balanceMinor: number; monthUsageMinor: number; availableMinor: number; prepaid: boolean; contract?: boolean; poolMinor?: number; min: number; max: number };
 export type Payment = { orderId: string; purpose: string; description: string; currency: Currency; amountMinor: number; creditMinor: number | null; status: string; method: string; failure: string; refundedMinor: number; createdAt: string; paidAt: string | null };
 export type PaymentOptions = { wallet: Wallet; enabled: boolean; mode: "live" | "test" | "off"; keyId: string; currency: Currency; packs: Pack[]; payments: Payment[] };
 export type Invoice = { id: string; period: string; currency: Currency; totalMinor: number; dueMinor?: number; status: string };
