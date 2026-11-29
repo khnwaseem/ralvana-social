@@ -1,11 +1,12 @@
 "use client";
-// Compose settings for Telegram, Mastodon and Tumblr.
+// Compose settings for Telegram, Mastodon, Tumblr and Snapchat.
 // Telegram: send without a sound, no link preview. Mastodon: who can see it, a content warning, alt
 // text and sensitive media. Tumblr: tags, publish / draft / queue, alt text for the image.
+// Snapchat: Story or Spotlight, how long a Story stays up, a link sticker.
 import { AiAltButton } from "@/components/AiTools";
 import {
-  MASTODON_ALT_MAX, MASTODON_SPOILER_MAX, MASTODON_VISIBILITY_LABEL, TUMBLR_ALT_MAX, TUMBLR_STATE_LABEL, TUMBLR_TAGS_MAX,
-  type MastodonOptions, type MastodonVisibility, type TelegramOptions, type TumblrOptions, type TumblrState,
+  MASTODON_ALT_MAX, MASTODON_SPOILER_MAX, MASTODON_VISIBILITY_LABEL, SNAPCHAT_LINK_TEXT_MAX, SNAPCHAT_TTL_LABEL, TUMBLR_ALT_MAX, TUMBLR_STATE_LABEL, TUMBLR_TAGS_MAX,
+  type MastodonOptions, type MastodonVisibility, type SnapchatOptions, type SnapchatTtl, type TelegramOptions, type TumblrOptions, type TumblrState,
 } from "@/lib/social";
 
 export function TelegramSettings({ value, onChange, media }: { value: TelegramOptions; onChange: (v: TelegramOptions) => void; media: boolean }) {
@@ -87,6 +88,41 @@ export function TumblrSettings({ value, tags, onTags, onChange, image, workspace
           <AiAltButton workspaceId={workspaceId} mediaId={imageId} network="tumblr" postText={postText} onUse={(alt) => onChange({ ...value, altText: alt })} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Snapchat: a Story (image or video) or a Spotlight (video only), how long a Story stays up, and a link sticker. */
+export function SnapchatSettings({ value, onChange, video }: { value: SnapchatOptions; onChange: (v: SnapchatOptions) => void; video: boolean }) {
+  const kind = value.kind ?? "story";
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="label">Snapchat</span>
+      <label className="field" style={{ margin: 0 }}>Post as
+        <select className="input" value={kind} onChange={(e) => onChange({ ...value, kind: e.target.value as SnapchatOptions["kind"] })}>
+          <option value="story">Story (image or video)</option>
+          <option value="spotlight" disabled={!video}>Spotlight (video only){video ? "" : ": add a video first"}</option>
+        </select>
+        <small className="muted">{kind === "spotlight"
+          ? "Spotlight shows the video to people beyond your subscribers. The post text is its description (up to 160 characters, hashtags welcome)."
+          : "The post text becomes a one-line caption on the Snap (up to 250 characters, no emoji)."}</small>
+      </label>
+      {kind === "story" && (
+        <label className="field" style={{ margin: 0 }}>Story stays up for
+          <select className="input" value={value.ttl ?? "ONE_DAY"} onChange={(e) => onChange({ ...value, ttl: e.target.value as SnapchatTtl })}>
+            {(Object.keys(SNAPCHAT_TTL_LABEL) as SnapchatTtl[]).map((k) => <option key={k} value={k}>{SNAPCHAT_TTL_LABEL[k]}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="field" style={{ margin: 0 }}>Link sticker (optional)
+        <input className="input" type="url" inputMode="url" value={value.link ?? ""} onChange={(e) => onChange({ ...value, link: e.target.value })} placeholder="https://your-site.com/page" />
+      </label>
+      {!!value.link?.trim() && (
+        <label className="field" style={{ margin: 0 }}>Sticker text (optional)
+          <input className="input" value={value.linkText ?? ""} maxLength={SNAPCHAT_LINK_TEXT_MAX} onChange={(e) => onChange({ ...value, linkText: e.target.value })} placeholder="Shop now" />
+        </label>
+      )}
+      <small className="muted">Snapchat adds a caption or link only to vertical (9:16) videos.</small>
     </div>
   );
 }
