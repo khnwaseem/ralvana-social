@@ -9,6 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePortfolios } from "@/lib/portfolios";
+import { AnalyticsAi } from "@/components/AiTools";
 import { PortfolioNote } from "@/components/PortfolioSwitch";
 import { NETWORK_LABEL, accountKind, type Network, type SocialAccount } from "@/lib/social";
 
@@ -217,6 +218,8 @@ export default function AnalyticsPage() {
             <Stat label="Per post" value={postCount ? (Math.round((engagement / postCount) * 10) / 10).toLocaleString() : "–"}
               note={followers && postCount ? `${(Math.round((engagement / postCount / followers) * 10000) / 100).toLocaleString()}% of followers engage per post` : "Average engagement"} />
           </section>
+
+          <AnalyticsAi workspaceId={w.id} days={days} accountIds={only !== "all" ? [only] : portfolioId ? data.accounts.map((a) => a.accountId) : null} />
 
           <section className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" }}>
             <div className="card stack"><h2>Engagement per day</h2><EngagementChart posts={posts} days={days} /></div>

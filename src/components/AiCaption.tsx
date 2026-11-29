@@ -11,11 +11,13 @@ import { money, type Currency } from "@/lib/money";
 import { NETWORK_LABEL, type Network } from "@/lib/social";
 
 type Model = { id: string; label: string; provider: string; note: string; credits: number };
-type AiView = { ready: boolean; defaultModel: string; tasks?: Record<string, string>; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
+export type AiView = { ready: boolean; defaultModel: string; tasks?: Record<string, string>; repurpose?: Record<string, string>; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
 type Quote = { credits: number; addMinor: number; currency: string; allowed: boolean; captions: number };
 export type AiResult = { network: Network | null; text: string; length: number; limit: number; trimmed: boolean };
 
 const views = new Map<string, Promise<AiView>>();
+/** Whether an AI task is switched on for this workspace and has a working model. Off ones stay hidden. */
+export const hasAi = (view: AiView | null, task: string) => !!view?.tasks?.[task];
 /** The AI settings for a workspace, read once per page. */
 export function useAiView(workspaceId: string) {
   const [view, setView] = useState<AiView | null>(null);
@@ -66,7 +68,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
   const [nonce, setNonce] = useState(0);
 
   const nets = [...new Set(networks)];
-  const perNetwork = variants && prefs.perNetwork && nets.length > 1;
+  const perNetwork = variants && hasAi(view, "variants") && prefs.perNetwork && nets.length > 1;
   // "" is Automatic: the model the admin chose for this task (write, rewrite or one per network).
   const model = view?.models.find((m) => m.id === prefs.model) ? prefs.model : "";
   const source = action === "rewrite" ? text : brief;
@@ -75,7 +77,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
   // Start in "Rewrite" when there is already some text.
   const opened = useRef(false);
   useEffect(() => {
-    if (open && !opened.current) { opened.current = true; setAction(text.trim() ? "rewrite" : "write"); }
+    if (open && !opened.current) { opened.current = true; setAction((text.trim() && hasAi(view, "rewrite")) || !hasAi(view, "write") ? "rewrite" : "write"); }
   }, [open, text]);
 
   // The price, worked out by the server as the choices change.
@@ -91,7 +93,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [open, view?.ready, key, workspaceId, source, nonce]);
 
-  if (!view?.ready) return null;
+  if (!view || (!hasAi(view, "write") && !hasAi(view, "rewrite"))) return null;
   const cur = (quote?.currency ?? view.currency) as Currency;
   const priceText = quote ? `${quote.credits} AI credit${quote.credits === 1 ? "" : "s"}${quote.addMinor > 0 ? ` · ${money(quote.addMinor, cur)}` : " · free this month"}` : "";
 
@@ -127,8 +129,8 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
       </div>
 
       <div className="seg" role="group" aria-label="What to do" style={{ alignSelf: "flex-start" }}>
-        <button type="button" aria-pressed={action === "write"} onClick={() => setAction("write")}>Write new</button>
-        <button type="button" aria-pressed={action === "rewrite"} disabled={!text.trim()} onClick={() => setAction("rewrite")} title={text.trim() ? undefined : "Write something first"}>Rewrite mine</button>
+        <button type="button" aria-pressed={action === "write"} disabled={!hasAi(view, "write")} onClick={() => setAction("write")}>Write new</button>
+        <button type="button" aria-pressed={action === "rewrite"} disabled={!text.trim() || !hasAi(view, "rewrite")} onClick={() => setAction("rewrite")} title={text.trim() ? undefined : "Write something first"}>Rewrite mine</button>
       </div>
       {action === "write"
         ? <label className="field">What is the post about?
@@ -156,7 +158,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
       <div className="row" style={{ gap: 18 }}>
         <label className="check"><input type="checkbox" checked={prefs.hashtags} onChange={(e) => set({ hashtags: e.target.checked })} /> Hashtags</label>
         <label className="check"><input type="checkbox" checked={prefs.emojis} onChange={(e) => set({ emojis: e.target.checked })} /> Emojis</label>
-        {variants && nets.length > 1 && <label className="check"><input type="checkbox" checked={prefs.perNetwork} onChange={(e) => set({ perNetwork: e.target.checked })} /> One version for each network</label>}
+        {variants && hasAi(view, "variants") && nets.length > 1 && <label className="check"><input type="checkbox" checked={prefs.perNetwork} onChange={(e) => set({ perNetwork: e.target.checked })} /> One version for each network</label>}
       </div>
       <small className="muted">
         {!nets.length ? "Tick accounts first to fit the caption to their networks." : perNetwork ? `${nets.length} versions: ${nets.map((n) => `${NETWORK_LABEL[n]} (${view.limits[n].toLocaleString()})`).join(", ")}.` : nets.length > 1 ? `One caption that fits ${nets.map((n) => NETWORK_LABEL[n]).join(", ")} (up to ${Math.min(...nets.map((n) => view.limits[n])).toLocaleString()} characters).` : `For ${NETWORK_LABEL[nets[0]]}, up to ${view.limits[nets[0]].toLocaleString()} characters.`}
@@ -195,7 +197,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
   );
 }
 
-const Spark = () => (
+export const Spark = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
   </svg>
