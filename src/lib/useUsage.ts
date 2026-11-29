@@ -7,7 +7,7 @@ import type { BillLine, Unit } from "./types";
 export type Usage = {
   kind: "workspace" | "contract"; period: string; currency: Currency; lines: BillLine[]; totalMinor: number;
   allowance?: Record<Unit, number>; ref?: string; usageMinor?: number; commitMonthlyMinor?: number;
-  cap?: { capMinor: number | null; warnPct: number; state: string; paymentMode: string; creditBalanceMinor: number; availableMinor?: number; limitKind?: "credit" | "cap" };
+  cap?: { capMinor: number | null; warnPct: number; state: string; paymentMode: string; creditBalanceMinor: number; availableMinor?: number; limitKind?: "credit" | "cap"; asYouGo?: boolean; paidMinor?: number; waivedMinor?: number; unchargedMinor?: number };
 };
 
 export function useUsage(workspaceId: string | undefined) {

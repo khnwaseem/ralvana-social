@@ -27,7 +27,9 @@ export function WalletBanner({ workspaceId, manager }: { workspaceId: string; ma
   const title = s.level === "out" ? `${s.contract ? "Your contract's wallets are" : "Your wallet is"} used up for this month`
     : s.level === "low" ? `Your wallet is running low: ${m(s.availableMinor)} left` : "Add money to your wallet";
   const body = s.level === "out"
-    ? <>New paid posts and AI are paused until you recharge. Free posts still go out. This month you&apos;ve used <b>{m(s.usedMinor)}</b> and the balance is <b>{m(s.balanceMinor)}</b>{s.overMinor > 0 ? <>, so add at least <b>{m(s.overMinor)}</b> plus what your next posts cost</> : null}.</>
+    ? s.contract
+      ? <>New paid posts and AI are paused until you recharge. Free posts still go out. This month&apos;s use is <b>{m(s.usedMinor)}</b> and the wallets hold <b>{m(s.balanceMinor)}</b>{s.overMinor > 0 ? <>, so add at least <b>{m(s.overMinor)}</b> plus what your next posts cost</> : null}.</>
+      : <>New paid posts and AI are paused until you recharge. Free posts still go out.{s.unchargedMinor > 0 ? <> Earlier use of <b>{m(s.unchargedMinor)}</b> that your balance didn&apos;t cover is written off when you recharge, so all of the new money goes to new posts.</> : null}</>
     : s.level === "low" ? <>That&apos;s what new posts and AI can still spend this month. Recharge now so scheduled posts don&apos;t stop.</>
     : <>Ralvana is prepaid. Your free posts still go out, but other posts, X posts, videos and AI are paid from the wallet.</>;
 

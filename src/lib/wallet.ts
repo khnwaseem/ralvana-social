@@ -1,24 +1,30 @@
 "use client";
 // How the workspace wallet stands right now, for the nudges that suggest a recharge (the bar on
-// every dashboard page, Compose and the Wallet panel). Ralvana is prepaid: posts and AI used this
-// month add up during the month and come off the balance on the 1st, so what new paid work can
-// spend is the balance minus this month's use.
+// every dashboard page, Compose and the Wallet panel). Ralvana is prepaid as you go: each paid post
+// and AI use comes off the balance as it happens, so the balance is what is left to spend.
 import { useEffect } from "react";
 import type { Usage } from "./useUsage";
 
 export type WalletLevel = "out" | "low" | "empty";
-export type WalletState = { level: WalletLevel; balanceMinor: number; usedMinor: number; availableMinor: number; overMinor: number; contract: boolean };
+export type WalletState = {
+  level: WalletLevel; balanceMinor: number; usedMinor: number; availableMinor: number; contract: boolean;
+  /** Enterprise: use past the contract's wallets. Self-serve: use from before prepaid-as-you-go that
+   *  isn't paid yet (a recharge settles it: the balance covers what it can, the rest is written off). */
+  overMinor: number; unchargedMinor: number;
+};
 
 /** null: nothing to suggest (enough money, or the customer's own spending cap is what stops work). */
 export function walletState(u: Usage | null | undefined): WalletState | null {
   if (!u?.cap || u.cap.limitKind === "cap") return null;
   const contract = u.kind === "contract";
   const balanceMinor = u.cap.creditBalanceMinor ?? 0;
-  const usedMinor = contract ? u.usageMinor ?? 0 : u.totalMinor;
+  const asYouGo = !contract && !!u.cap.asYouGo;
+  const usedMinor = contract ? u.usageMinor ?? 0 : asYouGo ? u.cap.paidMinor ?? 0 : u.totalMinor;
   const availableMinor = u.cap.availableMinor ?? Math.max(0, balanceMinor - usedMinor);
-  const overMinor = Math.max(0, usedMinor - balanceMinor);
-  const base = { balanceMinor, usedMinor, availableMinor, overMinor, contract };
-  if (u.cap.state === "paused" || (availableMinor <= 0 && usedMinor > 0)) return { level: "out", ...base };
+  const unchargedMinor = asYouGo ? u.cap.unchargedMinor ?? 0 : 0;
+  const overMinor = asYouGo ? 0 : Math.max(0, usedMinor - balanceMinor);
+  const base = { balanceMinor, usedMinor, availableMinor, overMinor, unchargedMinor, contract };
+  if (u.cap.state === "paused" || (availableMinor <= 0 && (usedMinor > 0 || unchargedMinor > 0))) return { level: "out", ...base };
   if (u.cap.state === "warn") return { level: "low", ...base };
   if (balanceMinor <= 0) return { level: "empty", ...base };
   return null;
