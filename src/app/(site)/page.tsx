@@ -2,10 +2,15 @@ import Link from "next/link";
 import { WhoFor } from "@/components/WhoFor";
 import { Platforms } from "@/components/Platforms";
 import { PlatformLogo } from "@/components/PlatformLogo";
+import { Cta } from "@/components/SitePage";
 import { accountUrl, LIVE_PLATFORMS, PLATFORMS } from "@/lib/site";
-import { FAQS } from "@/lib/content";
+import { FEATURE_PAGES, faqs, STEPS } from "@/lib/content";
+import { getPricing, priceFacts, pricingSummary } from "@/lib/pricing-live";
 import { faqLd, JsonLd, pageMeta, softwareLd } from "@/lib/seo";
 import type { Metadata } from "next";
+
+// Prices in the copy and JSON-LD come from the live price book; read again every 10 minutes.
+export const revalidate = 600;
 
 // The week preview in the hero. Illustration only.
 const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dark" }[] }[] = [
@@ -17,40 +22,34 @@ const WEEK: { d: string; posts: { t: string; c: "blue" | "teal" | "amber" | "dar
   { d: "SAT", posts: [{ t: "Pinterest Pin", c: "blue" }] },
   { d: "SUN", posts: [{ t: "Recap", c: "blue" }] },
 ];
-const PILLARS = [
-  { n: "01 / PLAN", t: "See the whole month", b: "A calendar shows every post on every network, so gaps and clashes are obvious." },
-  { n: "02 / PUBLISH", t: "Write once, post everywhere", b: "Compose one post, adjust it per network, and schedule it. Ralvana posts it for you." },
-  { n: "03 / IMPROVE", t: "Know what works", b: "Reach, engagement and best times in one report, so the next plan is better." },
-];
-const STEPS = [
-  { n: "1", t: "Connect", b: "Link your social accounts with each network's own secure sign-in.", c: "var(--blue)" },
-  { n: "2", t: "Plan", b: "Lay out your posts on the content calendar.", c: "var(--blue)" },
-  { n: "3", t: "Schedule", b: "Pick a time or let us suggest the best one.", c: "var(--midnight)" },
-  { n: "4", t: "Auto-post", b: "Ralvana publishes on time and tracks results.", c: "var(--teal)" },
-];
+const STEP_COLOUR = ["var(--blue)", "var(--blue)", "var(--midnight)", "var(--teal)"];
 const CHIP: Record<string, React.CSSProperties> = {
   blue: { background: "var(--blue-soft)", color: "var(--midnight)" }, teal: { background: "var(--teal)", color: "#04201C" },
   amber: { background: "var(--amber)", color: "#3A2500" }, dark: { background: "var(--midnight)", color: "#fff" },
 };
 
 export const metadata: Metadata = pageMeta({
-  description: "Social media planner and scheduler. Plan on one calendar, write once, and auto-publish to Instagram, Facebook, LinkedIn, YouTube and Pinterest. Free monthly allowance.",
+  description: "Social media planner and scheduler. Plan on one calendar, write once, and auto-publish to Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X. Pay per post.",
   path: "/",
 });
 
-export default function Home() {
+export default async function Home() {
+  const facts = priceFacts(await getPricing());
+  const all = faqs(facts);
+  const top = all.filter((f) => f.top);
+  const badges = [facts?.freeAccounts ? "Connect accounts free" : "Free to sign up", `${LIVE_PLATFORMS.length} networks live`, "Pay only for what you post"];
   return (
     <>
-      <JsonLd data={softwareLd} />
-      <JsonLd data={faqLd(FAQS)} />
+      <JsonLd data={softwareLd(facts)} />
+      <JsonLd data={faqLd(top)} />
       <section className="wrap hero">
         <div className="stack" style={{ gap: 22 }}>
           <span className="kicker">Social media planner · by Ralvana</span>
           <h1>Plan once.<br /><span className="accent">Post</span> everywhere.</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, right on time.</p>
-          <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><a className="btn lg" href="#how">See how it works</a></div>
+          <p className="lead" style={{ marginTop: 0 }}>Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X, right on time.</p>
+          <div className="row"><a className="btn lg primary" href={accountUrl("signup")}>Start free →</a><Link className="btn lg" href="/how-it-works">See how it works</Link></div>
           <div className="row muted" style={{ gap: "10px 24px", fontSize: 14 }}>
-            {["Free monthly allowance", `${LIVE_PLATFORMS.length} networks live`, "Pay only for what you use"].map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
+            {badges.map((t) => <span key={t} className="row" style={{ gap: 8 }}><span className="dot" />{t}</span>)}
           </div>
         </div>
         <div aria-hidden="true" style={{ border: "2px solid var(--rule)", boxShadow: "10px 10px 0 var(--rule)", background: "var(--paper)" }}>
@@ -75,26 +74,32 @@ export default function Home() {
         <div className="wrap net-band">
           <span className="label" style={{ padding: "18px 24px 18px 0", border: 0 }}>Publishes to</span>
           {PLATFORMS.map((p) => (
-            <span key={p.id} className={p.status === "soon" ? "soon" : undefined}>
+            <Link key={p.id} href={`/platforms/${p.id}`} className={p.status === "soon" ? "soon" : undefined}>
               <PlatformLogo id={p.id} size={26} />{p.name}{p.status === "soon" && <span className="badge amber" style={{ fontFamily: "var(--body)" }}>Soon</span>}
-            </span>
+            </Link>
           ))}
         </div>
       </section>
 
       <section className="wrap sec">
-        <div className="sec-h"><h2>One place for<br />all your posts</h2><p>Stop copying the same post into five apps. Ralvana Social keeps your plan, your posts and your results together.</p></div>
-        <div className="cells">{PILLARS.map((p) => <div key={p.n}><span className="kicker" style={{ fontSize: 12 }}>{p.n}</span><h3>{p.t}</h3><p className="muted">{p.b}</p></div>)}</div>
+        <div className="sec-h"><h2>One place for<br />all your posts</h2><p>Stop copying the same post into seven apps. Ralvana Social keeps your plan, your posts, your team and your results together.</p></div>
+        <ul className="links">
+          {FEATURE_PAGES.map((f) => (
+            <li key={f.slug}><Link href={`/features/${f.slug}`}>
+              <span className="kicker" style={{ fontSize: 12 }}>{f.kicker}</span><h3>{f.name}</h3><p>{f.lead}</p><span className="more">Learn more →</span>
+            </Link></li>
+          ))}
+        </ul>
       </section>
 
-      <Platforms />
+      <Platforms link />
 
-      <section id="how" className="wrap sec">
-        <div className="sec-h"><h2>How it works</h2></div>
+      <section className="wrap sec">
+        <div className="sec-h"><h2>How it works</h2><p><Link className="link" href="/how-it-works">The full walk-through →</Link></p></div>
         <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20 }}>
-          {STEPS.map((s) => (
+          {STEPS.map((s, i) => (
             <li key={s.n} className="card stack" style={{ gap: 10 }}>
-              <span style={{ width: 40, height: 40, display: "grid", placeItems: "center", background: s.c, color: "#fff", fontFamily: "var(--display)", fontWeight: 800, border: "2px solid var(--rule)" }}>{s.n}</span>
+              <span style={{ width: 40, height: 40, display: "grid", placeItems: "center", background: STEP_COLOUR[i], color: "#fff", fontFamily: "var(--display)", fontWeight: 800, border: "2px solid var(--rule)" }}>{s.n}</span>
               <b style={{ fontFamily: "var(--display)", textTransform: "uppercase", fontSize: 19 }}>{s.t}</b>
               <span className="muted">{s.b}</span>
             </li>
@@ -102,21 +107,32 @@ export default function Home() {
         </ol>
       </section>
 
+      <section className="wrap sec">
+        <div className="card row between" style={{ gap: 24, alignItems: "center", padding: 32 }}>
+          <div className="stack" style={{ gap: 10, flex: "1 1 420px" }}>
+            <span className="kicker">For agencies and freelancers</span>
+            <h2 className="big" style={{ fontSize: "clamp(26px, 3vw, 38px)" }}>Every client in one login</h2>
+            <p className="muted" style={{ maxWidth: "60ch" }}>Group each client&apos;s accounts into a portfolio, switch clients from the sidebar, and see only their calendar, queue and analytics.</p>
+          </div>
+          <Link className="btn lg primary" href="/agencies">Ralvana for agencies →</Link>
+        </div>
+      </section>
+
       <WhoFor />
 
+      <section className="wrap sec">
+        <div className="sec-h"><h2>Pricing in<br />one line</h2><p><Link className="link" href="/pricing">See every price →</Link></p></div>
+        <p className="lead" style={{ fontSize: 19, maxWidth: "70ch", margin: 0 }}>{pricingSummary(facts)}</p>
+      </section>
+
       <section className="wrap sec row" style={{ alignItems: "flex-start", gap: 40 }}>
-        <h2 className="big" style={{ flex: "1 1 300px" }}>Questions</h2>
+        <div className="stack" style={{ flex: "1 1 300px", gap: 16 }}><h2 className="big">Questions</h2><Link className="link" href="/faq">All questions →</Link></div>
         <div className="faq" style={{ flex: "2 1 520px" }}>
-          {FAQS.map((f, i) => <details key={f.q} open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+          {top.map((f, i) => <details key={f.q} open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}
         </div>
       </section>
 
-      <section className="wrap sec">
-        <div className="cta">
-          <div className="stack" style={{ gap: 8 }}><h2>Your next month of posts,<br />planned this afternoon.</h2><span style={{ color: "#E8ECFF" }}>Free to start, then pay only for what you post. Connect your accounts in two minutes.</span></div>
-          <a className="btn lg" href={accountUrl("signup")}>Start free →</a>
-        </div>
-      </section>
+      <Cta />
     </>
   );
 }

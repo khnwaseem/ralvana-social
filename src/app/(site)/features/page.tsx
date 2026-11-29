@@ -1,37 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { accountUrl } from "@/lib/site";
-import { FEATURE_GROUPS as GROUPS } from "@/lib/content";
-import { breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
+import { COMING, FEATURE_PAGES } from "@/lib/content";
+import { pageMeta } from "@/lib/seo";
 import { Platforms } from "@/components/Platforms";
+import { Cta, PageHero } from "@/components/SitePage";
 
-export const metadata: Metadata = pageMeta({ title: "Features", description: "Content calendar, one composer for every network, auto-posting, queue, team approvals, AI captions and analytics for Instagram, Facebook, LinkedIn, YouTube and Pinterest.", path: "/features" });
-
+export const metadata: Metadata = pageMeta({ title: "Features", description: "Content calendar, one composer for every network, auto-publishing, failure alerts with retry, analytics, team roles, client portfolios and a prepaid wallet.", path: "/features" });
 
 export default function Features() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: "Features", path: "/features" }])} />
-      <section className="wrap hero" style={{ paddingBottom: 0 }}>
-        <div className="stack" style={{ gap: 18 }}>
-          <span className="kicker">Features</span>
-          <h1>Everything to plan,<br /><span className="accent">post</span> and grow</h1>
-          <p className="lead" style={{ marginTop: 0 }}>Ralvana Social brings your calendar, your posts, your team and your results into one place, for one account or a hundred.</p>
-        </div>
+      <PageHero crumbs={[{ name: "Features", path: "/features" }]} kicker="Features" title="Everything to plan," accent="post" after="and grow"
+        lead="Ralvana Social brings your calendar, your posts, your team and your results into one place, for one account or a hundred." />
+      <section className="wrap sec" style={{ paddingTop: 16 }}>
+        <ul className="links">
+          {FEATURE_PAGES.map((f, i) => (
+            <li key={f.slug}><Link href={`/features/${f.slug}`}>
+              <span className="kicker" style={{ fontSize: 12 }}>{String(i + 1).padStart(2, "0")} / {f.kicker}</span>
+              <h3>{f.name}</h3><p>{f.lead}</p><span className="more">Learn more →</span>
+            </Link></li>
+          ))}
+        </ul>
       </section>
-      {GROUPS.map((g, i) => (
-        <section key={g.k} className="wrap sec">
-          <div className="sec-h"><h2>{String(i + 1).padStart(2, "0")} / {g.k}</h2></div>
-          <div className="cells">{g.items.map(([t, b]) => <div key={t}><h3>{t}</h3><p className="muted">{b}</p></div>)}</div>
-        </section>
-      ))}
-      <Platforms />
       <section className="wrap sec">
-        <div className="cta">
-          <div className="stack" style={{ gap: 8 }}><h2>Try it on your own accounts</h2><span style={{ color: "#E8ECFF" }}>Every month starts with a free allowance.</span></div>
-          <div className="row"><a className="btn lg" href={accountUrl("signup")}>Start free →</a></div>
-        </div>
+        <div className="sec-h"><h2>On the way</h2><p>What we are building next. These aren&apos;t in the app yet.</p></div>
+        <div className="cells">{COMING.map(([t, b]) => <div key={t}><span className="badge amber" style={{ alignSelf: "flex-start" }}>Coming soon</span><h3>{t}</h3><p className="muted">{b}</p></div>)}</div>
       </section>
+      <Platforms link />
+      <Cta title="Try it on your own accounts" />
     </>
   );
 }
