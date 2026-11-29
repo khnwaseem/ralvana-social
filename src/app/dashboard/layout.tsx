@@ -10,6 +10,7 @@ import { TYPE_LABEL } from "@/lib/types";
 import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyBanner } from "@/components/VerifyEmail";
+import { WalletBanner } from "@/components/WalletBanner";
 import { useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
@@ -66,6 +67,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="content">
         <VerifyBanner />
+        {current && user.emailVerified && <WalletBanner key={current.id} workspaceId={current.id} manager={current.role === "owner" || current.role === "admin"} />}
         {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
       </main>
     </div>

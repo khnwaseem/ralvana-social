@@ -2,12 +2,15 @@
 // The workspace wallet (same file in ralvana-frontend and ralvana-social): balance, this month's
 // usage, what is still available, recharge with Razorpay (a pack with a bonus or any amount),
 // invoices to pay and payment history. Shown on ralvana.com/account/wallet and in Social's
-// Settings.
-import { useCallback, useEffect, useState } from "react";
+// Settings. When the wallet is used up or low, the Available card turns amber, a note says how much
+// to add, the pack that covers it is marked Suggested, and the recharge box lights up when a
+// "Recharge now" button elsewhere sends people here.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fromMajor, money, type Currency } from "@/lib/money";
 import { PAYMENT_STATUS, checkout, type Invoice, type Order, type PaymentOptions } from "@/lib/razorpay";
 import { InlineMsg } from "@/components/InlineMsg";
+import { RECHARGE_EVENT, WALLET_PAID_EVENT } from "@/lib/wallet";
 
 type Props = { workspaceId: string; currency: Currency; manager: boolean; onPaid?: () => void; footer?: React.ReactNode };
 
@@ -17,6 +20,8 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [flash, setFlash] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const cur = opts?.currency ?? currency;
 
   const load = useCallback(async () => {
@@ -34,6 +39,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
       setMsg({ ok: true, text: v.status === "paid" ? done : "Payment received. It will show here in a minute or two." });
       setAmount("");
       onPaid?.();
+      window.dispatchEvent(new Event(WALLET_PAID_EVENT));
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -48,22 +54,46 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
   const custom = Number(amount);
   const customMinor = Number.isFinite(custom) ? fromMajor(custom) : 0;
   const customOk = !!w && customMinor >= w.min && customMinor <= w.max;
+  // Prepaid: this month's use comes off the balance on the 1st, so new paid work can spend the
+  // balance minus that. "over": use already past the balance (it is billed on the 1st).
+  const base = w ? (w.contract ? w.poolMinor ?? 0 : w.balanceMinor) : 0;
+  const over = w ? Math.max(0, w.monthUsageMinor - base) : 0;
+  const out = !!w && w.availableMinor <= 0 && (w.monthUsageMinor > 0 || base <= 0);
+  const low = !!w && !out && w.availableMinor * 5 <= base;
+  const history = opts?.payments.filter((p) => p.status !== "created") ?? [];
+  const suggested = out || low ? opts?.packs.find((p) => p.creditMinor > over) ?? opts?.packs.at(-1) : undefined;
+
+  // Sent here by "Recharge now" (the link to #wallet, or the event when already on this page):
+  // scroll to the recharge box and light it up for a moment.
+  useEffect(() => {
+    if (!opts?.enabled) return;
+    const go = () => {
+      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setFlash(true);
+      window.setTimeout(() => setFlash(false), 2400);
+    };
+    if (window.location.hash === "#wallet") go();
+    window.addEventListener(RECHARGE_EVENT, go);
+    return () => window.removeEventListener(RECHARGE_EVENT, go);
+  }, [opts?.enabled]);
 
   return (
     <div className="stack" style={{ gap: 20 }}>
-      <InlineMsg msg={msg} />
+      {!opts?.enabled && <InlineMsg msg={msg} />}
       {opts?.mode === "test" && <p className="notice">Test mode: payments use Razorpay test keys and no real money moves.</p>}
 
       <div className="row" style={{ gap: 12, alignItems: "stretch" }}>
-        {[
-          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Prepaid: paid posts come from this"],
-          ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", "Taken from the wallet on the 1st"],
-          ["Available now", w ? money(w.availableMinor, cur) : "…", w?.contract ? "Beyond what your contract includes" : "For new posts and AI this month"],
-        ].map(([k, v, note]) => (
-          <div key={k} className="card" style={{ flex: "1 1 180px", padding: 16 }}>
+        {([
+          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Money you've added. This month's use comes off it on the 1st", ""],
+          ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", "Posts and AI so far. Paid from the balance on the 1st", ""],
+          ["Available now", w ? money(w.availableMinor, cur) : "…",
+            over > 0 ? `This month's use is ${money(over, cur)} more than the balance. Recharge to keep posting` : out ? "Nothing left for paid posts and AI. Recharge to keep posting"
+            : w?.contract ? "Balance minus use beyond your contract" : "Balance minus this month's use: what new posts and AI can spend", out ? "out" : low ? "low" : ""],
+        ] as const).map(([k, v, note, tone]) => (
+          <div key={k} className={`card wallet-stat ${tone}`} style={{ flex: "1 1 180px", padding: 16 }}>
             <span className="label">{k}</span>
             <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>{v}</div>
-            {note && <div className="muted" style={{ fontSize: 12.5 }}>{note}</div>}
+            {note && <div className={tone ? "" : "muted"} style={{ fontSize: 12.5, fontWeight: tone ? 600 : undefined }}>{note}</div>}
           </div>
         ))}
       </div>
@@ -89,13 +119,21 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
       )}
 
       {opts?.enabled && (
-        <div className="stack" style={{ gap: 10 }}>
+        <div ref={box} className={`stack recharge-box${out || low ? " hot" : ""}${flash ? " flash" : ""}`} style={{ gap: 10 }}>
           <span className="label">Recharge</span>
+          {(out || low) && (
+            <p style={{ margin: 0, fontSize: 14 }}>
+              <b>{out ? "Recharge to keep posting." : "Running low: recharge now so scheduled posts don't stop."}</b>{" "}
+              {over > 0 ? <>Add at least {money(over, cur)} to cover this month so far, plus what your next posts cost. </> : null}
+              Pick an amount below. The money is ready to use as soon as the payment goes through.
+            </p>
+          )}
           <div className="row" style={{ gap: 12 }}>
             {opts.packs.map((p) => (
-              <button key={p.index} className="btn" style={{ flex: "1 1 150px", flexDirection: "column", alignItems: "flex-start", minHeight: 72, padding: "10px 14px" }} disabled={!can} onClick={() => recharge(p.amountMinor, `pack${p.index}`)}>
+              <button key={p.index} className={`btn${suggested?.index === p.index ? " suggested" : ""}`} style={{ flex: "1 1 150px", flexDirection: "column", alignItems: "flex-start", minHeight: 72, padding: "10px 14px" }} disabled={!can} onClick={() => recharge(p.amountMinor, `pack${p.index}`)}>
                 <span style={{ fontSize: 18, fontWeight: 800 }}>{busy === `pack${p.index}` ? "Opening…" : money(p.amountMinor, cur)}</span>
                 <span className="muted" style={{ fontSize: 12.5 }}>{p.bonusPct ? `+${p.bonusPct}% bonus · get ${money(p.creditMinor, cur)}` : "No bonus"}</span>
+                {suggested?.index === p.index && <span className="badge blue" style={{ marginTop: 4 }}>Suggested</span>}
               </button>
             ))}
           </div>
@@ -105,7 +143,8 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
             </label>
             <button className="btn primary" disabled={!can || !customOk}>{busy === "custom" ? "Opening…" : "Recharge"}</button>
           </form>
-          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt.</p>
+          <InlineMsg msg={msg} />
+          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>.</p>
         </div>
       )}
 
@@ -114,30 +153,37 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
         <ul className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "10px 0 0", paddingLeft: 18 }}>
           <li>Every workspace has its own wallet in its own currency. An agency can keep one per client.</li>
           <li>Ralvana Social is prepaid. Connecting accounts and team seats are free, and each social account you connect gets its first few posts free, once. Paid work, such as published posts (X posts and videos cost more) and AI credits, is paid from this wallet at the rates on the pricing page.</li>
-          <li>During the month, &quot;Used this month&quot; grows as you post. When it reaches your wallet balance, new paid posts and AI pause, and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
-          <li>On the 1st, last month&apos;s bill is taken from the wallet and you get an invoice by email. If the wallet didn&apos;t cover it all, pay the rest here.</li>
+          <li>The balance doesn&apos;t drop with every post. During the month, &quot;Used this month&quot; grows as you post, and &quot;Available now&quot; is the balance minus that: what new paid posts and AI can still spend. When it reaches zero, new paid posts and AI pause (free posts still go out), and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
+          <li>On the 1st, the month&apos;s use is taken from the balance and you get an invoice by email. If the balance didn&apos;t cover it all, the rest shows here under Invoices to pay.</li>
           <li>Wallet money never expires while the workspace is active. Your first payment fixes the workspace&apos;s currency.</li>
         </ul>
       </details>
 
-      {manager && opts && opts.payments.some((p) => p.status !== "created") && (
-        <div className="table-box">
-          <table className="t">
-            <thead><tr><th>Date</th><th>For</th><th>Amount</th><th>Status</th></tr></thead>
-            <tbody>
-              {opts.payments.filter((p) => p.status !== "created").slice(0, 20).map((p) => {
-                const [label, tone] = PAYMENT_STATUS[p.status] ?? [p.status, ""];
-                return (
-                  <tr key={p.orderId}>
-                    <td>{new Date(p.paidAt ?? p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</td>
-                    <td>{p.description}{p.failure ? <span className="muted"> · {p.failure}</span> : null}</td>
-                    <td>{money(p.amountMinor, p.currency)}{p.refundedMinor ? <span className="muted"> · {money(p.refundedMinor, p.currency)} refunded</span> : null}</td>
-                    <td><span className={`badge ${tone}`}>{label}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {manager && opts && (
+        <div id="recharges" className="stack" style={{ gap: 10, scrollMarginTop: 96 }}>
+          <span className="label">Recharges and payments</span>
+          {history.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 14 }}>No recharges yet. Each one shows here with its date, the amount paid and what was added to the wallet.</p> : (
+            <div className="table-box">
+              <table className="t">
+                <thead><tr><th>Date</th><th>For</th><th>Paid</th><th>Added to wallet</th><th>Status</th></tr></thead>
+                <tbody>
+                  {history.slice(0, 20).map((p) => {
+                    const [label, tone] = PAYMENT_STATUS[p.status] ?? [p.status, ""];
+                    const bonus = p.creditMinor != null && p.creditMinor > p.amountMinor ? p.creditMinor - p.amountMinor : 0;
+                    return (
+                      <tr key={p.orderId}>
+                        <td>{new Date(p.paidAt ?? p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</td>
+                        <td>{p.description}{p.failure ? <span className="muted"> · {p.failure}</span> : null}</td>
+                        <td>{money(p.amountMinor, p.currency)}{p.refundedMinor ? <span className="muted"> · {money(p.refundedMinor, p.currency)} refunded</span> : null}</td>
+                        <td>{p.status === "paid" && p.creditMinor != null ? <>{money(p.creditMinor, p.currency)}{bonus ? <span className="muted"> · incl. {money(bonus, p.currency)} bonus</span> : null}</> : <span className="muted">–</span>}</td>
+                        <td><span className={`badge ${tone}`}>{label}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
       {footer}
