@@ -170,7 +170,7 @@ export function ConnectedAccounts() {
       {prices && (
         <div id="prices" className="stack" style={{ gap: 10, marginTop: 8 }}>
           <h3 style={{ margin: 0 }}>What each platform costs{prices.contract ? " on your contract" : ""} · {prices.currency}</h3>
-          <PlatformPrices platforms={prices.platforms} currency={cur} free={prices.free} welcomePosts={prices.welcomePosts} contract={prices.contract} soon={available ? prices.platforms.map((p) => p.network).filter((n) => !connectable(available).includes(n) && !(accounts ?? []).some((a) => a.network === n)) : []} />
+          <PlatformPrices platforms={prices.platforms} currency={cur} free={prices.free} welcomePosts={prices.welcomePosts} video={{ rates: prices.rates, bands: prices.videoBands }} contract={prices.contract} soon={available ? prices.platforms.map((p) => p.network).filter((n) => !connectable(available).includes(n) && !(accounts ?? []).some((a) => a.network === n)) : []} />
         </div>
       )}
     </section>

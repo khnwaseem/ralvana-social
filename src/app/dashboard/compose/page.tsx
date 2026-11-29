@@ -8,6 +8,7 @@
 // X takes up to 280 characters as X counts them, with one image (optional alt text) or one video. X
 // charges per post (more with a link), so the price is shown and X posts are paid from the wallet.
 import Link from "next/link";
+import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
@@ -19,7 +20,6 @@ import { Avatar } from "@/components/Avatar";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
-import { useUsage } from "@/lib/useUsage";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Post, type Privacy, type TikTokOptions, type XPrice,
@@ -47,7 +47,6 @@ export default function Compose() {
   const w = current!;
   const router = useRouter();
   const { accounts, available } = useAccounts(w.id);
-  const { usage } = useUsage(w.id);
   const active = useMemo(() => (accounts ?? []).filter((a) => a.status === "active"), [accounts]);
   const [chosen, setChosen] = useState<string[]>([]);
   const { portfolios, selected: pf } = usePortfolios();
@@ -220,14 +219,14 @@ export default function Compose() {
   const tooLong = picked.find((a) => textLength(text, a.network) > LIMIT[a.network]);
   const looksShort = !!video && video.width > 0 && video.height >= video.width && video.seconds > 0 && video.seconds <= 180;
   const uploadingVideo = progress !== null;
-  // What the video adds to the bill: its size (whole MB) on each channel, priced per GB above the month's free GBs.
+  // What the video adds to the bill: priced by its size, on each account it goes to (lib/video.ts).
   const videoCost = (() => {
-    const l = usage?.lines.find((x) => x.unit === "video_gb");
-    if (!video || !l || !usage) return null;
-    const gb = (Math.max(1, Math.ceil(video.bytes / 1024 ** 2)) * Math.max(1, picked.length)) / 1024;
-    const freeLeft = Math.max(0, l.freeQuantity - l.quantity);
-    const billable = Math.max(0, gb - freeLeft);
-    return { gb, freeLeft, rate: money(l.rate, usage.currency, "rate"), amount: money(Math.round((billable * l.rate) / 100), usage.currency), free: billable === 0 };
+    if (!video || !prices?.rates) return null;
+    const cur = prices.currency as Currency;
+    const mb = Math.max(1, Math.ceil(video.bytes / 1024 ** 2));
+    const each = videoPrice(mb, prices.rates, prices.videoBands);
+    const n = Math.max(1, picked.length);
+    return { mb, each: money(each, cur, "rate"), total: money(Math.round((each * n) / 100), cur), n, free: each === 0, summary: videoSummary(prices.rates, prices.videoBands, cur) };
   })();
 
   const onVideo = async (f?: File) => {
@@ -348,8 +347,10 @@ export default function Compose() {
               )}
               {videoCost && (
                 <p className="notice" style={{ margin: 0 }} role="status">
-                  Video cost: {videoCost.gb < 0.1 ? `${Math.round(videoCost.gb * 1024)} MB` : `${videoCost.gb.toFixed(2)} GB`} at {videoCost.rate} per GB{" "}
-                  {videoCost.free ? `is covered by your free allowance (${videoCost.freeLeft.toFixed(2)} GB left this month)` : `comes to about ${videoCost.amount}`}, plus the usual post price. Charged only once it&apos;s published.
+                  {videoCost.free
+                    ? <>This video ({sizeText(videoCost.mb)}) is free to send. </>
+                    : <>This video ({sizeText(videoCost.mb)}) costs {videoCost.each} on each account{videoCost.n > 1 ? `, ${videoCost.total} for ${videoCost.n} accounts` : ""}, plus the usual post price. </>}
+                  Videos: {videoCost.summary}. Charged only once it&apos;s published.
                 </p>
               )}
               <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>

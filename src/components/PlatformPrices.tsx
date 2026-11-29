@@ -1,16 +1,19 @@
 "use client";
 // What each social platform costs: per connected account a month and per post, plus the X link-post
-// price and the video price per GB. Every number comes live from the price book (admin → Pricing →
+// price and the video price by size. Every number comes live from the price book (admin → Pricing →
 // Per-platform prices), or from the Enterprise contract in the dashboard. Nothing is hard-coded here.
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { type Currency, money } from "@/lib/money";
 import type { PlatformPrice } from "@/lib/types";
+import { DEFAULT_VIDEO_BANDS, sizeText, videoSummary, type VideoBands } from "@/lib/video";
 
 type Props = {
   platforms: PlatformPrice[];
   currency: Currency;
   /** Free each month on the general prices (0 with pay per post). */
   free?: { account: number; post: number; video_gb?: number };
+  /** Video prices by size (shown once below the table). */
+  video?: { rates: Partial<Record<string, number>>; bands?: VideoBands };
   /** Free posts each connected social account gets once. */
   welcomePosts?: number;
   /** Platforms that can't be connected yet: still listed, marked "coming soon". */
@@ -18,7 +21,7 @@ type Props = {
   contract?: boolean;
 };
 
-export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, soon = [], contract }: Props) {
+export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, soon = [], contract, video }: Props) {
   const list = platforms;
   const extras = list.some((p) => p.extraAccount || p.extraPost || p.extraLinkPost);
   const r = (n: number) => money(n, currency, "rate");
@@ -34,7 +37,7 @@ export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, so
                 <td className="mono">{p.accountRate ? `${r(p.accountRate)} / month` : "Free"}</td>
                 <td className="mono">{r(p.postRate)}{p.linkPostRate != null && <><br /><span className="muted" style={{ fontSize: 12 }}>{r(p.linkPostRate)} with a link</span></>}</td>
                 <td className="muted" style={{ fontSize: 13 }}>
-                  {[p.video && p.videoGbRate ? `Videos ${r(p.videoGbRate)} per GB` : "", p.network === "x" && !contract ? "Paid from your wallet" : ""].filter(Boolean).join(" · ") || "—"}
+                  {[p.video && video ? `Videos free up to ${sizeText((video.bands ?? DEFAULT_VIDEO_BANDS).freeMb)}` : p.video && p.videoGbRate ? `Videos ${r(p.videoGbRate)} per GB` : "", p.network === "x" && !contract ? "Paid from your wallet" : ""].filter(Boolean).join(" · ") || "—"}
                 </td>
               </tr>
             ))}
@@ -44,8 +47,9 @@ export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, so
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         {list.every((p) => !p.accountRate) ? "Connect as many accounts as you like for free. " : ""}
         You pay only for posts that go live: failed or cancelled posts are never charged.
-        {welcomePosts ? ` Each social account you connect gets its first ${welcomePosts} posts free, once (connecting it again, or in another workspace, doesn't start them again). X posts and video storage cost from the first one.` : ""}
+        {welcomePosts ? ` Each social account you connect gets its first ${welcomePosts} posts free, once (connecting it again, or in another workspace, doesn't start them again). X posts cost from the first one.` : ""}
         {free?.post ? ` ${free.post.toLocaleString()} posts each month are free${extras ? ", apart from a platform's own extra" : ""}.` : ""}
+        {video && list.some((p) => p.video) ? ` Videos, on each account they go to: ${videoSummary(video.rates, video.bands, currency)}.` : ""}
         {list.some((p) => p.network === "x") ? " X charges for every post it carries, more when the post has a link, so X costs more." : ""}
       </p>
     </div>
