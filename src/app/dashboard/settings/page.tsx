@@ -29,8 +29,11 @@ export default function Settings() {
   const w = current!;
   const manager = w.role === "owner" || w.role === "admin";
   const { usage, reload } = useUsage(w.id);
+  // Seats are free unless the price book gives them a rate.
+  const seatPaid = (usage?.lines.find((l) => l.unit === "seat")?.rate ?? 0) > 0;
   const [msg, setMsg] = useState<{ at: Where; ok: boolean; text: string } | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const seatCount = members.filter((m) => m.seat).length;
   const [invites, setInvites] = useState<Invite[]>([]);
   const [invite, setInvite] = useState({ email: "", role: "editor" });
   const [cap, setCap] = useState(w.capMinor == null ? "" : String(toMajor(w.capMinor)));
@@ -133,7 +136,7 @@ export default function Settings() {
         </section>
 
         <section id="team" className="card stack">
-          <h2>Team · {members.filter((m) => m.seat).length} paid seats</h2>
+          <h2>Team · {seatCount} {seatPaid ? "paid " : ""}seat{seatCount === 1 ? "" : "s"}</h2>
           {members.map((m) => (
             <div key={m.userId} className="row between">
               <span>{m.name} <span className="muted">{m.email}</span></span>
@@ -175,7 +178,7 @@ export default function Settings() {
             <small className="muted">If they already have a Ralvana account they&apos;re added now. If not, we email them an invite to sign up.</small>
             <InlineMsg msg={here("invite")} />
           </form>
-          <p className="muted" style={{ fontSize: 13 }}>Owners, admins and editors take a paid seat. Approvers and viewers are free. Editors write and schedule posts; approvers approve them or send them back; viewers look around.</p>
+          <p className="muted" style={{ fontSize: 13 }}>{seatPaid ? "Owners, admins and editors take a paid seat. Approvers and viewers are free." : "Adding people is free."} Editors write and schedule posts; approvers approve them or send them back; viewers look around.</p>
         </section>
       </fieldset>
 

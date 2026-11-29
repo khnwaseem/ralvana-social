@@ -10,7 +10,7 @@ import { TYPE_LABEL, UNIT_KEYS, VIDEO_UNITS, type Pricing, type Unit } from "@/l
 import { sizeText, videoSummary } from "@/lib/video";
 import { SalesForm } from "@/components/SalesForm";
 import { PlatformPrices } from "@/components/PlatformPrices";
-import { accountUrl } from "@/lib/site";
+import { accountUrl, LIVE_PLATFORMS } from "@/lib/site";
 
 // The calculator counts videos as medium ones (the free size up to the medium size); see the price list for the others.
 const LIMIT: Record<Unit, number> = { account: 60, post: 5000, ai_credit: 5000, seat: 50, video_m: 500, video_l: 0, video_gb: 0 };
@@ -100,10 +100,10 @@ export function PricingView() {
                     {(["personal", "business"] as const).map((k) => <button key={k} aria-pressed={k === type} onClick={() => setType(k)}>{TYPE_LABEL[k]}</button>)}
                   </div>
                 </div>
-                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} welcomePosts={t.welcomePosts} video={t.rates ? { rates: t.rates, bands: t.videoBands } : undefined} />
+                <PlatformPrices platforms={t.platforms} soon={t.platforms.map((p) => p.network).filter((n) => !LIVE_PLATFORMS.some((l) => l.id === n))} currency={cur} free={t.allowance} welcomePosts={t.welcomePosts} video={t.rates ? { rates: t.rates, bands: t.videoBands } : undefined} />
               </div>
             )}
-            {t?.tiers && <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Posts get cheaper as you post more: {t.tiers.map((x) => `${x.pct}% of the rate from post ${x.from.toLocaleString()}`).join(", ")}.</p>}
+            {t?.tiers?.some((x) => x.pct < 100) && <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Posts get cheaper as you post more: {t.tiers.map((x) => `${x.pct}% of the rate from post ${x.from.toLocaleString()}`).join(", ")}.</p>}
           </section>
 
           <section className="wrap sec">

@@ -2,7 +2,7 @@
 // The app at /dashboard. Needs a signed-in Ralvana account with a Social workspace.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Mark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -43,6 +43,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Reviews (Google Business Profile) is in the menu once a location is connected.
   const { accounts } = useAccounts(user ? current?.id : undefined);
   const reviews = !!accounts?.some((a) => a.network === "gbp");
+  // On phones the menu folds away behind a Menu button, so each page starts with its content.
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [path]);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
@@ -51,14 +54,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <PortfolioProvider workspaceId={current?.id}>
     <div className="shell">
-      <aside className="side dark">
+      <aside className={`side dark${menu ? " open" : ""}`}>
         <Link href="/" className="brand" style={{ color: "#fff" }}><Mark /> Social</Link>
+        <button type="button" className="btn sm side-toggle" aria-expanded={menu} aria-controls="dash-menu" onClick={() => setMenu((m) => !m)}>
+          {menu ? "Close" : "Menu"}{!menu && unread > 0 && <span className="count" aria-label={`${unread} unread alerts`}>{unread > 9 ? "9+" : unread}</span>}
+        </button>
         {workspaces.length > 1 ? (
           <select className="input" aria-label="Workspace" value={current?.id ?? ""} onChange={(e) => choose(e.target.value)} style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>
             {workspaces.map((w) => <option key={w.id} value={w.id} style={{ color: "#000" }}>{w.name}</option>)}
           </select>
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
+        <div id="dash-menu" className="side-menu">
         {current && <PortfolioSwitch />}
         <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/ai" || aiHelper).filter((n) => n.href !== "/dashboard/reviews" || reviews || path === n.href).filter((n) => n.href !== "/dashboard/billing" || ["owner", "admin", "editor"].includes(current?.role ?? "")).filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
           <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
@@ -69,6 +76,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
           <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
           <div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={signOut}>Sign out</button></div>
+        </div>
         </div>
       </aside>
       <main className="content">

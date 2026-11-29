@@ -24,7 +24,9 @@ export function walletState(u: Usage | null | undefined): WalletState | null {
   const unchargedMinor = asYouGo ? u.cap.unchargedMinor ?? 0 : 0;
   const overMinor = asYouGo ? 0 : Math.max(0, usedMinor - balanceMinor);
   const base = { balanceMinor, usedMinor, availableMinor, overMinor, unchargedMinor, contract };
-  if (u.cap.state === "paused" || (availableMinor <= 0 && (usedMinor > 0 || unchargedMinor > 0))) return { level: "out", ...base };
+  // A wallet that never had money and hasn't been used is "empty" (add money), not "used up".
+  const neverUsed = !contract && balanceMinor <= 0 && usedMinor <= 0 && unchargedMinor <= 0;
+  if ((u.cap.state === "paused" && !neverUsed) || (availableMinor <= 0 && (usedMinor > 0 || unchargedMinor > 0))) return { level: "out", ...base };
   if (u.cap.state === "warn") return { level: "low", ...base };
   if (balanceMinor <= 0) return { level: "empty", ...base };
   return null;

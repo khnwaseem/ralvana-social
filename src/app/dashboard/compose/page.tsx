@@ -189,7 +189,7 @@ export default function Compose() {
         <div className="page-h"><h1>Compose</h1></div>
         <div className="card stack" style={{ alignItems: "flex-start" }}>
           <h2>Connect an account first</h2>
-          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel, Pinterest or Bluesky, then come back to write your first post.</p>
+          <p className="muted">Connect a Facebook Page, an Instagram Business account, your LinkedIn profile, a YouTube channel, Pinterest, Bluesky, X, Threads, a Telegram channel, Mastodon or Tumblr, then come back to write your first post.</p>
           <Link className="btn primary" href="/dashboard/settings#accounts">Connect accounts</Link>
         </div>
       </>
