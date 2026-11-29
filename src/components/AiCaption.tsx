@@ -11,7 +11,7 @@ import { money, type Currency } from "@/lib/money";
 import { NETWORK_LABEL, type Network } from "@/lib/social";
 
 type Model = { id: string; label: string; provider: string; note: string; credits: number };
-type AiView = { ready: boolean; defaultModel: string; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
+type AiView = { ready: boolean; defaultModel: string; tasks?: Record<string, string>; models: Model[]; tones: string[]; lengths: string[]; languages: string[]; limits: Record<Network, number>; currency: string };
 type Quote = { credits: number; addMinor: number; currency: string; allowed: boolean; captions: number };
 export type AiResult = { network: Network | null; text: string; length: number; limit: number; trimmed: boolean };
 
@@ -67,7 +67,8 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
 
   const nets = [...new Set(networks)];
   const perNetwork = variants && prefs.perNetwork && nets.length > 1;
-  const model = view?.models.find((m) => m.id === prefs.model) ? prefs.model : view?.defaultModel ?? "";
+  // "" is Automatic: the model the admin chose for this task (write, rewrite or one per network).
+  const model = view?.models.find((m) => m.id === prefs.model) ? prefs.model : "";
   const source = action === "rewrite" ? text : brief;
   const body = { action, text: source, networks: nets, perNetwork, tone: prefs.tone, length: prefs.length, language: prefs.language, hashtags: prefs.hashtags, emojis: prefs.emojis, model };
 
@@ -145,11 +146,12 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
         <label className="field">Language
           <select value={prefs.language} onChange={(e) => set({ language: e.target.value })}>{view.languages.map((l) => <option key={l} value={l}>{l === "auto" ? "Same as my text" : l}</option>)}</select>
         </label>
-        <label className="field">AI model
+        {view.models.length > 0 && <label className="field">AI model
           <select value={model} onChange={(e) => set({ model: e.target.value })}>
-            {view.models.map((m) => <option key={m.id} value={m.id}>{m.label}{m.id === view.defaultModel ? " (default)" : ""}</option>)}
+            <option value="">Automatic (best for this)</option>
+            {view.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       <div className="row" style={{ gap: 18 }}>
         <label className="check"><input type="checkbox" checked={prefs.hashtags} onChange={(e) => set({ hashtags: e.target.checked })} /> Hashtags</label>
