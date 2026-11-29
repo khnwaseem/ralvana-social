@@ -19,7 +19,7 @@ import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { AiCaption } from "@/components/AiCaption";
-import { AiAltButton, ComposeAiTools } from "@/components/AiTools";
+import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
@@ -498,6 +498,7 @@ export default function Compose() {
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
               </label>
             )}
+            {!image && !uploading && <AiImageButton workspaceId={w.id} postText={text} onUse={setImage} />}
             <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
               : video && !hasPin ? `${[hasTT && "TikTok", hasBS && "Bluesky"].filter(Boolean).join(" and ") || "The network"} picks the cover from the video, so an image isn't needed.`
