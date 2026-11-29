@@ -61,7 +61,7 @@ export function pricingSummary(f: PriceFacts | null): string {
     "There are no plans or monthly fees.",
     free.length ? `${cap(free.join(" and "))} ${free.length > 1 ? "are" : "is"} free.` : "",
     "You pay for each post that goes live, from a prepaid wallet you top up.",
-    f.welcomePosts ? `Every social account you connect gets its first ${f.welcomePosts} post${f.welcomePosts === 1 ? "" : "s"} free, once${f.xExtra || f.videoPaid ? ` (${[f.xExtra && "X posts", f.videoPaid && "video storage"].filter(Boolean).join(" and ")} are charged from the first one)` : ""}.` : "",
+    f.welcomePosts ? `Every social account you connect gets its first ${f.welcomePosts} post${f.welcomePosts === 1 ? "" : "s"} free, once${f.xExtra || f.videoPaid ? ` (${[f.xExtra && "X posts", f.videoPaid && "video storage"].filter(Boolean).join(" and ")} are charged from the first one)` : ""}. Reconnecting an account doesn't reset them.` : "",
     f.monthlyFreePosts ? `${f.monthlyFreePosts.toLocaleString("en-US")} posts each month are free.` : "",
     f.tiers ? "Posts get cheaper as you post more." : "",
     "Failed or cancelled posts are never charged.",
