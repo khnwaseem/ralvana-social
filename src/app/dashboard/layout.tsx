@@ -16,12 +16,14 @@ import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
 import { useAccounts } from "@/lib/social";
+import { inboxCount } from "@/lib/inbox";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
   { href: "/dashboard/calendar", label: "Calendar" },
   { href: "/dashboard/compose", label: "Compose" },
   { href: "/dashboard/queue", label: "Queue" },
+  { href: "/dashboard/inbox", label: "Inbox" },
   { href: "/dashboard/approvals", label: "Approvals" },
   { href: "/dashboard/analytics", label: "Analytics" },
   { href: "/dashboard/reports", label: "Reports" },
@@ -47,6 +49,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // On phones the menu folds away behind a Menu button, so each page starts with its content.
   const [menu, setMenu] = useState(false);
   useEffect(() => { setMenu(false); }, [path]);
+  // Comments waiting for an answer, shown next to Inbox (stored counts; the Inbox page reads new ones).
+  const [inboxOpen, setInboxOpen] = useState(0);
+  const wsId = user ? current?.id : undefined;
+  useEffect(() => {
+    if (!wsId) return;
+    let live = true;
+    const load = () => inboxCount(wsId).then((r) => { if (live) setInboxOpen(r.open); }).catch(() => {});
+    load();
+    window.addEventListener("inbox-changed", load);
+    return () => { live = false; window.removeEventListener("inbox-changed", load); };
+  }, [wsId, path]);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
@@ -72,6 +85,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Link key={n.href} href={n.href} data-tour={n.href.split("/")[2] ?? "home"} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
             {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}
+            {n.href === "/dashboard/inbox" && inboxOpen > 0 && <span className="count" aria-label={`${inboxOpen} to answer`}>{inboxOpen > 99 ? "99+" : inboxOpen}</span>}
           </Link>
         ))}</nav>
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
