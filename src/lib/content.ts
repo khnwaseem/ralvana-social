@@ -34,6 +34,8 @@ export type FeaturePage = {
   /** Meta description, about 150 characters. */
   description: string; lead: string;
   points: [string, string][];
+  /** Short loops of the app for some points, by point title (files in public/media/features). */
+  clips?: Record<string, { name: string; alt: string }>;
 };
 
 /** /features/<slug>: each feature has its own page. Everything listed here is in the app today. */
@@ -50,6 +52,14 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Details in one panel", "Open a post to edit its text, move it, cancel it, copy it, or retry it if it failed."],
       ["Filter by client", "Pick a portfolio and the calendar shows only that client's accounts."],
     ],
+    clips: {
+      "Month, Week and Day": { name: "cal-views", alt: "Switching the calendar from Month to Week to Day, then stepping through the days." },
+      "Hover to preview": { name: "cal-hover", alt: "Resting the pointer on posts in the week view shows each post's text, image and accounts." },
+      "Click a slot to post": { name: "cal-slot", alt: "Clicking an empty time on the calendar opens a quick post for that time, with the text typed and a client picked." },
+      "Drag to reschedule": { name: "cal-drag", alt: "Dragging a post from Tuesday to Wednesday; the calendar confirms the new time with an Undo button." },
+      "Details in one panel": { name: "cal-panel", alt: "Opening a post that failed on one network shows what happened, how to fix it, and a Retry button." },
+      "Filter by client": { name: "cal-filter", alt: "Picking a client in the sidebar shows only that client's posts on the calendar." },
+    },
   },
   {
     slug: "publishing", name: "Compose and auto-publish", kicker: "Publish", title: "Write once,", titleAccent: "post everywhere",
@@ -63,6 +73,9 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Schedule or post now", "Pick a date and time in your own time zone, or publish straight away."],
       ["Official APIs only", "Posts go out through each network's own API and sign-in. No passwords shared, no browser tricks."],
     ],
+    clips: {
+      "One composer": { name: "compose", alt: "Picking four accounts in the composer and typing a post, with a live preview beside it." },
+    },
   },
   {
     slug: "queue-and-alerts", name: "Queue, alerts and retry", kicker: "Stay on top", title: "Know when", titleAccent: "something breaks",
@@ -76,6 +89,10 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Your choice of alerts", "Choose which alerts you get by email for each topic in Settings."],
       ["Never charged for failures", "Only posts that go live are paid for."],
     ],
+    clips: {
+      "The queue": { name: "queue", alt: "Scrolling the queue of scheduled posts, each with its time, accounts and status." },
+      "Retry": { name: "alerts", alt: "An alert for a post that failed on Pinterest, saying what happened and how to fix it, with a Retry button." },
+    },
   },
   {
     slug: "analytics", name: "Analytics", kicker: "Improve", title: "Know what", titleAccent: "works",
@@ -123,6 +140,10 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Filtered views", "The calendar, queue and analytics show only the chosen client."],
       ["Faster composing", "Pick a portfolio in the composer to select all of that client's accounts at once."],
     ],
+    clips: {
+      "Group accounts by client": { name: "portfolios", alt: "The portfolios page with one card per client, then choosing a client in the sidebar." },
+      "Filtered views": { name: "cal-filter", alt: "Picking a client in the sidebar shows only that client's posts on the calendar." },
+    },
   },
   {
     slug: "wallet", name: "Prepaid wallet", kicker: "Pay as you go", title: "Pay only", titleAccent: "for what you post",
