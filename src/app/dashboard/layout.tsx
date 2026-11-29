@@ -17,6 +17,7 @@ import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
 import { useAccounts } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
+import { useSupportUnread } from "@/components/SupportChat";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -33,6 +34,7 @@ const NAV = [
   { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/billing", label: "Usage & billing" },
   { href: "/dashboard/settings", label: "Settings" },
+  { href: "/dashboard/support", label: "Contact us" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -61,6 +63,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => { live = false; window.removeEventListener("inbox-changed", load); };
   }, [wsId, path]);
 
+  const supportUnread = useSupportUnread(!!user, path);
+
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
 
@@ -71,7 +75,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <aside className={`side dark${menu ? " open" : ""}`}>
         <Link href="/" className="brand" style={{ color: "#fff" }}><Mark /> Social</Link>
         <button type="button" className="btn sm side-toggle" aria-expanded={menu} aria-controls="dash-menu" onClick={() => setMenu((m) => !m)}>
-          {menu ? "Close" : "Menu"}{!menu && unread > 0 && <span className="count" aria-label={`${unread} unread alerts`}>{unread > 9 ? "9+" : unread}</span>}
+          {menu ? "Close" : "Menu"}{!menu && unread + supportUnread > 0 && <span className="count" aria-label={`${unread + supportUnread} unread`}>{unread + supportUnread > 9 ? "9+" : unread + supportUnread}</span>}
         </button>
         {workspaces.length > 1 ? (
           <select className="input" aria-label="Workspace" value={current?.id ?? ""} onChange={(e) => choose(e.target.value)} style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>
@@ -85,6 +89,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Link key={n.href} href={n.href} data-tour={n.href.split("/")[2] ?? "home"} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
             {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}
+            {n.href === "/dashboard/support" && supportUnread > 0 && <span className="count" aria-label={`${supportUnread} new answers`}>{supportUnread > 9 ? "9+" : supportUnread}</span>}
             {n.href === "/dashboard/inbox" && inboxOpen > 0 && <span className="count" aria-label={`${inboxOpen} to answer`}>{inboxOpen > 99 ? "99+" : inboxOpen}</span>}
           </Link>
         ))}</nav>
