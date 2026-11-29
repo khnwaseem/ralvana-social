@@ -1,12 +1,20 @@
 "use client";
-// A list of posts with their status per account, and Cancel for scheduled ones.
+// A list of posts with their status per account, Cancel for scheduled ones, and Retry for failed
+// ones (sends again only to the accounts where it failed). Each failed account says how to fix it.
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { refreshAlerts, retryPost } from "@/lib/notifications";
 import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, fmtWhen, type Post } from "@/lib/social";
 
 export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { posts: Post[]; workspaceId: string; canEdit: boolean; onChange: () => void; empty: React.ReactNode }) {
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
   if (!posts.length) return <>{empty}</>;
+  const retry = async (p: Post) => {
+    setError(""); setBusy(p.id);
+    try { await retryPost(workspaceId, p.id); refreshAlerts(); onChange(); } catch (e) { setError((e as Error).message); }
+    setBusy("");
+  };
   const cancel = async (p: Post) => {
     if (!window.confirm("Cancel this post? It won't go out.")) return;
     setError("");
@@ -33,11 +41,15 @@ export function PostList({ posts, workspaceId, canEdit, onChange, empty }: { pos
                     : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to {NETWORK_LABEL[t.network]}, {Math.round(t.progress * 100)}% sent</span>
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
+                  {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
                 </li>
               ))}
             </ul>
           </div>
-          {canEdit && p.status === "scheduled" && !p.targets.some((t) => t.status === "published") ? <button className="btn sm" onClick={() => cancel(p)}>Cancel</button> : <span />}
+          {canEdit && p.status === "scheduled" && !p.targets.some((t) => t.status === "published") ? <button className="btn sm" onClick={() => cancel(p)}>Cancel</button>
+            : canEdit && (p.status === "failed" || p.status === "partial") && p.targets.some((t) => t.status === "failed") && !p.video?.deleted
+              ? <button className="btn sm primary" disabled={busy === p.id} onClick={() => retry(p)}>{busy === p.id ? "Retrying…" : "Retry"}</button>
+              : <span />}
         </article>
       ))}
     </div>

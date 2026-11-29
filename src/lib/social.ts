@@ -68,6 +68,8 @@ export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boo
 export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled";
 export type Target = {
   accountId: string; network: Network; name: string; status: PostStatus; url: string; error: string; publishedAt: string | null;
+  /** For a failed account: what to do about it, in plain words. */
+  fix?: string;
   /** Something worth knowing about a published post (e.g. YouTube kept it Private). */
   note?: string;
   /** A video upload under way: 0 to 1. */
@@ -77,7 +79,7 @@ export type Target = {
 };
 export type Post = {
   id: string; text: string; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
-  video?: { id: string; name: string; bytes: number } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
+  video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
 };
