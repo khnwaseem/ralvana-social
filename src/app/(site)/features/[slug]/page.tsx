@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FEATURE_PAGES, featureBySlug } from "@/lib/content";
+import { FEATURE_PAGES, liveFeatures } from "@/lib/content";
+import { getPricing, priceFacts } from "@/lib/pricing-live";
 import { pageMeta } from "@/lib/seo";
 import { Cta, PageHero } from "@/components/SitePage";
 import { FeatureClip } from "@/components/FeatureClip";
@@ -9,17 +10,22 @@ import { FeatureClip } from "@/components/FeatureClip";
 type Props = { params: Promise<{ slug: string }> };
 
 export const dynamicParams = false;
+// AI pages and points come and go with what is switched on in admin, read with the prices.
+export const revalidate = 600;
+const live = async (slug: string) => liveFeatures(priceFacts(await getPricing())).find((f) => f.slug === slug);
 export function generateStaticParams() { return FEATURE_PAGES.map((f) => ({ slug: f.slug })); }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const f = featureBySlug((await params).slug);
+  const f = await live((await params).slug);
   return f ? pageMeta({ title: f.name, description: f.description, path: `/features/${f.slug}` }) : {};
 }
 
 export default async function FeaturePage({ params }: Props) {
-  const f = featureBySlug((await params).slug);
+  const { slug } = await params;
+  const all = liveFeatures(priceFacts(await getPricing()));
+  const f = all.find((x) => x.slug === slug);
   if (!f) notFound();
-  const others = FEATURE_PAGES.filter((x) => x.slug !== f.slug);
+  const others = all.filter((x) => x.slug !== f.slug);
   const shown = f.points.filter(([t]) => f.clips?.[t]);
   const rest = f.points.filter(([t]) => !f.clips?.[t]);
   return (

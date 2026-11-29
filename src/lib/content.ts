@@ -17,7 +17,7 @@ export function faqs(f: PriceFacts | null): (Faq & { top?: boolean })[] {
     { top: true, q: "Does it really post for me automatically?", a: "Yes. Once a post is scheduled, Ralvana publishes it at that time through each network's official API. You don't need to be online." },
     { top: true, q: "What happens if a post fails?", a: "You get an email and a notice in the app that says what went wrong and how to fix it. Fix it and press Retry. A failed post is never charged." },
     { top: true, q: "How does pricing work?", a: pricingSummary(f) },
-    { q: "Can AI write my captions?", a: "Yes. In Compose, AI can write or rewrite a caption, make a version for each network, suggest hashtags, translate, turn a long post into a thread, write image alt text and create an image. It can also suggest replies, plan a week of ideas, explain your analytics and find your best times to post. AI is paid in AI credits from your wallet: you see the price first and pay only when it answers." },
+    ...(aiOn(f) ? [{ q: "Can AI help me write posts?", a: aiAnswer(f) }] : []),
     { q: "Do I need a subscription?", a: "No. Ralvana Social is prepaid: add money to your wallet with Razorpay (cards, UPI, netbanking and international cards) and each post is paid from it. The app shows what a post costs before you schedule it." },
     { q: "Why do X posts cost more?", a: "X charges for every post made through its API, and more for posts with a link. That cost is passed on, so X posts have their own price, shown before you post." },
     { q: "Which currencies can I pay in?", a: `${list([...CURRENCY_CODES])}. We suggest one from where you are, and you can change it until your first payment.` },
@@ -30,11 +30,31 @@ export function faqs(f: PriceFacts | null): (Faq & { top?: boolean })[] {
   ];
 }
 
+/** An AI task id (backend TASKS), or "any" for any AI tool. */
+type Point = [string, string] | [string, string, string];
+
+/** Whether an AI tool is on for customers, from the live pricing. Unknown (API down) counts as off. */
+export const aiOn = (f: PriceFacts | null, task = "any") => !!f && (task === "any" ? f.aiTasks.length > 0 : f.aiTasks.includes(task));
+
+const AI_SAYS: [string, string][] = [
+  ["write", "write or rewrite a caption"], ["variants", "make a version for each network"], ["hashtags", "suggest hashtags"],
+  ["translate", "translate a post"], ["repurpose", "turn a long post into a thread or video script"], ["alt_text", "write image alt text"],
+  ["image", "create an image"], ["replies", "suggest replies to comments"], ["ideas", "plan a week of post ideas"],
+  ["analytics_summary", "explain your analytics in plain words"], ["best_time", "find your best times to post"],
+];
+function aiAnswer(f: PriceFacts | null): string {
+  const can = AI_SAYS.filter(([t]) => aiOn(f, t)).map(([, s]) => s);
+  return `Yes. AI can ${list(can)}. It's paid in AI credits from your wallet: you see the price first and pay only when it answers.`;
+}
+
 export type FeaturePage = {
   slug: string; name: string; kicker: string; title: string; titleAccent: string;
   /** Meta description, about 150 characters. */
   description: string; lead: string;
-  points: [string, string][];
+  /** [title, text, AI task it needs]. A point that needs an AI task shows only while that task is on. */
+  points: Point[];
+  /** The whole page needs AI: it shows only while some AI tool is on. */
+  ai?: boolean;
   /** Short loops of the app for some points, by point title (files in public/media/features). */
   clips?: Record<string, { name: string; alt: string }>;
 };
@@ -68,7 +88,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
     lead: "One composer for every network. Pick the accounts, write the post, add your media and choose a time. Ralvana posts it for you.",
     points: [
       ["One composer", "Choose any mix of accounts and write the post once, or start a quick post right from the calendar."],
-      ["AI when you want it", "Write, rewrite, translate or add hashtags with AI, or give each network its own version. Paid from your wallet, price shown first."],
+      ["AI when you want it", "Write, rewrite, translate or add hashtags with AI, or give each network its own version. Paid from your wallet, price shown first.", "write"],
       ["Fits every network", "Live character counts for each network, so a post that's too long for X or Bluesky is caught before it's scheduled."],
       ["Images and video", "Add images, or upload a video for YouTube, Pinterest, Bluesky and X. Video prices depend on size, as shown on the pricing page. Videos are kept privately until they're published, then deleted."],
       ["Network options", "YouTube title and privacy, Pinterest board and link, Bluesky alt text."],
@@ -80,22 +100,22 @@ export const FEATURE_PAGES: FeaturePage[] = [
     },
   },
   {
-    slug: "ai-assistant", name: "AI assistant", kicker: "Write faster", title: "Captions in", titleAccent: "seconds",
+    slug: "ai-assistant", name: "AI assistant", kicker: "Write faster", title: "Captions in", titleAccent: "seconds", ai: true,
     description: "AI for social media: write and rewrite captions, a version per network, hashtags, translations, alt text, images, reply ideas, weekly ideas and best times to post.",
     lead: "AI helps at every step, from the first idea to the best time to post. You see the price before anything runs, and it's paid from your wallet only when the AI answers.",
     points: [
-      ["Write or rewrite a caption", "Start from a few words, or improve what you wrote. Pick the tone, length, language, emojis and hashtags."],
-      ["A version for each network", "One caption per network, each cut to fit, so X and Bluesky get short ones and LinkedIn a fuller one."],
-      ["Hashtag ideas", "Hashtags that suit the post and the networks it goes to."],
-      ["Translate", "The post in other languages, each within the networks' limits."],
-      ["Repurpose a long post", "Turn a long post into a thread, a short caption or a video script."],
-      ["Create an image", "Describe the picture you want and add it to the post."],
-      ["Alt text for images", "A description of the image for screen readers, on Bluesky, X and Pinterest."],
-      ["Reply suggestions", "Three replies to a comment, in your brand's voice."],
-      ["Weekly ideas", "A week of post ideas from what you do and what you posted lately."],
-      ["Analytics in plain words", "What worked and what didn't, from your Analytics page."],
-      ["Best times to post", "When each account's posts did best over the last 90 days, in your time zone."],
-      ["Price first, from your wallet", "AI is paid in AI credits from the same prepaid wallet. You see the price first and pay only when the AI answers."],
+      ["Write or rewrite a caption", "Start from a few words, or improve what you wrote. Pick the tone, length, language, emojis and hashtags.", "write"],
+      ["A version for each network", "One caption per network, each cut to fit, so X and Bluesky get short ones and LinkedIn a fuller one.", "variants"],
+      ["Hashtag ideas", "Hashtags that suit the post and the networks it goes to.", "hashtags"],
+      ["Translate", "The post in other languages, each within the networks' limits.", "translate"],
+      ["Repurpose a long post", "Turn a long post into a thread, a short caption or a video script.", "repurpose"],
+      ["Create an image", "Describe the picture you want and add it to the post.", "image"],
+      ["Alt text for images", "A description of the image for screen readers, on Bluesky, X and Pinterest.", "alt_text"],
+      ["Reply suggestions", "Three replies to a comment, in your brand's voice.", "replies"],
+      ["Weekly ideas", "A week of post ideas from what you do and what you posted lately.", "ideas"],
+      ["Analytics in plain words", "What worked and what didn't, from your Analytics page.", "analytics_summary"],
+      ["Best times to post", "When each account's posts did best over the last 90 days, in your time zone.", "best_time"],
+      ["Price first, from your wallet", "AI is paid in AI credits from the same prepaid wallet. You see the price first and pay only when the AI answers.", "any"],
     ],
   },
   {
@@ -125,8 +145,8 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["By account", "Compare your accounts side by side."],
       ["By post", "See which posts did best, with a link to each one on its network."],
       ["Filter by client", "Pick a portfolio to see one client's numbers on their own."],
-      ["Summary in plain words", "Ask the AI what worked and what didn't, and what to try next."],
-      ["Best times to post", "When each account's posts did best, worked out from its own past posts."],
+      ["Summary in plain words", "Ask the AI what worked and what didn't, and what to try next.", "analytics_summary"],
+      ["Best times to post", "When each account's posts did best, worked out from its own past posts.", "best_time"],
     ],
   },
   {
@@ -176,15 +196,25 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Top up with Razorpay", "Cards, UPI and netbanking, plus international cards. You get a receipt by email."],
       ["Price before you post", "The composer and the calendar show what a post costs before you schedule it, and which accounts still have free posts."],
       ["Your currency", `${list([...CURRENCY_CODES])}.`],
-      ["AI from the same wallet", "AI captions, images and the other AI tools are paid in AI credits from the same balance, price shown first."],
+      ["AI from the same wallet", "AI captions, images and the other AI tools are paid in AI credits from the same balance, price shown first.", "any"],
       ["Clear history", "Your wallet lists every top-up and payment, and the dashboard shows this month's usage."],
     ],
   },
 ];
 export const featureBySlug = (slug: string) => FEATURE_PAGES.find((f) => f.slug === slug);
 
-/** In progress. Shown as "on the way" so nothing on the site promises what isn't built yet. */
-export const COMING: [string, string][] = [
+/** The feature pages and points customers can use now: AI ones only while that AI tool is on. */
+export function liveFeatures(f: PriceFacts | null): (FeaturePage & { points: [string, string][] })[] {
+  return FEATURE_PAGES.filter((p) => !p.ai || aiOn(f)).map((p) => ({
+    ...p, points: p.points.filter(([, , task]) => !task || aiOn(f, task)).map(([t, b]) => [t, b] as [string, string]),
+  }));
+}
+
+/** In progress, or built but not switched on yet. Shown as "on the way" so nothing on the site
+ * promises what customers can't use. */
+export const coming = (f: PriceFacts | null): [string, string][] => [
+  ...(aiOn(f, "write") ? [] : [["AI captions and hashtags", "Draft, rewrite and translate captions."] as [string, string]]),
+  ...(aiOn(f, "best_time") ? [] : [["Best-time suggestions", "A suggested time for each network, from when your audience is active."] as [string, string]]),
   ["Client reports", "Share a PDF or CSV report with a client."],
   ["LinkedIn company Pages", "Waiting for LinkedIn to approve Page access."],
 ];

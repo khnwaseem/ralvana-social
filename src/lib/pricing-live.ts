@@ -34,6 +34,8 @@ export type PriceFacts = {
   tiers: boolean;
   /** The cheapest post price in the currency the prices were read in (rate units), for JSON-LD. */
   lowPostRate: number | null; currency: string;
+  /** AI tools customers can use somewhere (switched on and with a working model). Empty: AI isn't shown. */
+  aiTasks: string[];
 };
 
 export function priceFacts(p: Pricing | null): PriceFacts | null {
@@ -53,6 +55,7 @@ export function priceFacts(p: Pricing | null): PriceFacts | null {
     tiers: (t.tiers ?? []).some((x) => x.pct < 100),
     lowPostRate: postRates.length ? Math.min(...postRates) : null,
     currency: p.currency,
+    aiTasks: p.ai?.tasks ?? [],
   };
 }
 
@@ -66,7 +69,7 @@ export function pricingSummary(f: PriceFacts | null): string {
     "You pay for each post that goes live, from a prepaid wallet you top up.",
     f.welcomePosts ? `Every social account you connect gets its first ${f.welcomePosts} post${f.welcomePosts === 1 ? "" : "s"} free, once${f.xExtra ? " (X posts are charged from the first one, because X charges for each)" : ""}. Reconnecting an account doesn't reset them.` : "",
     f.videoFreeMb != null ? `Videos up to ${f.videoFreeMb} MB cost nothing extra; bigger ones are priced by size.` : f.videoPaid ? "Videos add a small charge by size." : "",
-    f.aiPaid ? "AI tools (captions, hashtags, translations, images and more) are paid in AI credits from the same wallet; you see the price before anything runs." : "",
+    f.aiPaid && f.aiTasks.length ? "AI tools are paid in AI credits from the same wallet; you see the price before anything runs." : "",
     f.monthlyFreePosts ? `${f.monthlyFreePosts.toLocaleString("en-US")} posts each month are free.` : "",
     f.tiers ? "Posts get cheaper as you post more." : "",
     "Failed or cancelled posts are never charged.",

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Mark } from "./Logo";
 import { accountUrl, BLOG_LIVE, BLOG_PATH, COMPANY_URL, PLATFORMS, SUPPORT_EMAIL } from "@/lib/site";
-import { FEATURE_PAGES } from "@/lib/content";
+import { liveFeatures } from "@/lib/content";
+import { getPricing, priceFacts } from "@/lib/pricing-live";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const features = liveFeatures(priceFacts(await getPricing()));
   return (
     <footer className="ft">
       <div className="wrap">
@@ -18,7 +20,7 @@ export function SiteFooter() {
           {BLOG_LIVE && <li><Link href={BLOG_PATH}>Blog</Link></li>}
           <li><a href={accountUrl("signup")}>Start free</a></li><li><Link href="/dashboard">Dashboard</Link></li>
         </ul></div>
-        <div><span className="label">Features</span><ul>{FEATURE_PAGES.map((f) => <li key={f.slug}><Link href={`/features/${f.slug}`}>{f.name}</Link></li>)}</ul></div>
+        <div><span className="label">Features</span><ul>{features.map((f) => <li key={f.slug}><Link href={`/features/${f.slug}`}>{f.name}</Link></li>)}</ul></div>
         <div><span className="label">Platforms</span><ul>{PLATFORMS.filter((p) => p.status === "live").map((p) => <li key={p.id}><Link href={`/platforms/${p.id}`}>{p.name}</Link></li>)}</ul></div>
         <div><span className="label">Ralvana</span><ul>
           <li><Link href="/contact">Contact</Link></li><li><a href={COMPANY_URL}>ralvana.com</a></li><li><a href={`${COMPANY_URL}/products`}>More products</a></li><li><a href={`${COMPANY_URL}/company`}>Company</a></li>
