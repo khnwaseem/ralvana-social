@@ -434,3 +434,13 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
 .clip-row > article { border: 2px solid var(--rule); background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .clip-row > article > div { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 6px; }
 .clip-row h3 { font-size: 18px; text-transform: uppercase; }
+
+/* Messages next to the form that caused them (InlineMsg), and a short flash on their card. */
+.notice.bad { background: color-mix(in srgb, var(--danger) 12%, var(--paper)); border-color: var(--danger); }
+.inline-msg { margin: 0; display: flex; gap: 10px; align-items: baseline; }
+.inline-msg > span { flex: 1 1 auto; min-width: 0; }
+.inline-msg > b { font-family: var(--mono); }
+.card.flash { animation: card-flash 1.8s ease-out; }
+@keyframes card-flash { 0%, 35% { outline: 3px solid var(--amber); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
+.input[aria-invalid="true"], .field input[aria-invalid="true"] { border-color: var(--danger); }
+.invite-row { border-top: 1px dashed var(--rule); padding-top: 10px; }

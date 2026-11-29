@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Prefs, Topic } from "@/lib/notifications";
+import { InlineMsg } from "@/components/InlineMsg";
 
 export function AlertPrefs() {
   const { user } = useAuth();
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [prefs, setPrefs] = useState<Prefs>({});
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; key?: string } | null>(null);
 
   useEffect(() => {
     api<{ notifications: Prefs; topics: Topic[] }>("/auth/me/notifications")
@@ -26,8 +27,8 @@ export function AlertPrefs() {
     try {
       const r = await api<{ notifications: Prefs }>("/auth/me/notifications", { method: "PUT", body: { [key]: { [channel]: on } } });
       setPrefs(r.notifications);
-      setMsg({ ok: true, text: "Saved." });
-    } catch (e) { setPrefs(before); setMsg({ ok: false, text: (e as Error).message }); }
+      setMsg({ ok: true, text: `Saved: ${topics?.find((x) => x.key === key)?.label ?? "alert"} ${channel === "email" ? "by email" : "in the app"} is ${on ? "on" : "off"}.`, key });
+    } catch (e) { setPrefs(before); setMsg({ ok: false, text: (e as Error).message, key }); }
   };
 
   return (
@@ -37,7 +38,7 @@ export function AlertPrefs() {
         Choose what you hear about, and where. Emails go to <b>{user?.email}</b> from no-reply@ralvana.com. In-app alerts appear under <Link className="link" href="/dashboard/alerts">Alerts</Link>.
         These are just for you: each team member picks their own.
       </p>
-      {msg && <p className={msg.ok ? "notice ok" : "notice"} role="status">{msg.text}</p>}
+      {!msg?.key && <InlineMsg msg={msg} />}
       {!topics ? <p className="muted">Loading…</p> : (
         <div style={{ overflowX: "auto" }}>
           <table className="t prefs">
@@ -52,7 +53,7 @@ export function AlertPrefs() {
                     </td>
                   ))}
                 </tr>
-              ))}
+              )).flatMap((row, i) => (msg?.key && msg.key === topics[i].key ? [row, <tr key={`${topics[i].key}-msg`}><td colSpan={3}><InlineMsg msg={msg} /></td></tr>] : [row]))}
             </tbody>
           </table>
         </div>

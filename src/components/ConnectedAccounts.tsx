@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { type Currency, money } from "@/lib/money";
 import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectPinterestUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
+import { InlineMsg, type Msg } from "@/components/InlineMsg";
 
 /** Platforms that can be connected on this server (the price list shows these). */
 const connectable = (a: Available | null | undefined) => [
@@ -74,16 +75,16 @@ export function ConnectedAccounts() {
   const priceOf = (n: string) => prices?.platforms.find((p) => p.network === n);
   const hasMeta = !!accounts?.some((a) => a.network === "facebook" || a.network === "instagram");
   const [busy, setBusy] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<Msg>(null);
   // Bluesky: a small form for an optional handle (empty = sign in on bsky.social).
   const [bsky, setBsky] = useState(false);
   const [handle, setHandle] = useState("");
 
   const disconnect = async (id: string, name: string) => {
     if (!window.confirm(`Disconnect ${name}? Scheduled posts to it won't go out.`)) return;
-    setBusy(id); setMsg("");
-    try { await api(`/social/${w.id}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }); setMsg(`${name} disconnected, and its access was deleted.`); await reload(); }
-    catch (e) { setMsg((e as Error).message); }
+    setBusy(id); setMsg(null);
+    try { await api(`/social/${w.id}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }); setMsg({ ok: true, text: `${name} disconnected, and its access was deleted.` }); await reload(); }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     finally { setBusy(""); }
   };
 
@@ -91,7 +92,7 @@ export function ConnectedAccounts() {
     <section id="accounts" className="card stack">
       <h2>Connected social accounts</h2>
       <Result />
-      {msg && <p className="notice ok" role="status">{msg}</p>}
+      <InlineMsg msg={msg} />
       {error && <p className="error">{error}</p>}
       <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
 

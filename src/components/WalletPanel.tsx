@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { fromMajor, money, type Currency } from "@/lib/money";
 import { PAYMENT_STATUS, checkout, type Invoice, type Order, type PaymentOptions } from "@/lib/razorpay";
+import { InlineMsg } from "@/components/InlineMsg";
 
 type Props = { workspaceId: string; currency: Currency; manager: boolean; onPaid?: () => void; footer?: React.ReactNode };
 
@@ -50,7 +51,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
 
   return (
     <div className="stack" style={{ gap: 20 }}>
-      {msg && <p className={msg.ok ? "notice ok" : "notice"} role="status">{msg.text}</p>}
+      <InlineMsg msg={msg} />
       {opts?.mode === "test" && <p className="notice">Test mode: payments use Razorpay test keys and no real money moves.</p>}
 
       <div className="row" style={{ gap: 12, alignItems: "stretch" }}>
