@@ -50,7 +50,7 @@ export default function Settings() {
         <section className="card stack">
           <h2>Account type · {TYPE_LABEL[w.accountType]}</h2>
           {enterprise ? (
-            <p className="muted">This workspace is on an Enterprise contract. Rates, included usage and billing follow the contract. Contact your account manager to change it.</p>
+            <p className="muted">This workspace is on an Enterprise contract. Rates and included usage follow the contract. Like every workspace it is prepaid: usage beyond what the contract includes, and the monthly commitment, are paid from the wallets of the contract&apos;s workspaces. Contact your account manager to change the contract.</p>
           ) : (
             <>
               <div className="seg" role="group" aria-label="Account type">
@@ -61,7 +61,7 @@ export default function Settings() {
                   })}>{TYPE_LABEL[t]}</button>
                 ))}
               </div>
-              <p className="muted" style={{ fontSize: 13 }}>Personal is for individuals and creators. Business adds approvals, client workspaces and tax invoices. Need SSO, a contract or invoice billing? <Link className="link" href="/pricing#talk">Talk to sales about Enterprise</Link>.</p>
+              <p className="muted" style={{ fontSize: 13 }}>Personal is for individuals and creators. Business adds approvals, client workspaces and tax invoices. Need SSO, your own rates or a contract? <Link className="link" href="/pricing#talk">Talk to sales about Enterprise</Link>.</p>
             </>
           )}
         </section>
@@ -78,8 +78,8 @@ export default function Settings() {
 
         {!enterprise && (
           <section className="card stack">
-            <h2>Spending cap</h2>
-            <p className="muted" style={{ fontSize: 13 }}>When the month reaches the cap, new posts and AI wait until next month or until you raise it. Posts you already scheduled still go out.{usage?.kind === "workspace" ? ` So far this month: ${money(usage.totalMinor, w.currency as Currency)}.` : ""}</p>
+            <h2>Spending cap (optional)</h2>
+            <p className="muted" style={{ fontSize: 13 }}>Ralvana is prepaid: paid posts come from your wallet, so you never spend more than you add. A cap is an extra monthly limit on top of that. When the month reaches it, new paid posts and AI wait until next month or until you raise it.{usage?.kind === "workspace" ? ` So far this month: ${money(usage.totalMinor, w.currency as Currency)}.` : ""}</p>
             <div className="row" style={{ alignItems: "flex-end" }}>
               <label className="field" style={{ flex: "1 1 180px" }}>Monthly cap ({w.currency})<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
               <label className="field" style={{ flex: "1 1 140px" }}>Warn me at (%)<input inputMode="numeric" value={warn} onChange={(e) => setWarn(e.target.value)} /></label>
@@ -88,13 +88,11 @@ export default function Settings() {
           </section>
         )}
 
-        {!enterprise && (
-          <section id="wallet" className="card stack">
-            <h2>Wallet</h2>
-            <WalletPanel workspaceId={w.id} currency={w.currency as Currency} manager={manager} onPaid={() => { refresh(); reload(); }}
-              footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
-          </section>
-        )}
+        <section id="wallet" className="card stack">
+          <h2>Wallet</h2>
+          <WalletPanel workspaceId={w.id} currency={w.currency as Currency} manager={manager} onPaid={() => { refresh(); reload(); }}
+            footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
+        </section>
 
         <section id="team" className="card stack">
           <h2>Team · {members.filter((m) => m.seat).length} paid seats</h2>

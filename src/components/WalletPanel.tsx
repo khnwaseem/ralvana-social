@@ -55,9 +55,9 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
 
       <div className="row" style={{ gap: 12, alignItems: "stretch" }}>
         {[
-          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.prepaid ? "Prepaid: usage is limited by this" : "Recharge to pay as you go"],
+          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Prepaid: paid posts come from this"],
           ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", "Taken from the wallet on the 1st"],
-          ["Available now", w ? money(w.availableMinor, cur) : "…", "For new posts and AI this month"],
+          ["Available now", w ? money(w.availableMinor, cur) : "…", w?.contract ? "Beyond what your contract includes" : "For new posts and AI this month"],
         ].map(([k, v, note]) => (
           <div key={k} className="card" style={{ flex: "1 1 180px", padding: 16 }}>
             <span className="label">{k}</span>
@@ -112,8 +112,8 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
         <summary style={{ cursor: "pointer", fontWeight: 700 }}>How the wallet works</summary>
         <ul className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "10px 0 0", paddingLeft: 18 }}>
           <li>Every workspace has its own wallet in its own currency. An agency can keep one per client.</li>
-          <li>Ralvana Social is pay-as-you-go. Each month&apos;s free allowance costs nothing. After that you pay per connected account, published post, AI credit and team seat, at the rates on the pricing page.</li>
-          <li>During the month, &quot;Used this month&quot; grows as you post. New posts and AI pause when it reaches your wallet balance. Posts you already scheduled still go out.</li>
+          <li>Ralvana Social is prepaid. Anything free stays free. Paid work, such as published posts, is paid from this wallet at the rates on the pricing page.</li>
+          <li>During the month, &quot;Used this month&quot; grows as you post. When it reaches your wallet balance, new paid posts and AI pause, and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
           <li>On the 1st, last month&apos;s bill is taken from the wallet and you get an invoice by email. If the wallet didn&apos;t cover it all, pay the rest here.</li>
           <li>Wallet money never expires while the workspace is active. Your first payment fixes the workspace&apos;s currency.</li>
         </ul>

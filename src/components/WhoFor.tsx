@@ -5,7 +5,7 @@ import { accountUrl } from "@/lib/site";
 const TYPES = [
   { k: "Personal", who: "Creators, freelancers and personal brands.", pts: ["Up to 3 connected accounts free", "AI captions and hashtags", "Best-time suggestions"], href: accountUrl("signup", "/dashboard", { type: "personal" }), cta: "Start free" },
   { k: "Business", who: "Shops, agencies and teams that post for a brand.", pts: ["Team seats and approvals", "Shared content calendar", "Client-ready reports"], href: accountUrl("signup", "/dashboard", { type: "business" }), cta: "Start free", hot: true },
-  { k: "Enterprise", who: "Large companies with many brands, regions or strict rules.", pts: ["Yearly contract with your own rates", "SSO, SCIM and audit log", "Invoice billing, SLA and data region"], href: "/pricing#enterprise", cta: "Talk to sales" },
+  { k: "Enterprise", who: "Large companies with many brands, regions or strict rules.", pts: ["Yearly contract with your own rates", "SSO, SCIM and audit log", "Prepaid wallet, SLA and data region"], href: "/pricing#enterprise", cta: "Talk to sales" },
 ];
 
 export function WhoFor() {
