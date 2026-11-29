@@ -13,6 +13,7 @@ import { VerifyBanner } from "@/components/VerifyEmail";
 import { useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
+import { hasAi, useAiView } from "@/components/AiCaption";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -21,6 +22,7 @@ const NAV = [
   { href: "/dashboard/queue", label: "Queue" },
   { href: "/dashboard/approvals", label: "Approvals" },
   { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/ai", label: "AI helper" },
   { href: "/dashboard/portfolios", label: "Portfolios" },
   { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/settings", label: "Settings" },
@@ -31,6 +33,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const { user, workspaces, current, choose, refresh } = useAuth();
   const { unread } = useAlerts(user ? current?.id : undefined);
+  // The AI helper is in the menu only while replies or ideas are switched on for this workspace.
+  const ai = useAiView(user ? current?.id ?? "" : "");
+  const aiHelper = hasAi(ai, "replies") || hasAi(ai, "ideas");
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
@@ -48,7 +53,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
         {current && <PortfolioSwitch />}
-        <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
+        <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/ai" || aiHelper).filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
           <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
             {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}

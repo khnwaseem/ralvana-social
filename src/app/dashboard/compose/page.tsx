@@ -19,6 +19,7 @@ import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { AiCaption } from "@/components/AiCaption";
+import { AiAltButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
@@ -454,6 +455,9 @@ export default function Compose() {
                   <input className="input" value={pinAlt} maxLength={500} onChange={(e) => setPinAlt(e.target.value)} placeholder="Describe the image for people who can't see it" />
                 </label>
               )}
+              {!video && (
+                <AiAltButton workspaceId={w.id} mediaId={image?.id} network="pinterest" postText={text} onUse={setPinAlt} />
+              )}
             </div>
           )}
 
@@ -470,6 +474,7 @@ export default function Compose() {
           </label>
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
+          <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />
 
           {pickedNets.filter((n) => texts[n] !== undefined).map((n) => {
             const t = texts[n] ?? "";
@@ -506,6 +511,9 @@ export default function Compose() {
               <input className="input" value={xAlt} maxLength={X_ALT_MAX} onChange={(e) => setXAlt(e.target.value)} placeholder="Describe the image for people who can't see it" />
             </label>
           )}
+          {hasX && image && !video && (
+            <AiAltButton workspaceId={w.id} mediaId={image.id} network="x" postText={text} onUse={setXAlt} />
+          )}
 
           {hasX && xCost && (
             <p className="notice" style={{ margin: 0 }} role="status">
@@ -527,6 +535,9 @@ export default function Compose() {
             <label className="field">Alt text for Bluesky (optional)
               <input className="input" value={bsAlt} maxLength={BLUESKY_ALT_MAX} onChange={(e) => setBsAlt(e.target.value)} placeholder={`Describe the ${video ? "video" : "image"} for people who can't see it`} />
             </label>
+          )}
+          {hasBS && image && !video && (
+            <AiAltButton workspaceId={w.id} mediaId={image.id} network="bluesky" postText={text} onUse={setBsAlt} />
           )}
 
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">

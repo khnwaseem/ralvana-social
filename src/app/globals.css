@@ -444,3 +444,8 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
 @keyframes card-flash { 0%, 35% { outline: 3px solid var(--amber); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
 .input[aria-invalid="true"], .field input[aria-invalid="true"] { border-color: var(--danger); }
 .invite-row { border-top: 1px dashed var(--rule); padding-top: 10px; }
+/* AI tools (components/AiTools.tsx) */
+.chip-btn { min-height: 34px; padding: 0 12px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); font-weight: 600; font-size: 14px; cursor: pointer; }
+.chip-btn[aria-pressed="true"] { background: var(--midnight); color: #fff; }
+.chip-btn:disabled[aria-pressed="true"] { background: var(--teal-soft); color: var(--ink); cursor: default; }
+.grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
