@@ -144,7 +144,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
             <button className="btn primary" disabled={!can || !customOk}>{busy === "custom" ? "Opening…" : "Recharge"}</button>
           </form>
           <InlineMsg msg={msg} />
-          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>.</p>
+          <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge to this wallet, here or on ralvana.com, is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>.</p>
         </div>
       )}
 
@@ -162,10 +162,10 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
       {manager && opts && (
         <div id="recharges" className="stack" style={{ gap: 10, scrollMarginTop: 96 }}>
           <span className="label">Recharges and payments</span>
-          {history.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 14 }}>No recharges yet. Each one shows here with its date, the amount paid and what was added to the wallet.</p> : (
+          {history.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 14 }}>No recharges yet. Each one shows here, wherever it was paid (here or on ralvana.com), with the amount paid and what was added to the wallet.</p> : (
             <div className="table-box">
               <table className="t">
-                <thead><tr><th>Date</th><th>For</th><th>Paid</th><th>Added to wallet</th><th>Status</th></tr></thead>
+                <thead><tr><th>Date</th><th>For</th><th>Paid on</th><th>Paid</th><th>Added to wallet</th><th>Status</th></tr></thead>
                 <tbody>
                   {history.slice(0, 20).map((p) => {
                     const [label, tone] = PAYMENT_STATUS[p.status] ?? [p.status, ""];
@@ -174,6 +174,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
                       <tr key={p.orderId}>
                         <td>{new Date(p.paidAt ?? p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</td>
                         <td>{p.description}{p.failure ? <span className="muted"> · {p.failure}</span> : null}</td>
+                        <td>{p.paidFrom || <span className="muted">–</span>}</td>
                         <td>{money(p.amountMinor, p.currency)}{p.refundedMinor ? <span className="muted"> · {money(p.refundedMinor, p.currency)} refunded</span> : null}</td>
                         <td>{p.status === "paid" && p.creditMinor != null ? <>{money(p.creditMinor, p.currency)}{bonus ? <span className="muted"> · incl. {money(bonus, p.currency)} bonus</span> : null}</> : <span className="muted">–</span>}</td>
                         <td><span className={`badge ${tone}`}>{label}</span></td>
