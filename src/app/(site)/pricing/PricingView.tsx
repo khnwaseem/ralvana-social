@@ -78,7 +78,7 @@ export function PricingView() {
               <div id="enterprise" className="card stack" style={{ gap: 14 }}>
                 <span className="kicker">Enterprise</span>
                 <p style={{ fontWeight: 600 }}>{p.accountTypes.enterprise.who}</p>
-                <p className="muted">A yearly contract with your own rates and included usage, from {money(p.accountTypes.enterprise.minCommitYearlyMinor ?? 0, cur)} a year. Paid by invoice or PO.</p>
+                <p className="muted">A yearly contract with your own rates and included usage, from {money(p.accountTypes.enterprise.minCommitYearlyMinor ?? 0, cur)} a year, paid from a prepaid wallet.</p>
                 <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>{p.accountTypes.enterprise.features.filter(Boolean).map((f) => <li key={f}>{f}</li>)}</ul>
                 <div style={{ marginTop: "auto" }}><a className="btn primary" href="#talk">Talk to sales →</a></div>
               </div>

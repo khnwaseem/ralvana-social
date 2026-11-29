@@ -64,7 +64,7 @@ ${features.map((g) => `### ${g.k}\n\n${g.items.map(([t, b]) => `- **${t}.** ${b}
 
 ## Pricing
 
-There are no plans or monthly fees. Connecting any number of social accounts and adding team members is free. You pay per published post (cheaper as you post more), plus AI credits, video storage and a higher price for X posts, because Ralvana pays X and storage providers for those. A new workspace gets a few free welcome posts. Account types are Personal, Business and Enterprise. Enterprise customers get a yearly contract with their own rates, paid by invoice or purchase order. Each workspace has a prepaid wallet that can be recharged with Razorpay. Current prices: ${u("/pricing")}.
+There are no plans or monthly fees. Connecting any number of social accounts and adding team members is free. You pay per published post (cheaper as you post more), plus AI credits, video storage and a higher price for X posts, because Ralvana pays X and storage providers for those. A new workspace gets a few free welcome posts. Account types are Personal, Business and Enterprise. Enterprise customers get a yearly contract with their own rates, paid from a prepaid wallet. Each workspace has a prepaid wallet that can be recharged with Razorpay. Current prices: ${u("/pricing")}.
 
 ## Frequently asked questions
 
