@@ -87,6 +87,7 @@ export default function Compose() {
     const draft = q.get("draft") ? takeDraft() : null;
     if (draft) {
       setText(draft.text ?? "");
+      if (draft.feedItem) setFeedItem(draft.feedItem);
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -99,6 +100,8 @@ export default function Compose() {
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
   const [text, setText] = useState("");
+  // The feed article this post is made from (Feeds → Write post), if any.
+  const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
@@ -369,6 +372,7 @@ export default function Compose() {
         } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
+        ...(feedItem ? { feedItemId: feedItem.id } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
@@ -414,6 +418,7 @@ export default function Compose() {
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
+            {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
           {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu) && (

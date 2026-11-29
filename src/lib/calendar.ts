@@ -77,7 +77,8 @@ export function postCost(p: Post, prices: Prices | null) {
 export const mediaPreview = (id: string) => `${API_BASE}/social/media/${encodeURIComponent(id)}`;
 
 /** A post started in the Calendar, carried over to Compose for the options the Calendar doesn't have. */
-export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string };
+/** feedItem: the RSS article it came from (Feeds → Write post), marked as posted once the post is made. */
+export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string } };
 const DRAFT_KEY = "ralvana_calendar_draft";
 export function saveDraft(d: Draft) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode: Compose starts empty but gets ?at= */ } }
 export function takeDraft(): Draft | null {
