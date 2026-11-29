@@ -33,6 +33,8 @@ export type TypePrices = {
   welcomePosts?: number;
   /** Video sizes for the video prices (see lib/video.ts). */
   videoBands?: import("./video").VideoBands;
+  /** Media library storage: free GB, and the most a workspace can keep (priced per GB a month as storage_gb). */
+  storage?: { freeGb: number; maxGb: number };
 };
 export type Pricing = {
   version: number; currency: Currency; units: Record<Unit, { label: string; per: string; note: string }>;
@@ -44,7 +46,7 @@ export type Pricing = {
 export type BillLine = { unit: string; quantity: number; freeQuantity: number; billable: number; rate: number; amountMinor: number };
 
 const PLATFORM_NAME: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X" };
-const UNIT_NAME: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats", video_m: "Medium videos", video_l: "Large videos", video_gb: "Very large videos (GB above the large size)", x_post: "X posts", x_link_post: "X posts with a link" };
+const UNIT_NAME: Record<string, string> = { account: "Connected accounts", post: "Posts", ai_credit: "AI credits", seat: "Seats", video_m: "Medium videos", video_l: "Large videos", video_gb: "Very large videos (GB above the large size)", x_post: "X posts", x_link_post: "X posts with a link", storage_gb: "Media library storage (GB-months above the free GB)" };
 /** "Posts", "Instagram posts", "X posts with a link" … */
 export function unitName(u: string) {
   if (UNIT_NAME[u]) return UNIT_NAME[u];

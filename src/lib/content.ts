@@ -100,6 +100,18 @@ export const FEATURE_PAGES: FeaturePage[] = [
     },
   },
   {
+    slug: "media-library", name: "Media library", kicker: "Organise", title: "Upload once,", titleAccent: "use it everywhere",
+    description: "A media library for social media: keep your images and videos in folders, search them, and add them to any post from Compose or the calendar.",
+    lead: "Keep your logos, product photos and videos in one place, sorted into folders, and add them to any post in two clicks.",
+    points: [
+      ["Folders and search", "Sort images and videos into folders, rename them, and find them by name."],
+      ["Use it in any post", "Pick from the library in Compose and the Calendar. Images are fitted to each network's shape for you."],
+      ["Kept for each client", "Agencies can keep a client's logos and photos with that client's portfolio, and share the rest."],
+      ["Save from a post", "Uploaded something in Compose? Save it to the library to use it again. Library videos aren't deleted after posting."],
+      ["Fair storage", "Free storage with every workspace. Above it, pay a small price per GB a month from your wallet, counted by the day."],
+    ],
+  },
+  {
     slug: "ai-assistant", name: "AI assistant", kicker: "Write faster", title: "Captions in", titleAccent: "seconds", ai: true,
     description: "AI for social media: write and rewrite captions, a version per network, hashtags, translations, alt text, images, reply ideas, weekly ideas and best times to post.",
     lead: "AI helps at every step, from the first idea to the best time to post. You see the price before anything runs, and it's paid from your wallet only when the AI answers.",
