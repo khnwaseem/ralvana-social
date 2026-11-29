@@ -31,6 +31,7 @@ import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } f
 import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
+import { TrackLinks } from "@/components/TrackLinks";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
@@ -566,6 +567,7 @@ export default function Compose() {
 
           <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
           <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />
+          <TrackLinks workspaceId={w.id} text={text} onText={setText} />
 
           {pickedNets.filter((n) => texts[n] !== undefined).map((n) => {
             const t = texts[n] ?? "";

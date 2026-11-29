@@ -11,6 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePortfolios } from "@/lib/portfolios";
+import { LinkClicks } from "@/components/LinkClicks";
 import { AnalyticsAi } from "@/components/AiTools";
 import { PortfolioNote } from "@/components/PortfolioSwitch";
 import { NETWORK_LABEL, accountKind, type Network, type SocialAccount } from "@/lib/social";
@@ -329,6 +330,8 @@ export default function AnalyticsPage() {
           </section>
 
           </>)}
+
+          <LinkClicks workspaceId={w.id} days={days} portfolioId={portfolioId} compact />
 
           <section className="card flat stack">
             <h2>Coming later: reach and impressions</h2>
