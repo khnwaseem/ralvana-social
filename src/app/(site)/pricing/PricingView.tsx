@@ -72,6 +72,12 @@ export function PricingView() {
                           <span className="mono">{!x.rates?.[u] ? "Free" : `${x.allowance?.[u] ? `${x.allowance[u]} free · then ` : ""}${money(x.rates[u], cur, "rate")}/${p.units[u].per}`}</span>
                         </div>
                       ))}
+                      {x.storage && (
+                        <div className="row between" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6 }}>
+                          <span>Media library</span>
+                          <span className="mono">{x.storage.freeGb} GB free{(x.rates as Record<string, number> | undefined)?.storage_gb ? ` · then ${money((x.rates as Record<string, number>).storage_gb, cur, "rate")}/GB a month` : ""}</span>
+                        </div>
+                      )}
                       {(() => {
                         // Tracked links: optional, only when the customer makes one.
                         const r = x.rates as Record<string, number> | undefined;

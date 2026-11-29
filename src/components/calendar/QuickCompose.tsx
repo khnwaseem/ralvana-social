@@ -16,6 +16,8 @@ import { composeUrl, fmtDayLong, fmtTime, localInput, mediaPreview, postCost, sa
 import { money, type Currency } from "@/lib/money";
 import { approvalFor, type Portfolio } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
+import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { forPost, type LibraryItem } from "@/lib/library";
 import { NETWORK_LABEL, TEXT_LIMIT, textLength, toPostJpeg, uploadImage, xHasLink, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
 
 /** Networks a quick post can go to. */
@@ -46,6 +48,14 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
   }, [prefilled, accounts, portfolio, quick]);
   const [text, setText] = useState("");
   const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
+  const [libOpen, setLibOpen] = useState(false);
+  const [libBusy, setLibBusy] = useState("");
+  const fromLibrary = async (it: LibraryItem) => {
+    setLibBusy("Getting the image ready…");
+    try { setImage(await forPost(workspaceId, it, "post")); setLibOpen(false); }
+    catch (e) { setError((e as Error).message); }
+    finally { setLibBusy(""); }
+  };
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,6 +156,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                     <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
                   </label>
                 )}
+                {!image && <button type="button" className="btn sm" disabled={uploading} onClick={() => setLibOpen(true)}>From library</button>}
                 {needsImage && <small className="error">Instagram posts need an image.</small>}
               </div>
               <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
@@ -172,6 +183,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
             </form>
           )}
       </aside>
+      {libOpen && <LibraryPicker workspaceId={workspaceId} kind="image" busy={libBusy} onPick={fromLibrary} onClose={() => setLibOpen(false)} />}
     </>
   );
 }

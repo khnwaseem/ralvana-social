@@ -26,7 +26,7 @@ import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { WalletNudge } from "@/components/WalletBanner";
 import { GbpSettings, GBP_START, gbpBody, gbpProblem } from "@/components/GbpSettings";
-import { MastodonSettings, TelegramSettings, TumblrSettings, tumblrTags } from "@/components/MoreNetworkSettings";
+import { MastodonSettings, SnapchatSettings, TelegramSettings, TumblrSettings, tumblrTags } from "@/components/MoreNetworkSettings";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { BestTimes } from "@/components/BestTimes";
@@ -35,16 +35,21 @@ import { TrackLinks } from "@/components/TrackLinks";
 import { SnippetPicker } from "@/components/SnippetPicker";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
+import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
-  MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
+  MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, SNAPCHAT_VIDEO_MAX, snapchatTextProblem, type SnapchatOptions, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
 
-type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number };
+type Video = { id: string; name: string; bytes: number; preview: string; width: number; height: number; seconds: number; library?: boolean };
+/** A library video's file name for the format checks below (library names have no extension). */
+const VIDEO_EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/x-matroska": "mkv", "video/x-msvideo": "avi", "video/mpeg": "mpg", "video/3gpp": "3gp" };
+const libVideoName = (it: LibraryItem) => (/\.[a-z0-9]{2,4}$/i.test(it.name) ? it.name : `${it.name}.${VIDEO_EXT[it.type] ?? "mp4"}`);
 /** Pinterest takes MP4 and MOV videos. */
 const pinterestVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 /** TikTok takes MP4, MOV and WebM videos. */
@@ -59,6 +64,8 @@ const threadsVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 const telegramVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 const mastodonVideo = (name: string) => /\.(mp4|m4v|mov|webm)$/i.test(name);
 const tumblrVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
+/** Snapchat takes MP4 videos only. */
+const snapchatVideo = (name: string) => /\.(mp4|m4v)$/i.test(name);
 const TT_START: TikTokOptions = { mode: "direct", title: "", privacy: {}, allowComment: false, allowDuet: false, allowStitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
@@ -101,13 +108,26 @@ export default function Compose() {
     const ids = p.accountIds.filter((id) => active.some((a) => a.id === id));
     if (ids.length) { setChosen(ids); setPfNote(`Picked the ${ids.length} account${ids.length === 1 ? "" : "s"} in ${p.name}. Untick any you want to skip.`); }
   }, [prefilled, accounts, portfolios, pf, active]);
+  // From the Media library page: ?library=<id> starts the post with that image or video.
+  const [libFromLink, setLibFromLink] = useState(false);
+  useEffect(() => {
+    if (libFromLink || !accounts || !active.length || !user?.emailVerified || !canPost(w.role)) return;
+    setLibFromLink(true);
+    const id = new URLSearchParams(window.location.search).get("library");
+    if (!id) return;
+    api<{ item: LibraryItem }>(`/social/${w.id}/library/${encodeURIComponent(id)}`).then((r) => pickLibraryItem(r.item)).catch((e) => setError((e as Error).message));
+  }, [accounts, active, libFromLink]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState("");
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
-  const [image, setImage] = useState<{ id: string; preview: string } | null>(null);
+  const [image, setImage] = useState<{ id: string; preview: string; library?: boolean } | null>(null);
+  // Media library: which picker is open, a note while a library image is prepared, "saved" notes.
+  const [libPick, setLibPick] = useState<"image" | "video" | null>(null);
+  const [libBusy, setLibBusy] = useState("");
+  const [libNote, setLibNote] = useState("");
   const [uploading, setUploading] = useState(false);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
@@ -146,6 +166,7 @@ export default function Compose() {
   const [ma, setMa] = useState<MastodonOptions>({});
   const [tu, setTu] = useState<TumblrOptions>({});
   const [tuTags, setTuTags] = useState("");
+  const [sc, setSc] = useState<SnapchatOptions>({});
   // What each platform costs this workspace, live from the price book (shown under the accounts).
   const { prices } = usePrices(w.id);
   // X: what a post costs here (read once an X account is ticked).
@@ -206,7 +227,7 @@ export default function Compose() {
 
   // With a video, only YouTube channels, Pinterest, Bluesky and (once switched on) TikTok accounts can be picked.
   // TikTok and Bluesky are only mentioned when they can be connected on this server.
-  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : []), ...(available?.threads ? ["Threads"] : []), ...(available?.telegram ? ["Telegram"] : []), ...(available?.mastodon ? ["Mastodon"] : []), ...(available?.tumblr ? ["Tumblr"] : [])];
+  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : []), ...(available?.threads ? ["Threads"] : []), ...(available?.telegram ? ["Telegram"] : []), ...(available?.mastodon ? ["Mastodon"] : []), ...(available?.tumblr ? ["Tumblr"] : []), ...(available?.snapchat ? ["Snapchat"] : [])];
   const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
@@ -250,6 +271,15 @@ export default function Compose() {
   const badTuVideo = hasTu && !!video && !tumblrVideo(video.name);
   const bigTuVideo = hasTu && !!video && video.bytes > TUMBLR_VIDEO_MAX;
   const tooManyTags = hasTu && tumblrTags(tuTags).length > TUMBLR_TAGS_MAX;
+  const hasSc = picked.some((a) => a.network === "snapchat");
+  const scKind = sc.kind === "spotlight" && video ? "spotlight" : "story";
+  const needsScMedia = hasSc && !image && !video;
+  const badScVideo = hasSc && !!video && !snapchatVideo(video.name);
+  const bigScVideo = hasSc && !!video && video.bytes > SNAPCHAT_VIDEO_MAX;
+  const lenScVideo = hasSc && !!video && video.seconds > 0 && (video.seconds < 5 || video.seconds > 300);
+  const badScLink = hasSc && !!sc.link?.trim() && !/^https?:\/\/\S+\.\S+/i.test(sc.link.trim());
+  const scProblem = hasSc ? snapchatTextProblem((texts.snapchat ?? text).trim(), scKind) : "";
+  const scFlatVideo = hasSc && !!video && video.width > 0 && video.width >= video.height && (!!(texts.snapchat ?? text).trim() || !!sc.link?.trim());
   const gbText = texts.gbp ?? text;
   const gbProblem = hasGb ? gbpProblem(gb, { text: gbText, hasImage: !!image }) : "";
   const xLink = hasX && xHasLink(texts.x ?? text);
@@ -325,6 +355,36 @@ export default function Compose() {
     finally { setProgress(null); }
   };
 
+  // An item picked from the media library: an image (cut to the networks' shape only if needed), or a video.
+  async function pickLibraryItem(it: LibraryItem) {
+    setError(""); setLibNote("");
+    if (it.kind === "image") {
+      setLibBusy("Getting the image ready…");
+      try { setImage({ ...(await forPost(w.id, it, hasYT ? "thumbnail" : "post")), library: true }); setLibPick(null); }
+      catch (e) { setError((e as Error).message); }
+      finally { setLibBusy(""); }
+      return;
+    }
+    const preview = await playUrl(w.id, it.id).catch(() => "");
+    setVideo({ id: it.id, name: libVideoName(it), bytes: it.bytes, preview, width: it.width, height: it.height, seconds: it.seconds, library: true });
+    setLibPick(null);
+    if (!title) setTitle(it.name.replace(/[_-]+/g, " ").slice(0, YT_TITLE_MAX));
+    setShort(it.width > 0 && it.height >= it.width && it.seconds > 0 && it.seconds <= 180);
+    const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
+    if (others.length) {
+      setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
+      setDropped(`Videos go to ${videoTo} only, so ${others.map((a) => a.name).join(", ")} ${others.length === 1 ? "was" : "were"} unticked. Post to ${others.length === 1 ? "it" : "them"} separately.`);
+    }
+  }
+  const keepInLibrary = async (id: string, what: "image" | "video") => {
+    setLibNote("");
+    try {
+      const it = await saveToLibrary(w.id, id, { portfolioId: pf?.id ?? null });
+      if (what === "image") setImage((x) => (x ? { ...x, library: true } : x)); else setVideo((x) => (x ? { ...x, library: true } : x));
+      setLibNote(`Saved "${it.name}" in the media library.`);
+    } catch (e) { setError((e as Error).message); }
+  };
+
   const onFile = async (f?: File) => {
     if (!f) return;
     setError(""); setUploading(true);
@@ -373,6 +433,12 @@ export default function Compose() {
             ...(image && !video && tu.altText?.trim() ? { altText: tu.altText.trim() } : {}),
           },
         } : {}),
+        ...(hasSc ? {
+          snapchat: {
+            kind: scKind, ...(scKind === "story" && sc.ttl && sc.ttl !== "ONE_DAY" ? { ttl: sc.ttl } : {}),
+            ...(sc.link?.trim() ? { link: sc.link.trim(), ...(sc.linkText?.trim() ? { linkText: sc.linkText.trim() } : {}) } : {}),
+          },
+        } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
         ...(feedItem ? { feedItemId: feedItem.id } : {}),
@@ -401,7 +467,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -424,7 +490,7 @@ export default function Compose() {
             {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
-          {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu) && (
+          {(hasYT || video || hasPin || hasTT || hasBS || hasX || hasTh || hasTg || hasMa || hasTu || hasSc) && (
             <div className="stack" style={{ gap: 8 }}>
               <span className="label">{hasYT && !hasPin && !hasTT ? "Video for YouTube" : hasPin && !hasYT && !hasTT ? "Video for Pinterest (optional)" : hasTT && !hasYT && !hasPin && !hasBS ? "Video for TikTok (or add a photo below)" : hasBS && !hasYT && !hasPin && !hasTT ? "Video for Bluesky (optional)" : hasX && !hasYT && !hasPin && !hasTT && !hasBS ? "Video for X (optional)" : "Video"}</span>
               {video ? (
@@ -435,6 +501,7 @@ export default function Compose() {
                     <span className="muted" style={{ fontSize: 13 }}>{[fmtSize(video.bytes), fmtLength(video.seconds), video.width ? `${video.width}×${video.height}` : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <button type="button" className="btn sm" onClick={() => { setVideo(null); setShort(false); }}>Remove video</button>
+                  {video.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(video.id, "video")}>Save to library</button>}
                 </div>
               ) : uploadingVideo ? (
                 <div className="stack" style={{ gap: 6, maxWidth: 360 }}>
@@ -442,10 +509,13 @@ export default function Compose() {
                   <progress max={1} value={progress ?? 0} style={{ width: "100%" }} aria-label="Video upload" />
                 </div>
               ) : (
-                <label className={hasYT ? "btn primary" : "btn"} style={{ alignSelf: "flex-start" }}>
-                  Add a video
-                  <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg,video/3gpp,.mkv,.mov" hidden onChange={(e) => onVideo(e.target.files?.[0])} />
-                </label>
+                <div className="row" style={{ gap: 8 }}>
+                  <label className={hasYT ? "btn primary" : "btn"} style={{ alignSelf: "flex-start" }}>
+                    Add a video
+                    <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg,video/3gpp,.mkv,.mov" hidden onChange={(e) => onVideo(e.target.files?.[0])} />
+                  </label>
+                  <button type="button" className="btn" onClick={() => setLibPick("video")}>From library</button>
+                </div>
               )}
               {videoCost && (
                 <p className="notice" style={{ margin: 0 }} role="status">
@@ -455,7 +525,7 @@ export default function Compose() {
                   Videos: {videoCost.summary}. Charged only once it&apos;s published.
                 </p>
               )}
-              <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. It&apos;s stored privately until it&apos;s published, then deleted.</small>
+              <small className="muted">MP4 or MOV works best{hasPin ? " (Pinterest takes only these, 4 seconds to 15 minutes)" : ""}, up to {fmtSize((available?.videoMaxMb ?? 2048) * 1024 * 1024)}. {video?.library ? "It stays in your media library after it's published." : <>It&apos;s stored privately until it&apos;s published, then deleted, unless you save it to the library.</>}</small>
               {hasBS && <small className="muted">Bluesky takes videos up to 3 minutes and 100 MB, and the Bluesky account needs a confirmed email to post videos.</small>}
               {badBSVideo && <p className="notice" style={{ margin: 0 }}>Bluesky takes MP4, MOV, WebM and MPEG videos only. Untick Bluesky or use an MP4 version of this video.</p>}
               {bigBSVideo && <p className="notice" style={{ margin: 0 }}>This video is over Bluesky&apos;s 100 MB limit. Untick Bluesky or use a smaller version.</p>}
@@ -475,6 +545,11 @@ export default function Compose() {
               {bigMaVideo && <p className="notice" style={{ margin: 0 }}>This video is over the {Math.floor((bigMaVideo.videoMax ?? MASTODON_VIDEO_MAX) / 1024 ** 2)} MB {bigMaVideo.username.split("@").pop()} allows. Untick {bigMaVideo.name} or use a smaller version.</p>}
               {badTuVideo && <p className="notice" style={{ margin: 0 }}>Tumblr takes MP4 and MOV videos only. Untick Tumblr or use an MP4 version of this video.</p>}
               {bigTuVideo && <p className="notice" style={{ margin: 0 }}>This video is over Tumblr&apos;s 500 MB limit. Untick Tumblr or use a smaller version.</p>}
+              {hasSc && <small className="muted">Snapchat takes MP4 videos of 5 seconds to 5 minutes, up to 1 GB.</small>}
+              {badScVideo && <p className="notice" style={{ margin: 0 }}>Snapchat takes MP4 videos only. Untick Snapchat or use an MP4 version of this video.</p>}
+              {bigScVideo && <p className="notice" style={{ margin: 0 }}>This video is over Snapchat&apos;s 1 GB limit. Untick Snapchat or use a smaller version.</p>}
+              {lenScVideo && !bigScVideo && <p className="notice" style={{ margin: 0 }}>Snapchat takes videos of 5 seconds to 5 minutes. Untick Snapchat or use a video of that length.</p>}
+              {scFlatVideo && <p className="notice" style={{ margin: 0 }}>This video isn&apos;t vertical, so Snapchat won&apos;t show a caption or link on it. Use a 9:16 video, or give Snapchat its own empty text and no link.</p>}
               {badTTVideo && <p className="notice" style={{ margin: 0 }}>TikTok takes MP4, MOV and WebM videos only. Untick TikTok or use an MP4 version of this video.</p>}
               {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
@@ -592,13 +667,19 @@ export default function Compose() {
           <div className="stack" style={{ gap: 8 }}>
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
-              <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button></div>
+              <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
+                {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
+              </div>
             ) : (
-              <label className="btn" style={{ alignSelf: "flex-start" }}>
-                {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
-              </label>
+              <div className="row" style={{ gap: 8 }}>
+                <label className="btn" style={{ alignSelf: "flex-start" }}>
+                  {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
+                </label>
+                <button type="button" className="btn" onClick={() => setLibPick("image")} disabled={uploading}>From library</button>
+              </div>
             )}
+            {libNote && <p className="notice ok" role="status" style={{ margin: 0 }}>{libNote}</p>}
             {!image && !uploading && <AiImageButton workspaceId={w.id} postText={text} onUse={setImage} />}
             <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
@@ -679,6 +760,7 @@ export default function Compose() {
           {hasGb && <GbpSettings value={gb} onChange={setGb} text={gbText} />}
           {hasTg && <TelegramSettings value={tg} onChange={setTg} media={!!(image || video)} />}
           {hasMa && <MastodonSettings value={ma} onChange={setMa} media={video ? "video" : image ? "image" : null} workspaceId={w.id} imageId={image?.id} postText={text} />}
+          {hasSc && <SnapchatSettings value={sc} onChange={setSc} video={!!video} />}
           {hasTu && <TumblrSettings value={tu} onChange={setTu} tags={tuTags} onTags={setTuTags} image={!!image && !video} workspaceId={w.id} imageId={image?.id} postText={text} />}
 
           {hasX && xCost && (
@@ -721,6 +803,9 @@ export default function Compose() {
           {needsTitle && <p className="notice">Give the video a title.</p>}
           {needsPinMedia && <p className="notice">Pins need an image or a video.</p>}
           {needsTTMedia && <p className="notice">TikTok posts need a video or a photo.</p>}
+          {needsScMedia && <p className="notice">Snapchat posts need an image or a video.</p>}
+          {scProblem && !needsScMedia && <p className="notice">{scProblem}</p>}
+          {badScLink && <p className="notice">The Snapchat link must start with https://.</p>}
           {ttProblem && <p className="notice">{ttProblem}</p>}
           {gbProblem && <p className="notice">{gbProblem}</p>}
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
@@ -731,7 +816,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -751,6 +836,7 @@ export default function Compose() {
           </div>
         </aside>
       </form>
+      {libPick && <LibraryPicker workspaceId={w.id} kind={libPick} busy={libBusy} onPick={pickLibraryItem} onClose={() => setLibPick(null)} />}
     </>
   );
 }
