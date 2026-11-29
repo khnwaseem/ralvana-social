@@ -55,7 +55,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
         {current && <PortfolioSwitch />}
-        <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/ai" || aiHelper).filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
+        <nav aria-label="Dashboard">{NAV.filter((n) => n.href !== "/dashboard/ai" || aiHelper).filter((n) => n.href !== "/dashboard/billing" || ["owner", "admin", "editor"].includes(current?.role ?? "")).filter((n) => n.href !== "/dashboard/approvals" || current?.role === "approver" || current?.approvalRequired || current?.accountType !== "personal").map((n) => (
           <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
             {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}

@@ -109,14 +109,14 @@ export default function Settings() {
           </section>
         )}
 
-        <section id="wallet" className="card stack">
+        {["owner", "admin", "editor"].includes(w.role ?? "") && <section id="wallet" className="card stack">
           <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <h2>Wallet</h2>
             <Link className="btn sm" href="/dashboard/billing">See every charge →</Link>
           </div>
           <WalletPanel workspaceId={w.id} currency={w.currency as Currency} manager={manager} onPaid={() => { refresh(); reload(); }}
             footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
-        </section>
+        </section>}
 
         <section id="approvals" className="card stack">
           <h2>Approvals · {w.approvalRequired ? "On" : "Off"}</h2>

@@ -26,6 +26,8 @@ const thisMonth = () => new Date().toISOString().slice(0, 7);
 export default function BillingPage() {
   const { current } = useAuth();
   const w = current!;
+  // The wallet is for the team: approvers and viewers (often a client) don't see it.
+  const team = ["owner", "admin", "editor"].includes(w.role ?? "");
   const [period, setPeriod] = useState(thisMonth());
   const [r, setR] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -35,9 +37,10 @@ export default function BillingPage() {
   useEffect(() => {
     let live = true;
     setR(null); setError(""); setOnly(null);
+    if (!team) return;
     api<Report>(`/workspaces/${w.id}/wallet/report?period=${period}`).then((x) => live && setR(x)).catch((e) => live && setError((e as Error).message));
     return () => { live = false; };
-  }, [w.id, period]);
+  }, [w.id, period, team]);
 
   const items = useMemo(() => {
     if (!r) return [];
@@ -82,6 +85,8 @@ export default function BillingPage() {
     setShow("all");
     document.getElementById("used")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  if (!team) return <p className="notice">You are a {w.role}. Usage &amp; billing is for the workspace team (owners, admins and editors).</p>;
 
   return (
     <>
