@@ -449,3 +449,16 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
 .chip-btn[aria-pressed="true"] { background: var(--midnight); color: #fff; }
 .chip-btn:disabled[aria-pressed="true"] { background: var(--teal-soft); color: var(--ink); cursor: default; }
 .grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+/* Wallet: suggest a recharge (bar on every dashboard page, Available card, recharge box) */
+.wallet-bar.low { border-left: 6px solid var(--amber); }
+.wallet-bar.out { border-left: 6px solid var(--danger); }
+.wallet-bar.empty { background: var(--blue-soft); }
+.wallet-stat.low { background: var(--amber-soft); }
+.wallet-stat.out { background: var(--amber-soft); border-left: 6px solid var(--danger); }
+.wallet-stat.out > div:last-child { color: var(--danger); }
+.recharge-box { scroll-margin: 96px; }
+.recharge-box.hot { border: 2px solid var(--rule); background: var(--amber-soft); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.recharge-box.flash { animation: recharge-flash 0.8s ease-in-out 3; }
+@keyframes recharge-flash { 0%, 100% { outline: 3px solid transparent; outline-offset: 4px; } 50% { outline: 3px solid var(--blue); outline-offset: 4px; } }
+.btn.suggested { border-color: var(--blue); box-shadow: 4px 4px 0 var(--blue); }
+@media (prefers-reduced-motion: reduce) { .recharge-box.flash { animation: none; outline: 3px solid var(--blue); outline-offset: 4px; } }

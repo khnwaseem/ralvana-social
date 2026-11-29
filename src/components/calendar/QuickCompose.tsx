@@ -3,6 +3,7 @@
 // Instagram, LinkedIn, Bluesky and X posts can be made here (with one image or none). YouTube,
 // Pinterest and TikTok need their own options, and videos, alt text and the rest are in Compose:
 // "More options" carries the text, accounts, image and time over.
+import { WalletNudge } from "@/components/WalletBanner";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
@@ -155,6 +156,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 </p>
               )}
               {hasX && <small className="muted">X charges for every post, so posts to X are paid from your wallet{xHasLink(text) ? ", and cost more with a link" : ""}.</small>}
+              {current && <WalletNudge workspaceId={current.id} manager={current.role === "owner" || current.role === "admin"} />}
               <ApprovalNotice need={need} role={current?.role} approveNow={approveNow} onApproveNow={setApproveNow} />
               {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
               <div className="row" style={{ gap: 8 }}>

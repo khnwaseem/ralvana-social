@@ -16,6 +16,7 @@ import { approvalFor, usePortfolios } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
 import { mediaPreview, takeDraft } from "@/lib/calendar";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
+import { WalletNudge } from "@/components/WalletBanner";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
 import { AiCaption } from "@/components/AiCaption";
@@ -559,6 +560,7 @@ export default function Compose() {
           {needsBoard && !needsPinMedia && <p className="notice">Pick a board for each Pinterest account.</p>}
           {badLink && <p className="notice">The Pin&apos;s link must start with https://.</p>}
           {tooLong && <p className="notice">Too long for {NETWORK_LABEL[tooLong.network]}.</p>}
+          <WalletNudge workspaceId={w.id} manager={w.role === "owner" || w.role === "admin"} />
           {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
