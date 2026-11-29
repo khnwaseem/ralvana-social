@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { AiCaption } from "@/components/AiCaption";
+import { BestTimes } from "@/components/BestTimes";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { composeUrl, fmtDayLong, fmtTime, localInput, mediaPreview, postCost, saveDraft } from "@/lib/calendar";
@@ -125,6 +126,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 <input type="datetime-local" value={at} min={localInput(new Date())} onChange={(e) => setAt(e.target.value)} />
                 {past && <small className="error">That time has passed. Pick a time from now on.</small>}
               </label>
+              <BestTimes workspaceId={workspaceId} accountIds={picked.map((a) => a.id)} value={past ? null : when} onPick={(d) => setAt(localInput(d))} />
               <label className="field">Text
                 <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="What do you want to share?" />
                 {limit && <small className={tooLong ? "error" : undefined}>{limit.used.toLocaleString()} / {limit.max.toLocaleString()} for {NETWORK_LABEL[limit.n]}{tooLong ? `. Too long for ${NETWORK_LABEL[tooLong.network]}.` : ""}</small>}
