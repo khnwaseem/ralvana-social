@@ -26,7 +26,7 @@ export default async function PlatformPage({ params }: Props) {
     <>
       <PageHero crumbs={[{ name: "Platforms", path: "/platforms" }, { name: p.name, path: `/platforms/${p.id}` }]} kicker={`${p.name} scheduler`} title="Schedule" accent={p.name} after="posts"
         lead={`Plan your ${p.name} posts on the same calendar as your other networks, and Ralvana Social publishes them on time through ${p.name}'s official API.`}>
-        <div className="row" style={{ gap: 14 }}><PlatformLogo id={p.id} size={56} />{p.status === "live" ? <span className="badge teal"><span className="dot" />Live</span> : <span className="badge amber">Coming soon</span>}</div>
+        <div className="row" style={{ gap: 14 }}><PlatformLogo id={p.id} size={56} />{p.status !== "live" ? <span className="badge amber">Coming soon</span> : p.limited ? <span className="badge amber" title={p.limited}>Limited</span> : <span className="badge teal"><span className="dot" />Live</span>}</div>
       </PageHero>
       <section className="wrap sec" style={{ paddingTop: 16 }}>
         <div className="row" style={{ alignItems: "stretch", gap: 20 }}>
@@ -35,6 +35,7 @@ export default async function PlatformPage({ params }: Props) {
             <ul className="facts">{p.formats.map((f) => <li key={f}>{f}</li>)}<li>Up to {p.limit.toLocaleString("en-US")} characters, counted as {p.name} counts them</li></ul>
             <h2 style={{ marginTop: 8 }}>Accounts</h2><p className="muted" style={{ margin: 0 }}>{p.accounts}.</p>
             <h2 style={{ marginTop: 8 }}>Connecting</h2><p className="muted" style={{ margin: 0 }}>{p.connect}</p>
+            {p.limited && <p className="notice" style={{ margin: 0 }}><b>Limited for now.</b> {p.limited}</p>}
             {p.extra && <p className="notice" style={{ margin: 0 }}>{p.extra}</p>}
           </div>
           <div className="card stack" style={{ flex: "1 1 300px", gap: 14 }}>

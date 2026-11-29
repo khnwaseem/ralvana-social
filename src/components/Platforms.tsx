@@ -18,11 +18,12 @@ export function Platforms({ id = "platforms", link = false, heading = true }: { 
             <>
               <div className="row between" style={{ alignItems: "flex-start" }}>
                 <PlatformLogo id={p.id} />
-                {p.status === "live" ? <span className="badge teal"><span className="dot" />Live</span> : <span className="badge amber">Coming soon</span>}
+                {p.status !== "live" ? <span className="badge amber">Coming soon</span> : p.limited ? <span className="badge amber" title={p.limited}>Limited</span> : <span className="badge teal"><span className="dot" />Live</span>}
               </div>
               <h3>{p.name}</h3>
               <p className="muted">{p.what}</p>
               {p.note && <span className="label">{p.note}</span>}
+              {p.limited && <small className="muted">{p.limited}</small>}
               {link && <span className="label" style={{ marginTop: "auto", color: "var(--blue)" }}>{p.name} scheduling →</span>}
             </>
           );
