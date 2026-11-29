@@ -7,6 +7,9 @@
 // Bluesky takes up to 300 characters with one image or one video (up to 100 MB), with optional alt text.
 // X takes up to 280 characters as X counts them, with one image (optional alt text) or one video. X
 // charges per post (more with a link), so the price is shown and X posts are paid from the wallet.
+// Threads takes up to 500 characters (an emoji counts as 4), an image or a carousel of up to 20 (the
+// extra images go to Threads only), or one video up to 5 minutes, with who can reply, a topic tag, alt
+// text and, on text posts, a link preview.
 import Link from "next/link";
 import { sizeText, videoPrice, videoSummary } from "@/lib/video";
 import { useRouter } from "next/navigation";
@@ -25,7 +28,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
-  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice,
 } from "@/lib/social";
 
@@ -38,6 +41,8 @@ const tiktokVideo = (name: string) => /\.(mp4|m4v|mov|webm)$/i.test(name);
 const blueskyVideo = (name: string) => /\.(mp4|m4v|mov|webm|mpe?g)$/i.test(name);
 /** X takes MP4 and MOV videos. */
 const xVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
+/** Threads takes MP4 and MOV videos. */
+const threadsVideo = (name: string) => /\.(mp4|m4v|mov)$/i.test(name);
 const TT_START: TikTokOptions = { mode: "direct", title: "", privacy: {}, allowComment: false, allowDuet: false, allowStitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 const NEW_BOARD = "__new";
 const fmtSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
@@ -109,6 +114,13 @@ export default function Compose() {
   const [tt, setTt] = useState<TikTokOptions>(TT_START);
   const [bsAlt, setBsAlt] = useState("");
   const [xAlt, setXAlt] = useState("");
+  // Threads: who can reply, topic, alt text, link preview (text posts), more images for a carousel.
+  const [thReply, setThReply] = useState<ThreadsReplyControl>("everyone");
+  const [thTopic, setThTopic] = useState("");
+  const [thAlt, setThAlt] = useState("");
+  const [thLink, setThLink] = useState("");
+  const [thMore, setThMore] = useState<{ id: string; preview: string }[]>([]);
+  const [thUploading, setThUploading] = useState(false);
   // What each platform costs this workspace, live from the price book (shown under the accounts).
   const { prices } = usePrices(w.id);
   // X: what a post costs here (read once an X account is ticked).
@@ -169,7 +181,7 @@ export default function Compose() {
 
   // With a video, only YouTube channels, Pinterest, Bluesky and (once switched on) TikTok accounts can be picked.
   // TikTok and Bluesky are only mentioned when they can be connected on this server.
-  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : [])];
+  const videoNets = ["YouTube", "Pinterest", ...(available?.tiktok ? ["TikTok"] : []), ...(available?.bluesky ? ["Bluesky"] : []), ...(available?.x ? ["X"] : []), ...(available?.threads ? ["Threads"] : [])];
   const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
@@ -192,6 +204,14 @@ export default function Compose() {
   const badXVideo = hasX && !!video && !xVideo(video.name);
   const bigXVideo = hasX && !!video && video.bytes > X_VIDEO_MAX;
   const longXVideo = hasX && !!video && video.seconds > 140;
+  const hasTh = picked.some((a) => a.network === "threads");
+  const badThVideo = hasTh && !!video && !threadsVideo(video.name);
+  const bigThVideo = hasTh && !!video && video.bytes > THREADS_VIDEO_MAX;
+  const longThVideo = hasTh && !!video && video.seconds > 300;
+  const topic = thTopic.trim().replace(/^#+/, "");
+  const badTopic = hasTh && (topic.length > THREADS_TOPIC_MAX || /[.&]/.test(topic));
+  const badThLink = hasTh && !image && !video && !!thLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(thLink.trim());
+  const carousel = hasTh && !!image && !video ? thMore : [];
   const xLink = hasX && xHasLink(texts.x ?? text);
   // X posts come out of the wallet (Enterprise: the contract), so without one they can't be made.
   const xNoWallet = hasX && !!xPrice && !xPrice.wallet;
@@ -289,6 +309,14 @@ export default function Compose() {
         } : {}),
         ...(hasBS && bsAlt.trim() && (image || video) ? { bluesky: { altText: bsAlt.trim() } } : {}),
         ...(hasX && xAlt.trim() && image && !video ? { x: { altText: xAlt.trim() } } : {}),
+        ...(hasTh ? {
+          threads: {
+            ...(thReply !== "everyone" ? { replyControl: thReply } : {}), ...(topic ? { topicTag: topic } : {}),
+            ...(thAlt.trim() && image && !video ? { altText: thAlt.trim() } : {}),
+            ...(thLink.trim() && !image && !video ? { linkAttachment: thLink.trim() } : {}),
+            ...(carousel.length ? { carouselIds: carousel.map((c) => c.id) } : {}),
+          },
+        } : {}),
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
       };
@@ -316,7 +344,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -378,6 +406,10 @@ export default function Compose() {
               {badXVideo && <p className="notice" style={{ margin: 0 }}>X takes MP4 and MOV videos only. Untick X or use an MP4 version of this video.</p>}
               {bigXVideo && <p className="notice" style={{ margin: 0 }}>This video is over X&apos;s 512 MB limit. Untick X or use a smaller version.</p>}
               {longXVideo && !bigXVideo && <p className="notice" style={{ margin: 0 }}>This video is longer than 2 minutes 20 seconds. X only takes it if the X account has X Premium.</p>}
+              {hasTh && <small className="muted">Threads takes MP4 and MOV videos up to 5 minutes and 1 GB.</small>}
+              {badThVideo && <p className="notice" style={{ margin: 0 }}>Threads takes MP4 and MOV videos only. Untick Threads or use an MP4 version of this video.</p>}
+              {bigThVideo && <p className="notice" style={{ margin: 0 }}>This video is over Threads&apos; 1 GB limit. Untick Threads or use a smaller version.</p>}
+              {longThVideo && !bigThVideo && <p className="notice" style={{ margin: 0 }}>This video is longer than 5 minutes, which Threads doesn&apos;t accept. Untick Threads or use a shorter version.</p>}
               {badTTVideo && <p className="notice" style={{ margin: 0 }}>TikTok takes MP4, MOV and WebM videos only. Untick TikTok or use an MP4 version of this video.</p>}
               {badPinVideo && <p className="notice" style={{ margin: 0 }}>Pinterest takes MP4 and MOV videos only. Untick Pinterest or use an MP4 version of this video.</p>}
             </div>
@@ -517,6 +549,65 @@ export default function Compose() {
             <AiAltButton workspaceId={w.id} mediaId={image.id} network="x" postText={text} onUse={setXAlt} />
           )}
 
+          {hasTh && (
+            <div className="stack" style={{ gap: 12 }}>
+              <span className="label">Threads</span>
+              {image && !video && (
+                <div className="stack" style={{ gap: 8 }}>
+                  <span className="muted" style={{ fontSize: 13 }}>Carousel: add up to {THREADS_CAROUSEL_MAX - 1} more images. They go to Threads only; other networks get the first image.</span>
+                  {thMore.length > 0 && (
+                    <div className="row" style={{ gap: 8 }}>
+                      {thMore.map((m, i) => (
+                        <span key={m.id} className="stack" style={{ gap: 4, alignItems: "center" }}>
+                          <img src={m.preview} alt={`Carousel image ${i + 2}`} style={{ width: 64, height: 64, objectFit: "cover", border: "2px solid var(--rule)" }} />
+                          <button type="button" className="btn sm" onClick={() => setThMore(thMore.filter((x) => x.id !== m.id))}>Remove</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {thMore.length < THREADS_CAROUSEL_MAX - 1 && (
+                    <label className="btn sm" style={{ alignSelf: "flex-start" }}>
+                      {thUploading ? "Uploading…" : thMore.length ? "Add another image" : "Make it a carousel"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={thUploading} onChange={async (e) => {
+                        const files = [...(e.target.files ?? [])].slice(0, THREADS_CAROUSEL_MAX - 1 - thMore.length);
+                        e.target.value = "";
+                        if (!files.length) return;
+                        setError(""); setThUploading(true);
+                        try {
+                          const added: { id: string; preview: string }[] = [];
+                          for (const f of files) { const jpeg = await toPostJpeg(f); added.push({ id: await uploadImage(w.id, jpeg), preview: URL.createObjectURL(jpeg) }); }
+                          setThMore((x) => [...x, ...added]);
+                        } catch (err) { setError((err as Error).message); }
+                        finally { setThUploading(false); }
+                      }} />
+                    </label>
+                  )}
+                </div>
+              )}
+              <label className="field" style={{ margin: 0 }}>Who can reply
+                <select className="input" value={thReply} onChange={(e) => setThReply(e.target.value as ThreadsReplyControl)}>
+                  {(Object.keys(THREADS_REPLY_LABEL) as ThreadsReplyControl[]).map((k) => <option key={k} value={k}>{THREADS_REPLY_LABEL[k]}</option>)}
+                </select>
+              </label>
+              <label className="field" style={{ margin: 0 }}>Topic (optional)
+                <input className="input" value={thTopic} maxLength={THREADS_TOPIC_MAX + 1} onChange={(e) => setThTopic(e.target.value)} placeholder="Baking" />
+                <small className={badTopic ? "error" : undefined}>{badTopic ? "Up to 50 characters, without full stops or &." : "One topic per post helps people find it on Threads. Threads doesn't use hashtags."}</small>
+              </label>
+              {image && !video && (
+                <label className="field" style={{ margin: 0 }}>Alt text for Threads (optional)
+                  <input className="input" value={thAlt} maxLength={THREADS_ALT_MAX} onChange={(e) => setThAlt(e.target.value)} placeholder="Describe the image for people who can't see it" />
+                </label>
+              )}
+              {image && !video && <AiAltButton workspaceId={w.id} mediaId={image.id} network="threads" postText={text} onUse={setThAlt} />}
+              {!image && !video && (
+                <label className="field" style={{ margin: 0 }}>Link preview (optional)
+                  <input className="input" type="url" inputMode="url" value={thLink} onChange={(e) => setThLink(e.target.value)} placeholder="https://your-site.com/page" />
+                  <small className={badThLink ? "error" : undefined}>{badThLink ? "The link must start with https://." : "Shows a card for this link under the text. Without it, Threads previews the first link in the text."}</small>
+                </label>
+              )}
+            </div>
+          )}
+
           {hasX && xCost && (
             <p className="notice" style={{ margin: 0 }} role="status">
               {xNoWallet
@@ -565,7 +656,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -577,6 +668,7 @@ export default function Compose() {
             <div className="ph">{first && <Avatar src={first.pictureUrl} name={first.name} size={28} />}{first ? (first.network === "instagram" && first.username ? first.username : first.name) : "Your account"}</div>
             {video ? <video className="media" src={video.preview} poster={image?.preview} controls muted playsInline style={{ background: "#000", display: "block", width: "100%", maxWidth: "100%", maxHeight: 460, objectFit: "contain" }} />
               : image && <img className="media" src={image.preview} alt="" />}
+            {carousel.length > 0 && <p className="muted" style={{ fontSize: 13 }}>+ {carousel.length} more image{carousel.length === 1 ? "" : "s"} in the Threads carousel</p>}
             {video && hasYT && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
             {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
             {hasTT && !video && tt.title && <p><b>{tt.title}</b></p>}

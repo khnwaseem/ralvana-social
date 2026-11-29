@@ -240,7 +240,7 @@ export default function AnalyticsPage() {
                       <td className="num">{n(a.totals?.posts)}</td>
                       <td className="num">{n(a.totals?.likes)}</td>
                       <td className="num">{n(a.totals?.comments)}</td>
-                      <td className="num">{a.network !== "facebook" && a.network !== "tiktok" && a.network !== "bluesky" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
+                      <td className="num">{a.network !== "facebook" && a.network !== "tiktok" && a.network !== "bluesky" && a.network !== "threads" ? <span className="muted" title={`${NETWORK_LABEL[a.network]} doesn't share post shares with the permissions Ralvana has`}>n/a</span> : n(a.totals?.shares)}</td>
                       {hasSaves && <td className="num">{a.totals?.saves != null ? n(a.totals.saves) : <span className="muted">n/a</span>}</td>}
                       {hasViews && <td className="num">{a.totals?.views != null ? n(a.totals.views) : <span className="muted">n/a</span>}</td>}
                       <td className="num">{a.totals ? a.totals.perPost.toLocaleString() : "–"}</td>

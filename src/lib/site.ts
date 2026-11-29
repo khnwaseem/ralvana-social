@@ -5,7 +5,7 @@ export const COMPANY_URL = "https://ralvana.com";
 export const SITE_DESCRIPTION = "Plan your content on one calendar, write it once, and Ralvana Social publishes it to Instagram, Facebook, LinkedIn, YouTube, Pinterest, Bluesky and X, right on time.";
 // Networks we publish to through each network's official API and sign-in. Each has its own page
 // at /platforms/<id>. Keep this in step with what the dashboard can really connect. TikTok is not
-// listed until TikTok finishes its review; Threads is not offered.
+// listed until TikTok finishes its review. Threads stays "soon" until Meta approves the app; then flip it to "live".
 export type Platform = {
   id: PlatformId; name: string; status: "live" | "soon"; what: string; note?: string;
   /** For the platform page: who can connect, what can be posted, how connecting works. */
@@ -18,6 +18,7 @@ export const PLATFORMS: Platform[] = [
   { id: "youtube", name: "YouTube", status: "live", what: "Channels: videos and Shorts, with title and privacy.", accounts: "YouTube channels on your Google account", formats: ["Videos", "Shorts (vertical videos)", "Title, description and privacy (public, unlisted or private)"], connect: "Sign in with Google and pick the channel on Google's own screen.", limit: 5000, extra: "Videos are stored privately until they are published, then deleted." },
   { id: "pinterest", name: "Pinterest", status: "live", what: "Boards: image and video Pins with a link.", accounts: "Pinterest accounts and their boards", formats: ["Image Pins", "Video Pins (MP4 or MOV, 4 seconds to 15 minutes)", "Title, description and a destination link", "Pick an existing board or create one"], connect: "Sign in with Pinterest and allow access for the account you are signed in to.", limit: 800 },
   { id: "bluesky", name: "Bluesky", status: "live", what: "Text, image and video posts, with alt text.", accounts: "Bluesky accounts", formats: ["Text posts", "Image posts with alt text", "Video posts", "Links and mentions"], connect: "Sign in with Bluesky on Bluesky's own page. No app password needed.", limit: 300 },
+  { id: "threads", name: "Threads", status: "soon", what: "Text, image, carousel and video posts, with replies managed in Ralvana.", accounts: "Threads profiles", formats: ["Text posts with a link preview", "Image posts and carousels of up to 20 images", "Video posts (up to 5 minutes)", "Who can reply and a topic tag", "Read, answer and hide replies; see views, likes and reposts"], connect: "Sign in with Threads and allow access for the profile you are signed in to.", limit: 500 },
   { id: "x", name: "X", status: "live", what: "Text, image and video posts.", accounts: "X accounts", formats: ["Image posts", "Video posts", "Links (priced higher, because X charges more for them)"], connect: "Sign in with X and allow access for the account you are signed in to.", limit: 280, extra: "X charges for every post made through its API, so X posts cost more and are paid from your wallet from the first post." },
 ];
 export const platformById = (id: string) => PLATFORMS.find((p) => p.id === id);

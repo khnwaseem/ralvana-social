@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { Swatch, type Portfolio } from "@/lib/portfolios";
 import { NETWORK_LABEL, accountKind, accountLabel as label, type Network, type SocialAccount } from "@/lib/social";
 
-const ORDER: Network[] = ["facebook", "instagram", "linkedin", "youtube", "pinterest", "tiktok", "bluesky", "x"];
+const ORDER: Network[] = ["facebook", "instagram", "linkedin", "youtube", "pinterest", "tiktok", "bluesky", "x", "threads"];
 
 export function AccountPicker({ accounts, chosen, onChange, portfolios }: { accounts: SocialAccount[]; chosen: string[]; onChange: (ids: string[]) => void; portfolios?: Portfolio[] }) {
   const [q, setQ] = useState("");
