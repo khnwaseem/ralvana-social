@@ -10,6 +10,7 @@ import { TYPE_LABEL } from "@/lib/types";
 import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyBanner } from "@/components/VerifyEmail";
+import { useAlerts } from "@/lib/notifications";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -17,6 +18,7 @@ const NAV = [
   { href: "/dashboard/compose", label: "Compose" },
   { href: "/dashboard/queue", label: "Queue" },
   { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 
@@ -24,6 +26,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const path = usePathname();
   const router = useRouter();
   const { user, workspaces, current, choose, refresh } = useAuth();
+  const { unread } = useAlerts(user ? current?.id : undefined);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
@@ -39,7 +42,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </select>
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
-        <nav aria-label="Dashboard">{NAV.map((n) => <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>)}</nav>
+        <nav aria-label="Dashboard">{NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
+            {n.label}
+            {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}
+          </Link>
+        ))}</nav>
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
           <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
           <div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={signOut}>Sign out</button></div>

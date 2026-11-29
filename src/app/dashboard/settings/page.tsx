@@ -1,6 +1,7 @@
 "use client";
 // Workspace settings: account type (Personal / Business; Enterprise via sales), currency,
 // spending cap, wallet (Razorpay recharge), team and connected accounts. Owners and admins can change things.
+// Everyone picks their own alerts (email and/or in the app) at the bottom.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -11,6 +12,7 @@ import { WalletPanel } from "@/components/WalletPanel";
 import { ACCOUNT_URL } from "@/lib/site";
 import { TYPE_LABEL } from "@/lib/types";
 import { useUsage } from "@/lib/useUsage";
+import { AlertPrefs } from "@/components/AlertPrefs";
 
 type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean };
 const ROLES = ["admin", "editor", "approver", "viewer"];
@@ -120,6 +122,7 @@ export default function Settings() {
         </section>
       </fieldset>
 
+      <AlertPrefs />
     </>
   );
 }
