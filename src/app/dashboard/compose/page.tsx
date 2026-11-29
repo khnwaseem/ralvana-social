@@ -29,6 +29,7 @@ import { GbpSettings, GBP_START, gbpBody, gbpProblem } from "@/components/GbpSet
 import { MastodonSettings, TelegramSettings, TumblrSettings, tumblrTags } from "@/components/MoreNetworkSettings";
 import { TikTokSettings, tiktokDeclaration, tiktokProblem, type CreatorState } from "@/components/TikTokSettings";
 import { Avatar } from "@/components/Avatar";
+import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { api, ApiError } from "@/lib/api";
@@ -202,6 +203,7 @@ export default function Compose() {
   const videoTo = `${videoNets.slice(0, -1).join(", ")} and ${videoNets.at(-1)}`;
   const pickable = video ? active.filter((a) => VIDEO_NETWORKS.includes(a.network)) : active;
   const picked = pickable.filter((a) => chosen.includes(a.id));
+  const pickedIds = picked.map((a) => a.id);
   // Needs approval (the workspace, or a portfolio of a chosen account, asks for it): it waits for an approver.
   const need = approvalFor(w.approvalRequired, portfolios, picked.map((a) => a.id));
   const waits = need.needed && !approveNow;
@@ -699,6 +701,7 @@ export default function Compose() {
               <button type="button" aria-pressed={when === "later"} onClick={() => setWhen("later")}>Schedule</button>
             </div>
             {when === "later" && <label className="field" style={{ maxWidth: 280 }}>Date and time<input type="datetime-local" value={at} min={localInput(new Date())} onChange={(e) => setAt(e.target.value)} required /></label>}
+            <BestTimes workspaceId={w.id} accountIds={pickedIds} value={when === "later" ? new Date(at) : null} onPick={(d) => { setWhen("later"); setAt(localInput(d)); }} />
           </fieldset>
 
           {needsImage && <p className="notice">Instagram posts need an image.</p>}
