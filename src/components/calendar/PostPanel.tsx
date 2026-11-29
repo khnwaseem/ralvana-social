@@ -11,6 +11,7 @@ import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, textLength, type
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { postTitle } from "./PostBits";
 import { ApprovalBox } from "@/components/ApprovalBox";
+import { addEvergreen } from "@/lib/evergreen";
 
 type Props = {
   post: Post; workspaceId: string; canEdit: boolean; prices: Prices | null;
@@ -61,6 +62,10 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
   const saveText = () => run("text", async () => { const r = await patch({ text }); setEditing(false); onChanged(r.post, "Text saved."); });
   const retry = () => run("retry", async () => { await retryPost(workspaceId, p.id); refreshAlerts(); onChanged({ ...p, status: "scheduled" }, "Sending again to the accounts where it failed."); });
   const cancel = () => run("cancel", async () => { await api(`/social/${workspaceId}/posts/${p.id}`, { method: "DELETE" }); onChanged(null, "Post cancelled. It won't go out."); });
+  // Good posts can go into the evergreen queue, to be reposted by themselves later (not videos).
+  const [evergreenAdded, setEvergreenAdded] = useState(false);
+  const canEvergreen = canEdit && !p.video && !p.evergreen && !evergreenAdded && ["published", "partial", "scheduled"].includes(p.status);
+  const toEvergreen = () => run("evergreen", async () => { await addEvergreen(workspaceId, { postId: p.id }); setEvergreenAdded(true); });
   const copy = () => { saveDraft({ text: p.text, accountIds: p.targets.map((t) => t.accountId), imageId: p.mediaIds[0] }); window.location.assign(composeUrl(undefined, undefined, true)); };
 
   return (
@@ -69,7 +74,7 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
       <aside className="drawer cal-drawer" role="dialog" aria-modal="true" aria-labelledby="post-panel-h">
         <div className="row between" style={{ alignItems: "flex-start" }}>
           <div className="stack" style={{ gap: 6 }}>
-            <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span>{p.video && <span className="badge">Video</span>}</span>
+            <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span>{p.video && <span className="badge">Video</span>}{p.evergreen && <span className="badge ever">Evergreen repost</span>}</span>
             <h2 id="post-panel-h" style={{ fontSize: 22, textTransform: "uppercase", fontStretch: "125%" }}>{fmtDayLong(when)}<br /><span className="accent">{fmtTime(when)}</span></h2>
           </div>
           <button ref={closeRef} className="btn sm" onClick={onClose}>Close <span className="mono" style={{ fontSize: 11 }}>Esc</span></button>
@@ -139,11 +144,14 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
           </section>
         )}
 
+        {p.evergreen && <p className="notice" style={{ margin: 0 }}>A repost from the <Link className="link" href="/dashboard/evergreen">evergreen queue</Link>. Cancelling it keeps the slot empty and doesn&apos;t count as a repeat.</p>}
+        {evergreenAdded && <p className="notice ok" role="status" style={{ margin: 0 }}>Added to the <Link className="link" href="/dashboard/evergreen">evergreen queue</Link>. It goes out again by itself in your time slots.</p>}
         {error && <p className="error" role="alert">{error}{needMoney && <> <Link className="link" href="/dashboard/settings#wallet">Add money to the wallet</Link></>}</p>}
 
         <div className="row" style={{ gap: 8, marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--line)" }}>
           {canEdit && canRetry(p) && <button className="btn primary" disabled={busy === "retry"} onClick={retry}>{busy === "retry" ? "Retrying…" : "Retry failed accounts"}</button>}
           {canEdit && <button className="btn" onClick={copy}>Copy to Compose</button>}
+          {canEvergreen && <button className="btn" disabled={busy === "evergreen"} onClick={toEvergreen}>{busy === "evergreen" ? "Adding…" : "Add to evergreen"}</button>}
           <Link className="btn" href="/dashboard/queue">Open Queue</Link>
           {waiting && (confirmCancel
             ? <span className="row" style={{ gap: 8 }}><span style={{ fontSize: 14 }}>Cancel this post?</span><button className="btn sm danger" disabled={busy === "cancel"} onClick={cancel}>{busy === "cancel" ? "Cancelling…" : "Yes, cancel it"}</button><button className="btn sm" onClick={() => setConfirmCancel(false)}>Keep it</button></span>
