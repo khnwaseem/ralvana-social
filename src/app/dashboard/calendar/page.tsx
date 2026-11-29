@@ -90,9 +90,10 @@ function Calendar() {
     return m;
   }, [list]);
   const counts = useMemo(() => {
-    const c = { scheduled: 0, published: 0, failed: 0 };
+    const c = { scheduled: 0, published: 0, failed: 0, approval: 0 };
     for (const p of list) {
       if (p.status === "scheduled") c.scheduled++;
+      else if (p.status === "pending_approval" || p.status === "changes_requested") c.approval++;
       else if (p.status === "published") c.published++;
       else c.failed++;
     }
@@ -210,6 +211,7 @@ function Calendar() {
         <div className="cal-legend" aria-label="This view">
           <span><i className="s-scheduled" /> {counts.scheduled} scheduled</span>
           <span><i className="s-published" /> {counts.published} published</span>
+          {counts.approval > 0 && <span><i className="s-pending_approval" /> {counts.approval} waiting for approval</span>}
           {counts.failed > 0 && <span><i className="s-failed" /> {counts.failed} need attention</span>}
         </div>
       </div>
@@ -268,13 +270,13 @@ function Calendar() {
 
       {peek && !open && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
       {open && (
-        <PostPanel post={open} workspaceId={w.id} canEdit={editor} prices={prices} onClose={() => setOpenId(null)}
+        <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
       )}
       {newAt && (
         <QuickCompose at={newAt} workspaceId={w.id} accounts={accounts} prices={prices} portfolios={portfolios ?? undefined} portfolio={selected}
           onClose={() => setNewAt(null)}
-          onDone={(p) => { setNewAt(null); setMsg({ text: `Scheduled for ${fmtDayLong(new Date(p.scheduledAt))}, ${fmtTime(p.scheduledAt)}.` }); reload(); }} />
+          onDone={(p) => { setNewAt(null); setMsg({ text: `${p.status === "pending_approval" ? "Sent for approval, for" : "Scheduled for"} ${fmtDayLong(new Date(p.scheduledAt))}, ${fmtTime(p.scheduledAt)}.` }); reload(); }} />
       )}
     </>
   );

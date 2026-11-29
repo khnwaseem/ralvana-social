@@ -13,6 +13,7 @@ import { ACCOUNT_URL } from "@/lib/site";
 import { TYPE_LABEL } from "@/lib/types";
 import { useUsage } from "@/lib/useUsage";
 import { AlertPrefs } from "@/components/AlertPrefs";
+import { setWorkspaceApproval } from "@/lib/social";
 
 type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean };
 const ROLES = ["admin", "editor", "approver", "viewer"];
@@ -94,6 +95,19 @@ export default function Settings() {
             footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
         </section>
 
+        <section id="approvals" className="card stack">
+          <h2>Approvals · {w.approvalRequired ? "On" : "Off"}</h2>
+          <p className="muted" style={{ fontSize: 13 }}>When approvals are on, posts wait until an owner, admin or approver approves them, and nothing is published or charged before that. Approvers get an email and an alert in the app. If a post&apos;s time comes before anyone approves it, it&apos;s held, never sent unapproved. For one client only, turn it on for their portfolio in <Link className="link" href="/dashboard/portfolios">Portfolios</Link>, where you can also share a review link with the client.</p>
+          {w.accountType === "personal" ? (
+            <p className="notice">Approvals come with the Business account type. Switch to Business above to turn them on.</p>
+          ) : (
+            <label className="switch-row">
+              <input type="checkbox" checked={!!w.approvalRequired} onChange={(e) => { const on = e.target.checked; run(async () => { await setWorkspaceApproval(w.id, on); return on ? "Approvals are on. New posts wait for approval." : "Approvals are off for the workspace. Posts already waiting still need a decision."; }); }} />
+              <span><b>Every post needs approval</b><br /><small className="muted">Owners and admins can still approve their own posts as they make them.</small></span>
+            </label>
+          )}
+        </section>
+
         <section id="team" className="card stack">
           <h2>Team · {members.filter((m) => m.seat).length} paid seats</h2>
           {members.map((m) => (
@@ -116,7 +130,7 @@ export default function Settings() {
             <select className="input" style={{ width: "auto" }} aria-label="Role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}</select>
             <button className="btn">Add</button>
           </form>
-          <p className="muted" style={{ fontSize: 13 }}>Owners, admins and editors take a paid seat. Approvers and viewers are free.</p>
+          <p className="muted" style={{ fontSize: 13 }}>Owners, admins and editors take a paid seat. Approvers and viewers are free. Editors write and schedule posts; approvers approve them or send them back; viewers look around.</p>
         </section>
       </fieldset>
 

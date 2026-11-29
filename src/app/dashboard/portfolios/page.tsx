@@ -1,6 +1,8 @@
 "use client";
 // Portfolios: group connected accounts by client or brand. Pick one in the sidebar to see only its
 // posts and numbers, or in Compose to post to all of its accounts at once. Free, as many as needed.
+// Owners and admins can make every post to a portfolio need approval, and share a review link so
+// the client can approve or send back that portfolio's posts without a Ralvana account.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -8,7 +10,7 @@ import { AccountPicker } from "@/components/AccountPicker";
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/lib/auth";
 import { COLOR_LABEL, PORTFOLIO_COLORS, PORTFOLIO_NAME_MAX, Swatch, usePortfolios, type Portfolio, type PortfolioColor } from "@/lib/portfolios";
-import { accountKind, accountLabel, canPost, useAccounts, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canManage, canPost, useAccounts, type SocialAccount } from "@/lib/social";
 
 type Draft = { name: string; color: PortfolioColor; accountIds: string[] };
 
@@ -57,7 +59,59 @@ function PortfolioForm({ accounts, start, submitLabel, onSave, onCancel }: {
   );
 }
 
-function PortfolioCard({ p, accounts, editable, active, onOpen }: { p: Portfolio; accounts: SocialAccount[]; editable: boolean; active: boolean; onOpen: () => void }) {
+/** Approval for one portfolio: the switch, and the client review link (owners and admins). */
+function PortfolioApproval({ p, manager, personal }: { p: Portfolio; manager: boolean; personal: boolean }) {
+  const { setApproval, reviewLink } = usePortfolios();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const run = async (what: string, fn: () => Promise<unknown>) => {
+    setBusy(what); setError(""); setCopied(false);
+    try { await fn(); setConfirmOff(false); } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  };
+  const url = p.reviewLink?.url ?? "";
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setError("Couldn't copy. Select the link and copy it."); } };
+  if (!manager) {
+    if (!p.approvalRequired && !p.reviewLink) return null;
+    return <p className="muted" style={{ fontSize: 13, margin: 0 }}>{p.approvalRequired ? "Posts to this portfolio need approval." : ""}{p.reviewLink ? " The client has a review link." : ""}</p>;
+  }
+  return (
+    <div className="stack pf-approval" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+      <label className="switch-row" style={{ fontSize: 14 }}>
+        <input type="checkbox" checked={!!p.approvalRequired} disabled={!!busy || (personal && !p.approvalRequired)} onChange={(e) => { const on = e.target.checked; run("switch", () => setApproval(p.id, on)); }} />
+        <span><b>Posts need approval</b><br /><small className="muted">{personal && !p.approvalRequired ? "Comes with Business. Switch in Settings." : "Every post to these accounts waits for an approver or the client."}</small></span>
+      </label>
+      {p.reviewLink ? (
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="label">Client review link</span>
+          {url && <input className="input mono" readOnly value={url} aria-label={`Review link for ${p.name}`} onFocus={(e) => e.target.select()} style={{ fontSize: 12 }} />}
+          <small className="muted">Anyone with this link can see and decide on this portfolio&apos;s posts, without signing in. Made {new Date(p.reviewLink.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}{p.reviewLink.createdByName ? ` by ${p.reviewLink.createdByName}` : ""}.</small>
+          {confirmOff ? (
+            <div className="row" style={{ gap: 8 }}>
+              <span style={{ fontSize: 13 }}>Turn the link off? The client won&apos;t be able to open it.</span>
+              <button className="btn sm danger" disabled={!!busy} onClick={() => run("off", () => reviewLink(p.id, false))}>{busy === "off" ? "Turning off…" : "Turn off"}</button>
+              <button className="btn sm" onClick={() => setConfirmOff(false)}>Keep it</button>
+            </div>
+          ) : (
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm primary" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
+              <button className="btn sm" disabled={!!busy} onClick={() => run("new", () => reviewLink(p.id, true))} title="The old link stops working">{busy === "new" ? "Making…" : "New link"}</button>
+              <button className="btn sm" onClick={() => setConfirmOff(true)}>Turn off</button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn sm" disabled={!!busy} onClick={() => run("new", () => reviewLink(p.id, true))}>{busy === "new" ? "Making…" : "Share a review link with the client"}</button>
+        </div>
+      )}
+      {error && <span className="error" role="alert" style={{ fontSize: 13 }}>{error}</span>}
+    </div>
+  );
+}
+
+function PortfolioCard({ p, accounts, editable, manager, personal, active, onOpen }: { p: Portfolio; accounts: SocialAccount[]; editable: boolean; manager: boolean; personal: boolean; active: boolean; onOpen: () => void }) {
   const { update, remove } = usePortfolios();
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
   const [busy, setBusy] = useState(false);
@@ -79,6 +133,7 @@ function PortfolioCard({ p, accounts, editable, active, onOpen }: { p: Portfolio
       <div className="top">
         <Swatch color={p.color} size={18} />
         <h2 style={{ flex: 1 }}>{p.name}</h2>
+        {p.approvalRequired && <span className="badge amber">Needs approval</span>}
         {active && <span className="badge blue">Showing</span>}
       </div>
       <span className="muted" style={{ fontSize: 14 }}>
@@ -90,6 +145,7 @@ function PortfolioCard({ p, accounts, editable, active, onOpen }: { p: Portfolio
           {members.length > 12 && <li className="muted" style={{ alignSelf: "center", fontSize: 13 }}>+{members.length - 12}</li>}
         </ul>
       ) : <p className="muted" style={{ fontSize: 14 }}>No accounts yet.{editable ? " Edit it to add some." : ""}</p>}
+      {mode === "view" && <PortfolioApproval p={p} manager={manager} personal={personal} />}
       {mode === "delete" ? (
         <div className="pf-confirm" role="alertdialog" aria-label={`Delete ${p.name}?`}>
           <span>Delete <b>{p.name}</b>? Its accounts stay connected and its posts stay scheduled. Only the group goes.</span>
@@ -158,7 +214,7 @@ export default function PortfoliosPage() {
         <>
           <div className="pf-list">
             {portfolios.map((p) => (
-              <PortfolioCard key={p.id} p={p} accounts={all} editable={editable} active={selected?.id === p.id}
+              <PortfolioCard key={p.id} p={p} accounts={all} editable={editable} manager={canManage(w.role)} personal={w.accountType === "personal"} active={selected?.id === p.id}
                 onOpen={() => { select(p.id); router.push("/dashboard/calendar"); }} />
             ))}
           </div>

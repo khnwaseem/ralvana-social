@@ -8,7 +8,7 @@ import { SalesForm } from "@/components/SalesForm";
 import { PageHero } from "@/components/SitePage";
 
 export const revalidate = 600;
-export const metadata: Metadata = pageMeta({ title: "For agencies", description: "Social media management for agencies and freelancers: a portfolio per client, filtered calendar, queue and analytics, team roles, failure alerts, and pay per post.", path: "/agencies" });
+export const metadata: Metadata = pageMeta({ title: "For agencies", description: "Social media management for agencies and freelancers: a portfolio per client, filtered calendar, queue and analytics, team roles, client approvals, failure alerts, and pay per post.", path: "/agencies" });
 
 export default async function Agencies() {
   const f = priceFacts(await getPricing());
@@ -16,6 +16,7 @@ export default async function Agencies() {
   const why: [string, string][] = [
     ...portfolios.points,
     ["Your whole team", "Invite colleagues as admins, editors, approvers or viewers, each with their own Ralvana account."],
+    ["Client sign-off", "Turn on approvals for a client's portfolio and send them a review link. They approve or ask for changes without an account, and nothing goes out before they say yes."],
     ["Nothing fails quietly", "An email and an in-app alert the moment a client's post fails, with the reason and a Retry button."],
     ["Client numbers", "Engagement and follower growth per client, from the same filtered analytics."],
     ["Cost per client", f?.freeAccounts ? "Connecting a client's accounts is free. You pay only for posts that go live, from one prepaid wallet." : "You pay only for what you use, from one prepaid wallet."],
@@ -36,6 +37,7 @@ export default async function Agencies() {
           <li>Create a Business workspace with your Ralvana account.</li>
           <li>Connect each client&apos;s accounts in Settings, with the client&apos;s own sign-in.</li>
           <li>Make a portfolio per client and add their accounts to it.</li>
+          <li>Need the client&apos;s sign-off? Turn on approvals for their portfolio and share the review link.</li>
           <li>Invite your team, then plan each client&apos;s month on their calendar.</li>
         </ol>
       </section>
