@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { AiCaption } from "@/components/AiCaption";
+import { SnippetPicker } from "@/components/SnippetPicker";
 import { BestTimes } from "@/components/BestTimes";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -131,6 +132,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="What do you want to share?" />
                 {limit && <small className={tooLong ? "error" : undefined}>{limit.used.toLocaleString()} / {limit.max.toLocaleString()} for {NETWORK_LABEL[limit.n]}{tooLong ? `. Too long for ${NETWORK_LABEL[tooLong.network]}.` : ""}</small>}
               </label>
+              <SnippetPicker workspaceId={workspaceId} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
               <AiCaption workspaceId={workspaceId} text={text} networks={[...new Set(picked.map((a) => a.network))]} onUse={(t) => { setText(t); textRef.current?.focus(); }} />
               <div className="row" style={{ gap: 10 }}>
                 {image ? (
