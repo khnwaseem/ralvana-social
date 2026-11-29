@@ -629,3 +629,12 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
   .help-phone { display: inline-flex; margin-left: auto; border-color: #fff; box-shadow: none; }
   .help-phone + .side-toggle { margin-left: 0; }
 }
+
+/* Video guide (dashboard/guide): the player with its chapters beside it, below it on narrow screens. */
+.guide-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.guide-chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.guide-chapters button { width: 100%; text-align: left; display: flex; gap: 10px; align-items: baseline; padding: 7px 8px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.guide-chapters button:hover { background: var(--blue-soft); }
+.guide-chapters button[aria-current="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+.guide-chapters .mono { font-size: 12.5px; min-width: 34px; opacity: .8; }
+@media (max-width: 1100px) { .guide-grid { grid-template-columns: 1fr; } }

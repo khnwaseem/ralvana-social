@@ -34,6 +34,7 @@ const NAV = [
   { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/billing", label: "Usage & billing" },
   { href: "/dashboard/settings", label: "Settings" },
+  { href: "/dashboard/guide", label: "Video guide" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
