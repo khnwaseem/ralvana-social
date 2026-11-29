@@ -36,6 +36,8 @@ export type Prices = {
   platforms: PlatformPrice[];
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
+  /** Free posts a new workspace gets once, and how many are left (included in free.post this month). */
+  welcomePosts: number; welcomeLeft: number;
   tiers: { from: number; pct: number }[];
   wallet: boolean; creditBalanceMinor: number; contract: boolean;
 };

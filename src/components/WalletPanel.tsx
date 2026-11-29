@@ -112,7 +112,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
         <summary style={{ cursor: "pointer", fontWeight: 700 }}>How the wallet works</summary>
         <ul className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "10px 0 0", paddingLeft: 18 }}>
           <li>Every workspace has its own wallet in its own currency. An agency can keep one per client.</li>
-          <li>Ralvana Social is pay-as-you-go. Each month&apos;s free allowance costs nothing. After that you pay per connected account, published post, AI credit and team seat, at the rates on the pricing page.</li>
+          <li>Ralvana Social is pay-as-you-go. Connecting accounts and team seats are free. You pay per published post (X posts and videos cost more), plus AI credits, at the rates on the pricing page. A new workspace gets a few free welcome posts.</li>
           <li>During the month, &quot;Used this month&quot; grows as you post. New posts and AI pause when it reaches your wallet balance. Posts you already scheduled still go out.</li>
           <li>On the 1st, last month&apos;s bill is taken from the wallet and you get an invoice by email. If the wallet didn&apos;t cover it all, pay the rest here.</li>
           <li>Wallet money never expires while the workspace is active. Your first payment fixes the workspace&apos;s currency.</li>

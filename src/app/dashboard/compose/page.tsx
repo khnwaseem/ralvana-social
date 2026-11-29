@@ -163,7 +163,7 @@ export default function Compose() {
     const each = xLink ? xPrice.xLinkPost : xPrice.xPost;
     return { each: money(each, cur, "rate"), plain: money(xPrice.xPost, cur, "rate"), link: money(xPrice.xLinkPost, cur, "rate"), total: money(Math.round((each * xs.length) / 100), cur), balance: money(xPrice.creditBalanceMinor, cur) };
   })() : null;
-  // The price of this post on each ticked account (X: with or without a link), before any free allowance.
+  // The price of this post on each ticked account (X: with or without a link), before any welcome posts.
   const postCost = prices && picked.length ? (() => {
     const cur = prices.currency as Currency;
     const each = picked.map((a) => {
@@ -455,7 +455,7 @@ export default function Compose() {
           {postCost && (
             <p className="muted" style={{ margin: 0, fontSize: 13 }} role="status">
               Price per post: {postCost.list}{postCost.count > 1 ? `, ${postCost.total} for all ${postCost.count} accounts` : ""}.{" "}
-              {prices?.free.post ? `Your first ${prices.free.post.toLocaleString()} posts each month are free (a platform's own extra still applies). ` : ""}
+              {prices?.welcomeLeft ? `${prices.welcomeLeft} free welcome post${prices.welcomeLeft === 1 ? "" : "s"} left (X and video are charged from the first). ` : ""}
               Charged only once it&apos;s published. <Link className="link" href="/dashboard/settings#prices">All prices</Link>
             </p>
           )}

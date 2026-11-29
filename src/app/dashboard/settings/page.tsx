@@ -57,7 +57,7 @@ export default function Settings() {
                 {(["personal", "business"] as const).map((t) => (
                   <button key={t} aria-pressed={w.accountType === t} onClick={() => t !== w.accountType && run(async () => {
                     const r = await api<{ ratesFrom: string }>(`/workspaces/${w.id}/account-type`, { method: "PUT", body: { accountType: t } });
-                    return `Now ${TYPE_LABEL[t]}. The new free allowance applies now; ${TYPE_LABEL[t]} rates start in ${r.ratesFrom}.`;
+                    return `Now ${TYPE_LABEL[t]}. ${TYPE_LABEL[t]} rates start in ${r.ratesFrom}.`;
                   })}>{TYPE_LABEL[t]}</button>
                 ))}
               </div>

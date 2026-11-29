@@ -35,7 +35,7 @@ export function PricingView() {
         <div className="stack" style={{ gap: 18 }}>
           <span className="kicker">Pricing</span>
           <h1>Pay for what<br />you <span className="accent">post</span></h1>
-          <p className="lead" style={{ marginTop: 0 }}>No fixed plans. Every month starts with a free allowance. After that you pay for connected accounts, posts, AI credits and team seats, and a spending cap keeps the bill where you want it.</p>
+          <p className="lead" style={{ marginTop: 0 }}>No plans and no monthly fees. Connect as many social accounts as you like and invite your team for free. You pay only for the posts that go live{p?.accountTypes.business.welcomePosts ? `, and your first ${p.accountTypes.business.welcomePosts} posts are on us` : ""}. A wallet you top up keeps the bill where you want it.</p>
         </div>
       </section>
 
@@ -58,10 +58,15 @@ export function PricingView() {
                     <span className="kicker" style={k === "business" ? { color: "var(--teal)" } : undefined}>{x.label}</span>
                     <p style={{ fontWeight: 600 }}>{x.who}</p>
                     <div className="stack" style={{ gap: 6 }}>
+                      {x.welcomePosts ? (
+                        <div className="row between" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6 }}>
+                          <span>Welcome posts</span><span className="mono">First {x.welcomePosts} free</span>
+                        </div>
+                      ) : null}
                       {UNIT_KEYS.map((u) => (
                         <div key={u} className="row between" style={{ fontSize: 14, borderBottom: "1px solid rgba(127,127,127,.3)", paddingBottom: 6 }}>
                           <span>{p.units[u].label}</span>
-                          <span className="mono">{x.allowance?.[u]} free · then {money(x.rates?.[u] ?? 0, cur, "rate")}/{p.units[u].per}</span>
+                          <span className="mono">{!x.rates?.[u] ? "Free" : `${x.allowance?.[u] ? `${x.allowance[u]} free · then ` : ""}${money(x.rates[u], cur, "rate")}/${p.units[u].per}`}</span>
                         </div>
                       ))}
                     </div>
@@ -86,7 +91,7 @@ export function PricingView() {
                     {(["personal", "business"] as const).map((k) => <button key={k} aria-pressed={k === type} onClick={() => setType(k)}>{TYPE_LABEL[k]}</button>)}
                   </div>
                 </div>
-                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} />
+                <PlatformPrices platforms={t.platforms} currency={cur} free={t.allowance} welcomePosts={t.welcomePosts} />
               </div>
             )}
             {t?.tiers && <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Posts get cheaper as you post more: {t.tiers.map((x) => `${x.pct}% of the rate from post ${x.from.toLocaleString()}`).join(", ")}.</p>}
@@ -98,7 +103,7 @@ export function PricingView() {
             </div>
             <div className="row" style={{ alignItems: "stretch", gap: 20 }}>
               <div className="card stack" style={{ flex: "2 1 420px", gap: 18 }}>
-                {UNIT_KEYS.map((u) => (
+                {UNIT_KEYS.filter((u) => t?.rates?.[u]).map((u) => (
                   <label key={u} className="field">
                     <span className="row between"><span>{p.units[u].label}</span><span className="mono">{q[u].toLocaleString()}</span></span>
                     <input type="range" min={0} max={LIMIT[u]} value={q[u]} onChange={(e) => setQ({ ...q, [u]: Number(e.target.value) })} style={{ border: 0, padding: 0, minHeight: 28 }} />
@@ -109,8 +114,8 @@ export function PricingView() {
               <div className="card stack" style={{ flex: "1 1 280px", background: "var(--blue)", color: "#fff" }}>
                 <span className="label" style={{ color: "#E8ECFF" }}>Estimated month · {TYPE_LABEL[type]}</span>
                 <div style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: 48, fontStretch: "125%" }}>{est ? money(est.totalMinor, cur) : "—"}</div>
-                {est?.lines.map((l) => <div key={l.unit} className="row between" style={{ fontSize: 14 }}><span>{p.units[l.unit].label} · {l.over.toLocaleString()} over free</span><span className="mono">{money(l.amountMinor, cur)}</span></div>)}
-                <p style={{ fontSize: 13, color: "#E8ECFF", marginTop: "auto" }}>Plus tax where it applies. Accounts and seats are charged by the day, so adding one mid-month costs less.</p>
+                {est?.lines.filter((l) => t?.rates?.[l.unit]).map((l) => <div key={l.unit} className="row between" style={{ fontSize: 14 }}><span>{p.units[l.unit].label} · {l.over.toLocaleString()}{t?.allowance?.[l.unit] ? " over free" : ""}</span><span className="mono">{money(l.amountMinor, cur)}</span></div>)}
+                <p style={{ fontSize: 13, color: "#E8ECFF", marginTop: "auto" }}>Plus tax where it applies. Connected accounts and team seats are free. X posts cost more because X charges for each one.</p>
               </div>
             </div>
           </section>
