@@ -179,6 +179,7 @@ export default function AnalyticsPage() {
             {PERIODS.map((p) => <button key={p} aria-pressed={days === p} onClick={() => setDays(p)}>{p} days</button>)}
           </div>
           <button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Loading…" : "Refresh"}</button>
+          <Link className="btn sm" href="/dashboard/reports">PDF report</Link>
         </div>
       </div>
       <PortfolioNote what="analytics" />

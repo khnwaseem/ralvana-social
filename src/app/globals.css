@@ -493,6 +493,17 @@ details.menu nav a[aria-current="page"] { color: var(--blue); }
   .bill-t .price-parts { min-width: 0; }
   .bill-t td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-2); font-size: 13px; }
 }
+
+/* Client reports (/dashboard/reports) */
+.rp-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+.rp-logo { width: 160px; height: 56px; border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; padding: 6px; background: #fff; }
+.rp-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rp-swatch { display: inline-block; width: 22px; height: 22px; border: 2px solid var(--rule); }
+.btn-swatch { width: 34px; height: 34px; padding: 0; cursor: pointer; }
+.btn-swatch[aria-pressed="true"] { box-shadow: var(--shadow-sm); outline: 2px solid var(--paper); outline-offset: -5px; }
+.rp-email { border-top: 1px solid var(--line); padding-top: 14px; }
+.rp-preview { width: 100%; height: min(80vh, 900px); border: 2px solid var(--rule); background: #fff; }
+input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid var(--rule); background: var(--paper); cursor: pointer; }
 /* Get started and the tour (components/GetStarted.tsx, Tour.tsx, SamplePosts.tsx) */
 .get-started { border-left: 6px solid var(--blue); }
 .gs-bar { height: 8px; border: 2px solid var(--rule); background: var(--soft); }
