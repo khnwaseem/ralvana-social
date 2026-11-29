@@ -41,7 +41,7 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
         <article key={p.id} className="post-row">
           {p.mediaUrls[0] ? <img className="thumb" src={p.mediaUrls[0]} alt="" /> : <span className="thumb" aria-hidden="true" style={p.video ? { display: "grid", placeItems: "center", fontSize: 22 } : undefined}>{p.video ? "▶" : null}</span>}
           <div className="stack" style={{ gap: 6, minWidth: 0 }}>
-            <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span><span className="mono muted" style={{ fontSize: 12 }}>{fmtWhen(p.scheduledAt)}</span></span>
+            <span className="row" style={{ gap: 8 }}><span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABEL[p.status]}</span><span className="mono muted" style={{ fontSize: 12 }}>{fmtWhen(p.scheduledAt)}</span>{p.evergreen && <span className="badge ever">Evergreen repost</span>}</span>
             {p.pinterest?.title && <p className="text"><b>{p.pinterest.title}</b> <span className="muted" style={{ fontSize: 13 }}>· Pin</span></p>}
             {p.tiktok && p.targets.some((t) => t.network === "tiktok") && <p className="text"><span className="muted" style={{ fontSize: 13 }}>TikTok · {p.tiktok.mode === "draft" ? "sent as a draft" : "direct post"}{p.tiktok.title ? ` · ${p.tiktok.title}` : ""}</span></p>}
             {p.youtube && <p className="text"><b>{p.youtube.title}</b> <span className="muted" style={{ fontSize: 13 }}>· {p.youtube.short ? "Short · " : ""}{p.youtube.privacy}</span></p>}
