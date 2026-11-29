@@ -5,7 +5,7 @@ import twitterText from "twitter-text";
 import { API_BASE, ApiError, api } from "./api";
 import type { PlatformPrice } from "./types";
 
-export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x";
+export type Network = "facebook" | "instagram" | "linkedin" | "youtube" | "pinterest" | "tiktok" | "bluesky" | "x" | "threads";
 export type SocialAccount = {
   id: string; network: Network; networkLabel: string; kind: "page" | "profile" | "person" | "organization" | "channel"; name: string; username: string; pictureUrl: string;
   status: "active" | "needs_reconnect"; lastError: string; connectedAt: string; connectedByName: string;
@@ -27,6 +27,8 @@ export type Available = {
   bluesky?: boolean;
   /** X can be connected (X charges per post, so X posts are paid from the wallet). */
   x?: boolean;
+  /** Threads can be connected. */
+  threads?: boolean;
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -100,23 +102,52 @@ export type Target = {
   progress?: number | null;
   /** "uploading", or "processing" while Pinterest prepares a video. */
   stage?: string | null;
+  /** Threads: the post's id on Threads, and when it was deleted from Threads (from Ralvana). */
+  externalId?: string;
+  deletedAt?: string | null;
 };
+export type ThreadsReplyControl = "everyone" | "accounts_you_follow" | "mentioned_only" | "followers_only";
+export const THREADS_REPLY_LABEL: Record<ThreadsReplyControl, string> = {
+  everyone: "Anyone", followers_only: "Your followers", accounts_you_follow: "Profiles you follow", mentioned_only: "Only profiles you mention",
+};
+export type ThreadsOptions = { replyControl?: ThreadsReplyControl; topicTag?: string; altText?: string; linkAttachment?: string; carouselIds?: string[] };
+export type ThreadsReply = { id: string; text: string; username: string; at: string | null; url: string; hidden: boolean; hideStatus: string; mine: boolean; hasReplies: boolean; repliedTo: string; mediaUrl: string; pictureUrl: string };
+export type ThreadsInsights = { views: number; likes: number; replies: number; reposts: number; quotes: number; shares: number };
+const thPath = (workspaceId: string, postId: string, accountId: string) => `/social/${workspaceId}/posts/${postId}/threads/${encodeURIComponent(accountId)}`;
+/** A published Threads post's replies (all levels, oldest first). */
+export const threadsReplies = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ replies: ThreadsReply[]; postUrl: string }>(`${thPath(workspaceId, postId, accountId)}/replies`)).replies;
+/** Answer the post (no replyToId) or one of its replies, as the account. */
+export const answerThreads = async (workspaceId: string, postId: string, accountId: string, text: string, replyToId?: string) =>
+  (await api<{ reply: { id: string; url: string } }>(`${thPath(workspaceId, postId, accountId)}/replies`, { body: { text, ...(replyToId ? { replyToId } : {}) } })).reply;
+export const hideThreadsReply = async (workspaceId: string, postId: string, accountId: string, replyId: string, hide: boolean) =>
+  api(`${thPath(workspaceId, postId, accountId)}/replies/${replyId}/hide`, { body: { hide } });
+export const threadsInsights = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ insights: ThreadsInsights }>(`${thPath(workspaceId, postId, accountId)}/insights`)).insights;
+export const deleteFromThreads = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ post: Post }>(thPath(workspaceId, postId, accountId), { method: "DELETE" })).post;
 export type Post = {
   id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
+  threads?: ThreadsOptions | null;
   approval?: Approval | null;
 };
 
-export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X" };
+export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
-export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280 };
+export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, linkedin: 3000, youtube: 5000, pinterest: 800, tiktok: 2200, bluesky: 300, x: 280, threads: 500 };
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
 /** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x"];
+export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads"];
+/** Threads videos: MP4 or MOV, up to 1 GB and 5 minutes. Carousels: 2 to 20 images. */
+export const THREADS_VIDEO_MAX = 1024 * 1024 * 1024;
+export const THREADS_CAROUSEL_MAX = 20;
+export const THREADS_ALT_MAX = 1000;
+export const THREADS_TOPIC_MAX = 50;
 /** X videos: MP4 or MOV, up to 512 MB (and 2 minutes 20 seconds without X Premium). */
 export const X_VIDEO_MAX = 512 * 1024 * 1024;
 export const X_ALT_MAX = 1000;
@@ -128,9 +159,10 @@ export const BLUESKY_ALT_MAX = 2000;
 /** Characters as a network counts them. Bluesky counts what people see (an emoji is one); X counts a link as 23 and most emoji as 2. */
 export function textLength(text: string, network?: Network) {
   if (network === "x") return twitterText.parseTweet(text).weightedLength;
-  if (network !== "bluesky") return text.length;
+  if (network !== "bluesky" && network !== "threads") return text.length;
   let n = 0;
-  for (const _ of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) n++;
+  // Threads counts an emoji as its UTF-8 bytes (usually 4).
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) n += network === "threads" && /\p{Extended_Pictographic}/u.test(segment) ? new TextEncoder().encode(segment).length : 1;
   return n;
 }
 /** How an account is shown in lists: Instagram by @handle, everything else by name. */
@@ -179,9 +211,11 @@ export const connectBlueskyUrl = (workspaceId: string, handle = "") =>
   `${API_BASE}/social/connect/bluesky?workspaceId=${encodeURIComponent(workspaceId)}${handle ? `&handle=${encodeURIComponent(handle)}` : ""}`;
 /** The API sends the person to X to allow access. */
 export const connectXUrl = (workspaceId: string) => `${API_BASE}/social/connect/x?workspaceId=${encodeURIComponent(workspaceId)}`;
+/** The API sends the person to Threads to allow access. */
+export const connectThreadsUrl = (workspaceId: string) => `${API_BASE}/social/connect/threads?workspaceId=${encodeURIComponent(workspaceId)}`;
 /** Where "Reconnect" goes for an account. */
 export const reconnectUrl = (workspaceId: string, a: Pick<SocialAccount, "network" | "kind"> & { username?: string }) =>
-  a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
+  a.network === "threads" ? connectThreadsUrl(workspaceId) : a.network === "x" ? connectXUrl(workspaceId) : a.network === "bluesky" ? connectBlueskyUrl(workspaceId, a.username ?? "") : a.network === "tiktok" ? connectTikTokUrl(workspaceId) : a.network === "pinterest" ? connectPinterestUrl(workspaceId) : a.network === "youtube" ? connectYouTubeUrl(workspaceId) : a.network === "linkedin" ? connectLinkedInUrl(workspaceId, a.kind === "organization" ? "pages" : "person") : connectFacebookUrl(workspaceId);
 
 export function useAccounts(workspaceId?: string) {
   const [accounts, setAccounts] = useState<SocialAccount[] | null>(null);

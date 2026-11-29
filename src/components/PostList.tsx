@@ -7,12 +7,15 @@ import { api } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
 import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, fmtWhen, isUnapproved, type Post } from "@/lib/social";
 import { ApprovalBox } from "./ApprovalBox";
+import { ThreadsManage } from "./ThreadsManage";
 
 export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessage, empty }: {
   posts: Post[]; workspaceId: string; canEdit: boolean; role?: string; onChange: () => void; onMessage?: (msg: string) => void; empty: React.ReactNode;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  // The Threads post open for replies and numbers: "<postId>:<accountId>".
+  const [open, setOpen] = useState("");
   if (!posts.length) return <>{empty}</>;
   const retry = async (p: Post) => {
     setError(""); setBusy(p.id);
@@ -47,6 +50,11 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
                   {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                  {t.network === "threads" && t.status === "published" && !t.deletedAt && t.externalId && (
+                    <> <button type="button" className="btn sm" aria-expanded={open === `${p.id}:${t.accountId}`} onClick={() => setOpen(open === `${p.id}:${t.accountId}` ? "" : `${p.id}:${t.accountId}`)}>{open === `${p.id}:${t.accountId}` ? "Close" : "Replies & numbers"}</button>
+                      {open === `${p.id}:${t.accountId}` && <ThreadsManage workspaceId={workspaceId} post={p} accountId={t.accountId} canEdit={canEdit} onChange={(msg) => { setOpen(""); onMessage?.(msg); onChange(); }} />}
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
