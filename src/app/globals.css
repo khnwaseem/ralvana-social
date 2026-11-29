@@ -605,3 +605,27 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
   .chat-msg { max-width: 92%; }
 }
 @media (max-width: 640px) { .support-actions, .support-actions .btn { width: 100%; } }
+/* Images in support messages */
+.attach-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.attach-chip { position: relative; width: 72px; height: 72px; border: 2px solid var(--rule); background: var(--soft); display: inline-block; }
+.attach-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attach-chip.bad { border-color: var(--danger, #C2410C); }
+.attach-chip button { position: absolute; top: -10px; right: -10px; width: 24px; height: 24px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
+.attach-wait { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 60%, transparent); font-weight: 700; }
+.attach-err { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; line-height: 1.2; padding: 2px 3px; background: var(--amber-soft); color: var(--ink); overflow: hidden; max-height: 100%; }
+.msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.msg-images a { display: block; border: 2px solid var(--rule); background: var(--paper); }
+.msg-images img { display: block; width: 160px; height: 120px; object-fit: cover; }
+@media (max-width: 640px) { .msg-images img { width: 120px; height: 90px; } }
+/* "Contact us" at the top right of every dashboard page (on phones: next to the Menu button) */
+.dash-top { display: flex; justify-content: flex-end; margin-bottom: -8px; }
+.help-btn { gap: 8px; background: var(--teal); color: var(--midnight); border-color: var(--rule); box-shadow: var(--shadow-sm); }
+.help-btn:hover { background: var(--teal); transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--rule); }
+.help-btn[aria-current="page"] { box-shadow: none; transform: translate(2px, 2px); }
+.help-btn .count { min-width: 20px; height: 20px; padding: 0 5px; display: inline-grid; place-items: center; background: var(--amber); color: var(--midnight); font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.help-phone { display: none; }
+@media (max-width: 860px) {
+  .dash-top { display: none; }
+  .help-phone { display: inline-flex; margin-left: auto; border-color: #fff; box-shadow: none; }
+  .help-phone + .side-toggle { margin-left: 0; }
+}

@@ -34,7 +34,6 @@ const NAV = [
   { href: "/dashboard/alerts", label: "Alerts" },
   { href: "/dashboard/billing", label: "Usage & billing" },
   { href: "/dashboard/settings", label: "Settings" },
-  { href: "/dashboard/support", label: "Contact us" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -74,8 +73,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="shell">
       <aside className={`side dark${menu ? " open" : ""}`}>
         <Link href="/" className="brand" style={{ color: "#fff" }}><Mark /> Social</Link>
+        <Link href="/dashboard/support" className="btn sm help-btn help-phone" aria-current={path === "/dashboard/support" ? "page" : undefined}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+          Contact us
+          {supportUnread > 0 && <span className="count" aria-label={`${supportUnread} new answers`}>{supportUnread > 9 ? "9+" : supportUnread}</span>}
+        </Link>
         <button type="button" className="btn sm side-toggle" aria-expanded={menu} aria-controls="dash-menu" onClick={() => setMenu((m) => !m)}>
-          {menu ? "Close" : "Menu"}{!menu && unread + supportUnread > 0 && <span className="count" aria-label={`${unread + supportUnread} unread`}>{unread + supportUnread > 9 ? "9+" : unread + supportUnread}</span>}
+          {menu ? "Close" : "Menu"}{!menu && unread > 0 && <span className="count" aria-label={`${unread} unread alerts`}>{unread > 9 ? "9+" : unread}</span>}
         </button>
         {workspaces.length > 1 ? (
           <select className="input" aria-label="Workspace" value={current?.id ?? ""} onChange={(e) => choose(e.target.value)} style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>
@@ -89,7 +93,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Link key={n.href} href={n.href} data-tour={n.href.split("/")[2] ?? "home"} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
             {n.href === "/dashboard/alerts" && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span>}
-            {n.href === "/dashboard/support" && supportUnread > 0 && <span className="count" aria-label={`${supportUnread} new answers`}>{supportUnread > 9 ? "9+" : supportUnread}</span>}
             {n.href === "/dashboard/inbox" && inboxOpen > 0 && <span className="count" aria-label={`${inboxOpen} to answer`}>{inboxOpen > 99 ? "99+" : inboxOpen}</span>}
           </Link>
         ))}</nav>
@@ -100,6 +103,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <main className="content">
+        <div className="dash-top">
+          <Link href="/dashboard/support" className="btn sm help-btn" aria-current={path === "/dashboard/support" ? "page" : undefined}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            Contact us
+            {supportUnread > 0 && <span className="count" aria-label={`${supportUnread} new answers`}>{supportUnread > 9 ? "9+" : supportUnread}</span>}
+          </Link>
+        </div>
         <VerifyBanner />
         {current && user.emailVerified && <WalletBanner key={current.id} workspaceId={current.id} manager={current.role === "owner" || current.role === "admin"} />}
         {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
