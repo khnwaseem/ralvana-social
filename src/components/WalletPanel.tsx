@@ -152,6 +152,7 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
             </label>
             <button className="btn primary" disabled={!can || !customOk}>{busy === "custom" ? "Opening…" : "Recharge"}</button>
           </form>
+          {w && <small className={amount && !customOk ? "error" : "muted"} style={{ marginTop: -4 }}>{amount && !customOk ? `Enter an amount from ${money(w.min, cur)} to ${money(w.max, cur)}.` : `You can add from ${money(w.min, cur)} to ${money(w.max, cur)} at a time.`}</small>}
           <InlineMsg msg={msg} />
           <p className="muted" style={{ fontSize: 12.5 }}>Paid securely with Razorpay: cards, UPI and netbanking{cur === "INR" ? "" : ", and international cards"}. You get an emailed receipt, and every recharge to this wallet, here or on ralvana.com, is listed under <a className="link" href="#recharges" onClick={(e) => { e.preventDefault(); document.getElementById("recharges")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Recharges and payments</a>.</p>
         </div>
