@@ -54,10 +54,13 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
   const custom = Number(amount);
   const customMinor = Number.isFinite(custom) ? fromMajor(custom) : 0;
   const customOk = !!w && customMinor >= w.min && customMinor <= w.max;
-  // Prepaid: this month's use comes off the balance on the 1st, so new paid work can spend the
-  // balance minus that. "over": use already past the balance (it is billed on the 1st).
-  const base = w ? (w.contract ? w.poolMinor ?? 0 : w.balanceMinor) : 0;
-  const over = w ? Math.max(0, w.monthUsageMinor - base) : 0;
+  // Prepaid as you go: each paid post and AI use comes off the balance at once, so the balance is
+  // what is left. "uncharged": use from before that rule, settled (and the rest written off) by the
+  // next recharge. Enterprise: use beyond the contract is limited by the contract's wallets ("over").
+  const asYouGo = !!w?.asYouGo && !w?.contract;
+  const uncharged = asYouGo ? w?.unchargedMinor ?? 0 : 0;
+  const base = w ? (w.contract ? w.poolMinor ?? 0 : asYouGo ? w.availableMinor + (w.paidMinor ?? 0) : w.balanceMinor) : 0;
+  const over = w && !asYouGo ? Math.max(0, w.monthUsageMinor - base) : 0;
   const out = !!w && w.availableMinor <= 0 && (w.monthUsageMinor > 0 || base <= 0);
   const low = !!w && !out && w.availableMinor * 5 <= base;
   const history = opts?.payments.filter((p) => p.status !== "created") ?? [];
@@ -83,12 +86,18 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
       {opts?.mode === "test" && <p className="notice">Test mode: payments use Razorpay test keys and no real money moves.</p>}
 
       <div className="row" style={{ gap: 12, alignItems: "stretch" }}>
-        {([
-          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Money you've added. This month's use comes off it on the 1st", ""],
-          ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", "Posts and AI so far. Paid from the balance on the 1st", ""],
+        {(asYouGo ? [
+          ["Wallet balance", money(w!.balanceMinor, cur), "What's left. Each paid post and AI use comes off it as it happens", ""],
+          ["Paid this month", money(w!.paidMinor ?? 0, cur), (w!.waivedMinor ?? 0) > 0 ? `Taken for posts and AI. ${money(w!.waivedMinor!, cur)} of earlier use was written off` : "Taken from the wallet for posts and AI", ""],
+          ["Available now", money(w!.availableMinor, cur),
+            uncharged > 0 ? `${money(uncharged, cur)} of earlier use isn't paid yet. When you recharge, the balance covers what it can and the rest is written off`
+            : out ? "Nothing left for paid posts and AI. Recharge to keep posting" : "What new paid posts and AI can spend", out ? "out" : low ? "low" : ""],
+        ] : [
+          ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Money you've added", ""],
+          ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", w?.contract ? "Use beyond what your contract includes" : "Posts and AI so far", ""],
           ["Available now", w ? money(w.availableMinor, cur) : "…",
             over > 0 ? `This month's use is ${money(over, cur)} more than the balance. Recharge to keep posting` : out ? "Nothing left for paid posts and AI. Recharge to keep posting"
-            : w?.contract ? "Balance minus use beyond your contract" : "Balance minus this month's use: what new posts and AI can spend", out ? "out" : low ? "low" : ""],
+            : w?.contract ? "Balance minus use beyond your contract" : "What new posts and AI can spend", out ? "out" : low ? "low" : ""],
         ] as const).map(([k, v, note, tone]) => (
           <div key={k} className={`card wallet-stat ${tone}`} style={{ flex: "1 1 180px", padding: 16 }}>
             <span className="label">{k}</span>
@@ -153,8 +162,9 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
         <ul className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "10px 0 0", paddingLeft: 18 }}>
           <li>Every workspace has its own wallet in its own currency. An agency can keep one per client.</li>
           <li>Ralvana Social is prepaid. Connecting accounts and team seats are free, and each social account you connect gets its first few posts free, once. Paid work, such as published posts (X posts and videos cost more) and AI credits, is paid from this wallet at the rates on the pricing page.</li>
-          <li>The balance doesn&apos;t drop with every post. During the month, &quot;Used this month&quot; grows as you post, and &quot;Available now&quot; is the balance minus that: what new paid posts and AI can still spend. When it reaches zero, new paid posts and AI pause (free posts still go out), and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
-          <li>On the 1st, the month&apos;s use is taken from the balance and you get an invoice by email. If the balance didn&apos;t cover it all, the rest shows here under Invoices to pay.</li>
+          <li>Each paid post and AI use comes off the balance the moment it happens, so the balance is always what you have left. Compose shows the price before you post.</li>
+          <li>When the balance can&apos;t cover a paid post or AI, it pauses (free posts still go out), and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
+          <li>Nothing is billed later. Each month you get a statement of what was taken, already paid. You never owe more than you added.</li>
           <li>Wallet money never expires while the workspace is active. Your first payment fixes the workspace&apos;s currency.</li>
         </ul>
       </details>
