@@ -7,6 +7,7 @@ import { money } from "@/lib/money";
 import { useUsage } from "@/lib/useUsage";
 import { showLine, unitName } from "@/lib/types";
 import { GetStarted } from "@/components/GetStarted";
+import { SupportCard } from "@/components/Support";
 
 
 function Home() {
@@ -78,6 +79,7 @@ function Home() {
           <Link key={t} href={h} className="card stack" style={{ textDecoration: "none" }}><h2>{t}</h2><span className="muted">{b}</span></Link>
         ))}
       </section>
+      <SupportCard workspace={current!.name} />
     </>
   );
 }

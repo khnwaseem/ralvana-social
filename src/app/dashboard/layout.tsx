@@ -17,6 +17,7 @@ import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
 import { useAccounts } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
+import { SupportLinks } from "@/components/Support";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -89,6 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Link>
         ))}</nav>
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
+          <SupportLinks workspace={current?.name} />
           <span>{user.name}<br /><span style={{ opacity: 0.7 }}>{user.email}</span></span>
           <div className="row" style={{ gap: 8 }}><ThemeToggle /><button className="btn sm" onClick={signOut}>Sign out</button></div>
         </div>
