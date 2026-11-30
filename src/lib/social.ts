@@ -279,6 +279,10 @@ export const canPost = (role?: string) => role === "owner" || role === "admin" |
 /** Owners, admins and approvers approve posts or send them back. */
 export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";
 export const canManage = (role?: string) => role === "owner" || role === "admin";
+/** Limited to some clients (portfolios) in Settings → Team: sees only their accounts and posts. */
+export const isLimited = (w?: { access?: { portfolioIds: string[] } } | null) => (w?.access?.portfolioIds?.length ?? 0) > 0;
+/** An editor whose own posts always wait for approval (Settings → Team). */
+export const reviewsMine = (w?: { role?: string; access?: { reviewPosts: boolean } } | null) => w?.role === "editor" && !!w.access?.reviewPosts;
 /** Waiting for approval, or sent back to its author. */
 export const isUnapproved = (p: Pick<Post, "status">) => p.status === "pending_approval" || p.status === "changes_requested";
 
