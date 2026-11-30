@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
-import { GBP_ACTION_LABEL, GBP_TYPE_LABEL, NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, deleteFromGbp, fmtWhen, isUnapproved, type Post } from "@/lib/social";
+import { GBP_ACTION_LABEL, GBP_TYPE_LABEL, NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, deleteFromGbp, fmtWhen, isUnapproved, netLabel, type Post } from "@/lib/social";
 import { ApprovalBox } from "./ApprovalBox";
 import { ThreadsManage } from "./ThreadsManage";
 
@@ -53,7 +53,7 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
             <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13 }}>
               {p.targets.map((t) => (
                 <li key={t.accountId}>
-                  {NETWORK_LABEL[t.network]} · {t.name}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}:{" "}
+                  {netLabel(p, t.network)} · {t.name}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}:{" "}
                   {t.status === "published" ? <>{t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">published ↗</a> : "published"}{t.free ? <span className="muted"> · free post</span> : null}</>
                     : t.status === "scheduled" && t.stage === "processing" && !t.error ? <span className="muted">{NETWORK_LABEL[t.network]} is preparing the {p.video ? "video" : "post"}</span>
                     : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to {NETWORK_LABEL[t.network]}, {Math.round(t.progress * 100)}% sent</span>

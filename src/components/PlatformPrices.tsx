@@ -25,6 +25,9 @@ export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, so
   const list = platforms;
   const extras = list.some((p) => p.extraAccount || p.extraPost || p.extraLinkPost);
   const r = (n: number) => money(n, currency, "rate");
+  // Instagram and Facebook take Stories and Reels too, each with its own extra if the admin set one.
+  const story = video?.rates.story_post ?? 0, reel = video?.rates.reel_post ?? 0;
+  const metaKinds = (n: string) => (n === "facebook" || n === "instagram" ? `Stories and Reels${story || reel ? ` (${[story ? `+${r(story)} a Story` : "", reel ? `+${r(reel)} a Reel` : ""].filter(Boolean).join(", ")})` : ""}` : "");
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="table-box">
@@ -37,7 +40,7 @@ export function PlatformPrices({ platforms, currency, free, welcomePosts = 0, so
                 <td className="mono">{p.accountRate ? `${r(p.accountRate)} / month` : "Free"}</td>
                 <td className="mono">{r(p.postRate)}{p.linkPostRate != null && <><br /><span className="muted" style={{ fontSize: 12 }}>{r(p.linkPostRate)} with a link</span></>}</td>
                 <td className="muted" style={{ fontSize: 13 }}>
-                  {[p.video && video ? `Videos free up to ${sizeText((video.bands ?? DEFAULT_VIDEO_BANDS).freeMb)}` : p.video && p.videoGbRate ? `Videos ${r(p.videoGbRate)} per GB` : "", p.network === "x" && !contract ? "Paid from your wallet" : ""].filter(Boolean).join(" · ") || "—"}
+                  {[metaKinds(p.network), p.video && video ? `Videos free up to ${sizeText((video.bands ?? DEFAULT_VIDEO_BANDS).freeMb)}` : p.video && p.videoGbRate ? `Videos ${r(p.videoGbRate)} per GB` : "", p.network === "x" && !contract ? "Paid from your wallet" : ""].filter(Boolean).join(" · ") || "—"}
                 </td>
               </tr>
             ))}

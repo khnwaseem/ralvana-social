@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
 import { canRetry, fmtDayLong, fmtTime, isWaiting, localInput, postCost, saveDraft, composeUrl } from "@/lib/calendar";
-import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, textLength, type Post, type Prices } from "@/lib/social";
+import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, netLabel, textLength, type Post, type Prices } from "@/lib/social";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { postTitle } from "./PostBits";
 import { ApprovalBox } from "@/components/ApprovalBox";
@@ -113,7 +113,7 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
               <li key={t.accountId}>
                 <PlatformLogo id={t.network} size={28} />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <b style={{ overflowWrap: "anywhere" }}>{t.name}</b> <span className="muted" style={{ fontSize: 13 }}>· {NETWORK_LABEL[t.network]}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}</span>
+                  <b style={{ overflowWrap: "anywhere" }}>{t.name}</b> <span className="muted" style={{ fontSize: 13 }}>· {netLabel(p, t.network)}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}</span>
                   <div style={{ fontSize: 13 }}>
                     {t.status === "published" ? <>{t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">Published, view it ↗</a> : "Published"}{t.free ? <span className="muted"> · free post</span> : null}</>
                       : t.status === "scheduled" && t.stage === "processing" ? <span className="muted">{NETWORK_LABEL[t.network]} is preparing it</span>

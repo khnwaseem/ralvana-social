@@ -874,3 +874,14 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
   .upnext li .badge { grid-column: 1 / -1; }
   .glance-tile .value { font-size: 28px; }
 }
+
+/* Compose: Story and Reel preview, a phone-shaped 9:16 frame. */
+.phone-preview { position: relative; width: 100%; max-width: 300px; aspect-ratio: 9 / 16; background: #0b1020; border: 2px solid var(--rule); box-shadow: 4px 4px 0 var(--rule); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.phone-preview > img, .phone-preview > video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.phone-preview .pp-empty { color: #c7cde0; font-size: 14px; }
+.phone-preview .pp-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 12px; color: #fff; font-size: 13px; background: linear-gradient(rgba(0,0,0,.55), transparent); }
+.phone-preview.story .pp-top::before { content: ""; position: absolute; top: 5px; left: 12px; right: 12px; height: 3px; background: rgba(255,255,255,.85); }
+.phone-preview .pp-tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; background: var(--amber, #f5a524); color: #1a1300; }
+.phone-preview .pp-cap { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 28px 12px 14px; color: #fff; font-size: 13px; line-height: 1.4; white-space: pre-wrap; max-height: 40%; overflow: hidden; background: linear-gradient(transparent, rgba(0,0,0,.7)); pointer-events: none; }
+.meta-kinds { padding: 14px; border: 2px solid var(--rule); background: var(--soft); }
+.kind-tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 1px 5px; margin-left: 4px; background: var(--amber-soft); color: var(--amber-ink); vertical-align: middle; }
