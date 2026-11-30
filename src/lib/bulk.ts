@@ -7,6 +7,9 @@
 //   accounts  one or more, separated by ";": facebook:@handle, linkedin:Name, or just the name
 //   text      the post
 //   image     optional: the name of an image file chosen alongside the CSV
+//   template  optional: a post template's name (Post templates). The row's text goes in its {text},
+//             and the template's accounts and image are used when the row has none
+//   fill      optional: the template's other blanks, like "Product=Plum cake; Price=₹450"
 //   first_comment  optional: posted as the first comment (a reply on Threads, Bluesky, Mastodon, X)
 import { api } from "./api";
 import type { Network, Post, SocialAccount } from "./social";
@@ -19,9 +22,9 @@ export const NOT_IN_BULK: Partial<Record<Network, string>> = {
   tiktok: "asks who can see each post",
 };
 
-export type BulkRow = { line: number; date: string; time: string; accounts: string; text: string; image: string; firstComment?: string; imageId?: string };
+export type BulkRow = { line: number; date: string; time: string; accounts: string; text: string; image: string; firstComment?: string; imageId?: string; template?: string; fill?: string };
 export type CheckedRow = {
-  line: number; ok: boolean; errors: string[]; at: string | null; text: string; image: string; firstComment?: string;
+  line: number; ok: boolean; errors: string[]; at: string | null; text: string; image: string; firstComment?: string; template?: string; imageFromTemplate?: boolean;
   accounts: { id: string; name: string; network: Network }[]; costMinor?: number | null; free?: number; approval?: boolean;
 };
 export type BulkTotals = {
@@ -33,6 +36,7 @@ export type BulkResult = { bulkId: string; posts: { line: number; post: Post }[]
 
 const HEADERS: Record<string, keyof Omit<BulkRow, "line" | "imageId">> = {
   date: "date", day: "date", time: "time", accounts: "accounts", account: "accounts", channels: "accounts", text: "text", caption: "text", post: "text", image: "image", photo: "image", "image file": "image",
+  template: "template", "post template": "template", fill: "fill", blanks: "fill",
   first_comment: "firstComment", "first comment": "firstComment", firstcomment: "firstComment", comment: "firstComment",
 };
 
