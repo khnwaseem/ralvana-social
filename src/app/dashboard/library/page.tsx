@@ -15,6 +15,7 @@ import {
   createFolder, deleteFolder, deleteItem, disconnectCanva, fmtBytes, fmtSeconds, playUrl, renameFolder, SOURCE_LABEL, updateItem, useLibrary,
   type LibraryItem,
 } from "@/lib/library";
+import { LazyImageEditor } from "@/components/editor/LazyImageEditor";
 import { CanvaDrawer, ImportButtons, StorageMeter, Tile, UploadButton, UploadJobs, useUploads } from "@/components/library/LibraryBits";
 
 const ALL = "__all";
@@ -30,6 +31,7 @@ export default function Library() {
   useEffect(() => { const t = setTimeout(() => setQuery(q.trim()), 250); return () => clearTimeout(t); }, [q]);
   const { view, error, reload } = useLibrary(w.id, { folderId: folder === ALL ? undefined : folder, q: query, kind, portfolioId: pf?.id });
   const [open, setOpen] = useState<LibraryItem | null>(null);
+  const [editing, setEditing] = useState<LibraryItem | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [canvaOpen, setCanvaOpen] = useState(false);
   const [over, setOver] = useState(false);
@@ -147,7 +149,12 @@ export default function Library() {
         </div>
       </div>
 
-      {open && <ItemPanel key={open.id} workspaceId={w.id} portfolios={portfolios} item={open} folders={folders} editor={editor} onClose={() => setOpen(null)} onChanged={(it) => { setOpen(it); reload(); }} onDeleted={() => { setOpen(null); setMsg({ ok: true, text: `Deleted "${open.name}".` }); reload(); }} />}
+      {open && <ItemPanel key={open.id} workspaceId={w.id} portfolios={portfolios} item={open} folders={folders} editor={editor} onClose={() => setOpen(null)} onChanged={(it) => { setOpen(it); reload(); }} onEdit={() => setEditing(open)} onDeleted={() => { setOpen(null); setMsg({ ok: true, text: `Deleted "${open.name}".` }); reload(); }} />}
+      {editing?.url && (
+        <LazyImageEditor workspaceId={w.id} src={editing.url} name={editing.name} place={{ folderId: editing.folderId, portfolioId: editing.portfolioId }}
+          onClose={() => setEditing(null)}
+          onSaved={(it) => { setEditing(null); setOpen(it); setMsg({ ok: true, text: `Saved "${it.name}" as a new copy. The original is unchanged.` }); reload(); }} />
+      )}
       {canvaOpen && view?.imports.canva?.connected && (
         <CanvaDrawer workspaceId={w.id} place={place} name={view.imports.canva.name} onAdded={added} onClose={() => setCanvaOpen(false)}
           onDisconnect={async () => { await disconnectCanva(w.id).catch(() => null); setCanvaOpen(false); setMsg({ ok: true, text: "Canva is disconnected." }); reload(); }} />
@@ -156,7 +163,7 @@ export default function Library() {
   );
 }
 
-function ItemPanel({ workspaceId, item, folders, portfolios, editor, onClose, onChanged, onDeleted }: { workspaceId: string; item: LibraryItem; folders: { id: string; name: string }[]; portfolios: Portfolio[] | null; editor: boolean; onClose: () => void; onChanged: (i: LibraryItem) => void; onDeleted: () => void }) {
+function ItemPanel({ workspaceId, item, folders, portfolios, editor, onClose, onChanged, onDeleted, onEdit }: { workspaceId: string; item: LibraryItem; folders: { id: string; name: string }[]; portfolios: Portfolio[] | null; editor: boolean; onClose: () => void; onChanged: (i: LibraryItem) => void; onDeleted: () => void; onEdit: () => void }) {
   const [name, setName] = useState(item.name);
   const [video, setVideo] = useState("");
   const [err, setErr] = useState("");
@@ -195,6 +202,7 @@ function ItemPanel({ workspaceId, item, folders, portfolios, editor, onClose, on
         </div>
         <div className="row">
           <Link className="btn primary" href={`/dashboard/compose?library=${item.id}`}>Use in a post</Link>
+          {item.kind === "image" && editor && item.url && <button type="button" className="btn" onClick={onEdit}>Edit image</button>}
           {item.kind === "image" && <a className="btn" href={item.url!} target="_blank" rel="noreferrer">Open full size</a>}
         </div>
         {err && <p className="notice" role="alert">{err}</p>}
