@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
 import { canRetry, fmtDayLong, fmtTime, isWaiting, localInput, postCost, saveDraft, composeUrl } from "@/lib/calendar";
-import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, textLength, type Post, type Prices } from "@/lib/social";
+import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, TEXT_LIMIT, firstCommentProblem, netLabel, retryFirstComment, textLength, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
+import { FirstCommentField } from "@/components/FirstComment";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { postTitle } from "./PostBits";
 import { ApprovalBox } from "@/components/ApprovalBox";
@@ -16,6 +17,8 @@ import { addEvergreen } from "@/lib/evergreen";
 
 type Props = {
   post: Post; workspaceId: string; canEdit: boolean; prices: Prices | null;
+  /** The workspace's accounts (for the first comment's limits) and the networks that take one now. */
+  accounts?: SocialAccount[]; firstCommentOn?: Network[];
   /** The person's role in the workspace (approvers approve, editors send posts again). */
   role?: string;
   onClose: () => void;
@@ -23,16 +26,19 @@ type Props = {
   onChanged: (p: Post | null, msg: string, undo?: { id: string; at: string }) => void;
 };
 
-export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose, onChanged }: Props) {
+export function PostPanel({ post: p, workspaceId, canEdit, role, prices, accounts = [], firstCommentOn, onClose, onChanged }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(p.text);
+  const [editingFc, setEditingFc] = useState(false);
+  const [fc, setFc] = useState(p.firstComment ?? "");
   const [at, setAt] = useState(localInput(new Date(p.scheduledAt)));
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [needMoney, setNeedMoney] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   useEffect(() => { setText(p.text); setAt(localInput(new Date(p.scheduledAt))); setEditing(false); setError(""); setConfirmCancel(false); }, [p.id, p.text, p.scheduledAt]);
+  useEffect(() => { setFc(p.firstComment ?? ""); setEditingFc(false); }, [p.id, p.firstComment]);
   // Focus the panel when it opens; Escape closes it; focus goes back where it was.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -52,7 +58,11 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
     catch (e) { setError((e as Error).message); setNeedMoney(e instanceof ApiError && ["wallet_low", "wallet_needed", "cap_reached"].includes(e.code)); }
     finally { setBusy(""); }
   };
-  const patch = (body: { scheduledAt?: string; text?: string }) => api<{ post: Post }>(`/social/${workspaceId}/posts/${p.id}`, { method: "PATCH", body });
+  // The post's accounts as the first comment sees them (Mastodon limits come from the account).
+  const fcAccounts = p.targets.map((t) => accounts.find((a) => a.id === t.accountId) ?? { network: t.network, name: t.name, username: t.name });
+  const fcTakers = fcAccounts.filter((a) => (firstCommentOn ?? []).includes(a.network));
+  const fcProblem = firstCommentProblem(fc, fcTakers);
+  const patch = (body: { scheduledAt?: string; text?: string; firstComment?: string }) => api<{ post: Post }>(`/social/${workspaceId}/posts/${p.id}`, { method: "PATCH", body });
 
   const move = () => run("move", async () => {
     const d = new Date(at);
@@ -61,6 +71,8 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
     onChanged(r.post, `Moved to ${fmtDayLong(d)}, ${fmtTime(d)}.`, { id: p.id, at: p.scheduledAt });
   });
   const saveText = () => run("text", async () => { const r = await patch({ text }); setEditing(false); onChanged(r.post, "Text saved."); });
+  const saveFc = () => run("fc", async () => { const r = await patch({ firstComment: fc.trim() }); setEditingFc(false); onChanged(r.post, fc.trim() ? "First comment saved." : "First comment removed."); });
+  const retryComment = (accountId: string) => run(`comment:${accountId}`, async () => { const np = await retryFirstComment(workspaceId, p.id, accountId); refreshAlerts(); onChanged(np, "First comment added."); });
   const retry = () => run("retry", async () => { await retryPost(workspaceId, p.id); refreshAlerts(); onChanged({ ...p, status: "scheduled" }, "Sending again to the accounts where it failed."); });
   const cancel = () => run("cancel", async () => { await api(`/social/${workspaceId}/posts/${p.id}`, { method: "DELETE" }); onChanged(null, "Post cancelled. It won't go out."); });
   // Good posts can go into the evergreen queue, to be reposted by themselves later (not videos).
@@ -109,6 +121,21 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
           ) : <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{p.text || <span className="muted">{postTitle(p)} without text</span>}</p>}
         </section>
 
+        {(p.firstComment || (waiting && fcTakers.length > 0)) && (
+          <section className="stack" style={{ gap: 8 }}>
+            <div className="row between"><span className="label">First comment</span>{waiting && !editingFc && fcTakers.length > 0 && <button className="btn sm" onClick={() => setEditingFc(true)}>{p.firstComment ? "Edit" : "Add"}</button>}</div>
+            {editingFc ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <FirstCommentField value={fc} onChange={setFc} accounts={fcAccounts} on={firstCommentOn} compact />
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn sm primary" disabled={busy === "fc" || !!fcProblem || fc.trim() === (p.firstComment ?? "")} onClick={saveFc}>{busy === "fc" ? "Saving…" : "Save comment"}</button>
+                  <button className="btn sm" onClick={() => { setEditingFc(false); setFc(p.firstComment ?? ""); }}>Discard</button>
+                </div>
+              </div>
+            ) : p.firstComment ? <p className="preview-comment-plain">{p.firstComment}</p> : <p className="muted" style={{ margin: 0, fontSize: 14 }}>None. Add hashtags or a link to post as the first comment.</p>}
+          </section>
+        )}
+
         <section className="stack" style={{ gap: 8 }}>
           <span className="label">Goes to {p.targets.length} account{p.targets.length === 1 ? "" : "s"}</span>
           <ul className="panel-accts">
@@ -116,7 +143,7 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
               <li key={t.accountId}>
                 <PlatformLogo id={t.network} size={28} />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <b style={{ overflowWrap: "anywhere" }}>{t.name}</b> <span className="muted" style={{ fontSize: 13 }}>· {NETWORK_LABEL[t.network]}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}</span>
+                  <b style={{ overflowWrap: "anywhere" }}>{t.name}</b> <span className="muted" style={{ fontSize: 13 }}>· {netLabel(p, t.network)}{p.pinterest?.boards?.[t.accountId] ? ` → ${p.pinterest.boards[t.accountId].name}` : ""}</span>
                   <div style={{ fontSize: 13 }}>
                     {t.status === "published" ? <>{t.url ? <a className="link" href={t.url} target="_blank" rel="noopener noreferrer">Published, view it ↗</a> : "Published"}{t.free ? <span className="muted"> · free post</span> : null}</>
                       : t.status === "scheduled" && t.stage === "processing" ? <span className="muted">{NETWORK_LABEL[t.network]} is preparing it</span>
@@ -124,6 +151,13 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, onClose
                       : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status]}{t.error ? `. ${t.error}` : ""}</span>}
                     {t.note && <span className="muted"> {t.note}</span>}
                     {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                    {t.comment?.status === "posted" && <span className="muted" style={{ display: "block" }}>First comment added{t.comment.url && t.comment.url !== t.url ? <> · <a className="link" href={t.comment.url} target="_blank" rel="noopener noreferrer">view ↗</a></> : null}</span>}
+                    {t.comment?.status === "failed" && (
+                      <span style={{ display: "block" }}>
+                        <span className="error">First comment not added. {t.comment.error}</span>
+                        {canEdit && <> <button className="btn sm" disabled={busy === `comment:${t.accountId}`} onClick={() => retryComment(t.accountId)}>{busy === `comment:${t.accountId}` ? "Trying…" : "Retry comment"}</button></>}
+                      </span>
+                    )}
                   </div>
                 </div>
               </li>

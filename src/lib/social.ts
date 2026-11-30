@@ -45,6 +45,8 @@ export type Available = {
   tumblr?: boolean;
   /** Snapchat Public Profiles can be connected (testers only until Snap approves Ralvana). */
   snapchat?: boolean;
+  /** Networks that take a first comment right now (switched on in admin). */
+  firstComment?: Network[];
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -55,7 +57,7 @@ export type Prices = {
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
   /** Video prices by size: the rates (video_m, video_l, video_gb) and the sizes they apply to. */
-  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number; carousel_post?: number };
+  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number; story_post?: number; reel_post?: number; carousel_post?: number };
   videoBands: import("./video").VideoBands;
   /** Free posts each connected social account gets once, ever (reconnecting doesn't reset them). */
   welcomePosts: number;
@@ -93,7 +95,9 @@ export type PinterestOptions = { title: string; link: string; altText: string; b
 export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 /** pending_approval and changes_requested: the post needs approval first and won't go out until it has it. */
-export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested";
+export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested"
+  /** Only in the app: an AI month planner draft shown on the Calendar (lib/planner.ts). Never a real post. */
+  | "draft";
 export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue" | "commented";
 /** A post that needed approval: where it stands and who said what. via "client": through a portfolio's review link. */
 export type Approval = {
@@ -121,6 +125,8 @@ export type Target = {
   /** Threads: the post's id on Threads, and when it was deleted from Threads (from Ralvana). */
   externalId?: string;
   deletedAt?: string | null;
+  /** The post's first comment on this account: posted, or failed (with why and what to do). */
+  comment?: { status: "posted" | "failed"; url: string; error: string; fix?: string; at: string | null } | null;
 };
 export type ThreadsReplyControl = "everyone" | "accounts_you_follow" | "mentioned_only" | "followers_only";
 export const THREADS_REPLY_LABEL: Record<ThreadsReplyControl, string> = {
@@ -207,7 +213,10 @@ export type TelegramCodeState = { state: "waiting" | "connected" | "expired"; er
 export const startTelegramConnect = async (workspaceId: string) => api<TelegramCode>(`/social/${workspaceId}/telegram/connect`, { method: "POST" });
 export const telegramCodeState = async (workspaceId: string, code: string) => api<TelegramCodeState>(`/social/${workspaceId}/telegram/connect/${encodeURIComponent(code)}`);
 export type Post = {
-  id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
+  id: string; text: string; texts?: Partial<Record<Network, string>> | null;
+  /** Posted as the first comment (a reply on Threads, Bluesky, Mastodon and X) right after the post. */
+  firstComment?: string;
+  mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
@@ -217,6 +226,8 @@ export type Post = {
   mastodon?: MastodonOptions | null;
   tumblr?: TumblrOptions | null;
   snapchat?: SnapchatOptions | null;
+  instagram?: MetaOptions | null;
+  facebook?: MetaOptions | null;
   approval?: Approval | null;
   /** A repost from the evergreen queue (lib/evergreen.ts). */
   evergreen?: { itemId: string; version: number } | null;
@@ -251,8 +262,8 @@ export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram:
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
-/** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr", "snapchat"];
+/** Networks a video can go to (Facebook and Instagram: as a Reel or a Story). */
+export const VIDEO_NETWORKS: Network[] = ["facebook", "instagram", "youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr", "snapchat"];
 /** Telegram: a caption (text with an image or video) can be up to 1,024 characters; bots send videos up to 50 MB. */
 export const TELEGRAM_CAPTION_MAX = 1024;
 export const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024;
@@ -295,13 +306,17 @@ export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
   a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "snapchat" ? "Snapchat Public Profile" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
-  pending_approval: "Needs approval", changes_requested: "Changes requested",
+  pending_approval: "Needs approval", changes_requested: "Changes requested", draft: "AI draft",
 };
-export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber" };
+export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber", draft: "" };
 export const canPost = (role?: string) => role === "owner" || role === "admin" || role === "editor";
 /** Owners, admins and approvers approve posts or send them back. */
 export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";
 export const canManage = (role?: string) => role === "owner" || role === "admin";
+/** Limited to some clients (portfolios) in Settings → Team: sees only their accounts and posts. */
+export const isLimited = (w?: { access?: { portfolioIds: string[] } } | null) => (w?.access?.portfolioIds?.length ?? 0) > 0;
+/** An editor whose own posts always wait for approval (Settings → Team). */
+export const reviewsMine = (w?: { role?: string; access?: { reviewPosts: boolean } } | null) => w?.role === "editor" && !!w.access?.reviewPosts;
 /** Waiting for approval, or sent back to its author. */
 export const isUnapproved = (p: Pick<Post, "status">) => p.status === "pending_approval" || p.status === "changes_requested";
 
@@ -463,9 +478,10 @@ const VIDEO_TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4"
  * Uploads a video for YouTube. The API opens an upload, the file goes straight to storage
  * (with progress, 0 to 1), then the API checks it all arrived. Returns the video's id.
  */
-export async function uploadVideo(workspaceId: string, file: File, onProgress: (p: number) => void): Promise<string> {
+export async function uploadVideo(workspaceId: string, file: File, onProgress: (p: number) => void, info?: { width: number; height: number; seconds: number }): Promise<string> {
   const type = VIDEO_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
-  const start = await api<{ media: { id: string }; uploadUrl: string; direct: boolean }>(`/social/${workspaceId}/videos`, { body: { name: file.name, type, bytes: file.size } });
+  // The size in pixels and length (if the browser could read them) let the API check a Reel's or Story's limits.
+  const start = await api<{ media: { id: string }; uploadUrl: string; direct: boolean }>(`/social/${workspaceId}/videos`, { body: { name: file.name, type, bytes: file.size, ...(info ?? {}) } });
   await new Promise<void>((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("PUT", start.uploadUrl);
@@ -480,4 +496,67 @@ export async function uploadVideo(workspaceId: string, file: File, onProgress: (
   return start.media.id;
 }
 
+// ---------- Instagram and Facebook: a post, a Story or a Reel ----------
+export type MetaKind = "feed" | "story" | "reel";
+export type MetaOptions = { kind: MetaKind; shareToFeed?: boolean; coverAt?: number };
+export const META_KIND_LABEL: Record<MetaKind, string> = { feed: "Post", story: "Story", reel: "Reel" };
+/** What Meta takes for each (its media specs): videos MP4 or MOV, sizes in bytes, lengths in seconds. */
+export const META_LIMITS: Record<"instagram" | "facebook", Record<"story" | "reel", { maxBytes: number; minSec: number; maxSec: number; vertical?: boolean }>> = {
+  instagram: { story: { maxBytes: 100 * 1024 ** 2, minSec: 3, maxSec: 60 }, reel: { maxBytes: 300 * 1024 ** 2, minSec: 3, maxSec: 900 } },
+  facebook: { story: { maxBytes: 1024 ** 3, minSec: 3, maxSec: 60 }, reel: { maxBytes: 1024 ** 3, minSec: 3, maxSec: 90, vertical: true } },
+};
+/** "feed", "story" or "reel": what a post is on this network. */
+export const postKind = (p: Pick<Post, "instagram" | "facebook">, n: Network): MetaKind => (n === "instagram" || n === "facebook" ? p[n]?.kind ?? "feed" : "feed");
+/** "Instagram Reel", "Facebook Story", or just the network's name. */
+export const netLabel = (p: Pick<Post, "instagram" | "facebook">, n: Network) => (postKind(p, n) === "feed" ? NETWORK_LABEL[n] : `${NETWORK_LABEL[n]} ${META_KIND_LABEL[postKind(p, n)]}`);
+
+/**
+ * Like toPostJpeg, but keeps tall images up to 9:16 (Stories are 9:16), at most 1080px wide.
+ * Wider than 1.91:1 is still cut, which suits feeds too.
+ */
+export async function toStoryJpeg(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file (JPEG or PNG).");
+  const bmp = await createImageBitmap(file);
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  const ratio = sw / sh;
+  if (ratio < 9 / 16) { const h = Math.round(sw * 16 / 9); sy = Math.round((sh - h) / 2); sh = h; }
+  else if (ratio > 1.91) { const w = Math.round(sh * 1.91); sx = Math.round((sw - w) / 2); sw = w; }
+  const scale = Math.min(1, 1080 / sw);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  // Facebook Stories take images up to 4 MB.
+  for (const q of [0.9, 0.8, 0.65]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size < 4 * 1024 * 1024) return blob;
+  }
+  throw new Error("That image is too detailed for a Story. Try a smaller one.");
+}
+
 export const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+// ---------- First comment ----------
+/** Networks where the first comment is the account's own reply rather than a comment. */
+export const FIRST_COMMENT_AS_REPLY: Network[] = ["threads", "bluesky", "mastodon", "x"];
+/** Networks that could take a first comment (each is switched on or off in admin). */
+export const FIRST_COMMENT_NETWORKS: Network[] = ["instagram", "facebook", "linkedin", "youtube", "threads", "bluesky", "mastodon", "x"];
+/** Most characters a first comment can have on each network. */
+export const FIRST_COMMENT_LIMIT: Partial<Record<Network, number>> = { instagram: 2200, facebook: 8000, linkedin: 1250, youtube: 10000, threads: 500, bluesky: 300, mastodon: 500, x: 280 };
+export const FIRST_COMMENT_MAX = 2200;
+/** What's wrong with this first comment for these accounts, or "". */
+export function firstCommentProblem(text: string, accounts: Pick<SocialAccount, "network" | "name" | "username" | "maxChars">[]) {
+  const t = text.trim();
+  if (!t) return "";
+  for (const a of accounts) {
+    const max = a.network === "mastodon" ? a.maxChars ?? 500 : FIRST_COMMENT_LIMIT[a.network] ?? FIRST_COMMENT_MAX;
+    if (textLength(t, a.network) > max) return `The first comment is too long for ${a.network === "mastodon" ? a.username : NETWORK_LABEL[a.network]} (up to ${max.toLocaleString()} characters${a.network === "x" ? ", a link counts as 23" : ""}).`;
+    if (a.network === "instagram" && (t.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) return "Instagram allows up to 30 hashtags in a comment.";
+  }
+  return t.length > FIRST_COMMENT_MAX ? `Keep the first comment to ${FIRST_COMMENT_MAX.toLocaleString()} characters.` : "";
+}
+/** Try a failed first comment again on one account. */
+export const retryFirstComment = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/first-comment/${encodeURIComponent(accountId)}/retry`, { body: {} })).post;

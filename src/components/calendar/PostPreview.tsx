@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { fmtDayLong, fmtTime, postCost, problemOf } from "@/lib/calendar";
 import { approvalLine } from "@/components/ApprovalBox";
-import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, accountLabel, type Post, type Prices } from "@/lib/social";
+import { STATUS_BADGE, STATUS_LABEL, accountLabel, netLabel, type Post, type Prices } from "@/lib/social";
 import { MediaBadge, NetLogos, Thumb, postTitle } from "./PostBits";
 
 export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMRect; prices: Prices | null }) {
@@ -41,7 +41,7 @@ export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMR
           <li key={t.accountId}>
             <span className={`dot s-${t.status}`} aria-hidden="true" />
             <span className="nm">{accountLabel({ network: t.network, name: t.name, username: "" })}</span>
-            <span className="muted"> · {NETWORK_LABEL[t.network]}</span>
+            <span className="muted"> · {netLabel(post, t.network)}</span>
           </li>
         ))}
         {accounts.length > 4 && <li className="muted">+{accounts.length - 4} more account{accounts.length - 4 === 1 ? "" : "s"}</li>}
@@ -49,7 +49,7 @@ export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMR
       {post.approval && (post.status === "pending_approval" || post.status === "changes_requested") && <p className="peek-problem">{approvalLine(post)}</p>}
       {problem && <p className="peek-problem">{post.status === "scheduled" ? "Retrying: " : ""}{problem}</p>}
       <div className="row between" style={{ gap: 8, fontSize: 12.5 }}>
-        <span className="muted">{cost ? (cost.zero ? "Free post" : `About ${cost.amount}`) : ""}{cost && cost.free > 0 && !cost.zero ? ` · ${cost.free} free` : ""}</span>
+        <span className="muted">{post.status === "draft" ? "Not scheduled yet" : <>{cost ? (cost.zero ? "Free post" : `About ${cost.amount}`) : ""}{cost && cost.free > 0 && !cost.zero ? ` · ${cost.free} free` : ""}</>}</span>
         <span className="muted">Click for details</span>
       </div>
     </div>
