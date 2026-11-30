@@ -37,6 +37,8 @@ import { FirstCommentField, firstCommentAccounts } from "@/components/FirstComme
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { LazyImageEditor } from "@/components/editor/LazyImageEditor";
+import { suggestShape } from "@/lib/imageEditor";
 import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -131,6 +133,7 @@ export default function Compose() {
   const [libBusy, setLibBusy] = useState("");
   const [libNote, setLibNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false); // the image editor is open on the post's image
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
   const [busy, setBusy] = useState(false);
@@ -678,6 +681,7 @@ export default function Compose() {
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
               <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
+                <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit image</button>
                 {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
               </div>
             ) : (
@@ -852,6 +856,13 @@ export default function Compose() {
           </div>
         </aside>
       </form>
+      {editing && image && (
+        <LazyImageEditor workspaceId={w.id} src={image.preview} name="Post image" place={{ portfolioId: pf?.id ?? null }}
+          start={hasYT ? "wide" : suggestShape([...new Set(picked.map((a) => a.network))])}
+          hint={picked.length ? `This post goes to ${[...new Set(picked.map((a) => NETWORK_LABEL[a.network]))].join(", ")}.` : undefined}
+          onClose={() => setEditing(false)}
+          onSaved={async (it) => { setEditing(false); await pickLibraryItem(it); setLibNote(`Saved your edited copy "${it.name}" in the media library and put it in this post.`); }} />
+      )}
       {libPick && <LibraryPicker workspaceId={w.id} kind={libPick} busy={libBusy} onPick={pickLibraryItem} onClose={() => setLibPick(null)} />}
     </>
   );
