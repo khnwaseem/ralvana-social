@@ -94,7 +94,7 @@ function Calendar() {
   const [showDrafts, setShowDrafts] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(DRAFTS_KEY) === "0") setShowDrafts(false); } catch { /* ignore */ } }, []);
   const toggleDrafts = () => setShowDrafts((v) => { try { localStorage.setItem(DRAFTS_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
-  const { accounts } = useAccounts(w.id);
+  const { accounts, available } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
   const { data: bestData } = useBestTimes(w.id, selected?.id);
   const best = useMemo(() => combine(bestData), [bestData]);
@@ -314,7 +314,7 @@ function Calendar() {
 
       {peek && !open && !openDraft && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
       {open && (
-        <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
+        <PostPanel post={open} accounts={accounts ?? []} firstCommentOn={available?.firstComment} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
       )}
       {openDraft && (
