@@ -33,6 +33,8 @@ import { BestTimes } from "@/components/BestTimes";
 import { AiCaption } from "@/components/AiCaption";
 import { TrackLinks } from "@/components/TrackLinks";
 import { SnippetPicker } from "@/components/SnippetPicker";
+import { TemplatePicker } from "@/components/TemplatePicker";
+import type { Rendered } from "@/lib/brand";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
@@ -118,6 +120,18 @@ export default function Compose() {
     api<{ item: LibraryItem }>(`/social/${w.id}/library/${encodeURIComponent(id)}`).then((r) => pickLibraryItem(r.item)).catch((e) => setError((e as Error).message));
   }, [accounts, active, libFromLink]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState("");
+  // From Templates: ?template=<id> opens that template's form above the text.
+  const [tplFromLink] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("template")));
+  // A template was used: its text, and its accounts and image when the post has none yet.
+  async function applyTemplate(r: Rendered) {
+    setText(r.text);
+    const ids = r.accountIds.filter((id) => active.some((a) => a.id === id));
+    if (!chosen.length && ids.length) setChosen(ids);
+    if (r.imageId && !image && !video) {
+      try { await pickLibraryItem((await api<{ item: LibraryItem }>(`/social/${w.id}/library/${encodeURIComponent(r.imageId)}`)).item); }
+      catch (e) { setError((e as Error).message); }
+    }
+  }
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -638,6 +652,7 @@ export default function Compose() {
             <TikTokSettings accounts={toks} creators={creators} options={tt} onChange={setTt} audited={!!available?.tiktokAudited} photo={!video} />
           )}
 
+          <TemplatePicker workspaceId={w.id} text={text} accountIds={chosen} onApply={applyTemplate} startWith={tplFromLink} />
           <label className="field">{hasYT || hasPin ? "Description" : hasTT ? (video ? "Caption" : "Description") : "Text"}
             <textarea ref={textRef} rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to say?" />
             <small>{textLength(text, hasX ? "x" : hasBS ? "bluesky" : undefined).toLocaleString()} characters{hasX ? " as X counts them (a link is 23)" : ""}{(() => {

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPicker } from "@/components/AccountPicker";
 import { AiCaption } from "@/components/AiCaption";
 import { SnippetPicker } from "@/components/SnippetPicker";
+import { TemplatePicker } from "@/components/TemplatePicker";
 import { BestTimes } from "@/components/BestTimes";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -138,6 +139,15 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
                 {past && <small className="error">That time has passed. Pick a time from now on.</small>}
               </label>
               <BestTimes workspaceId={workspaceId} accountIds={picked.map((a) => a.id)} value={past ? null : when} onPick={(d) => setAt(localInput(d))} />
+              <TemplatePicker workspaceId={workspaceId} text={text} accountIds={chosen} onApply={async (r) => {
+                setText(r.text);
+                const ids = r.accountIds.filter((id) => quick.some((a) => a.id === id));
+                if (!chosen.length && ids.length) setChosen(ids);
+                if (r.imageId && !image) {
+                  try { await fromLibrary((await api<{ item: LibraryItem }>(`/social/${workspaceId}/library/${encodeURIComponent(r.imageId)}`)).item); }
+                  catch (e) { setError((e as Error).message); }
+                }
+              }} />
               <label className="field">Text
                 <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="What do you want to share?" />
                 {limit && <small className={tooLong ? "error" : undefined}>{limit.used.toLocaleString()} / {limit.max.toLocaleString()} for {NETWORK_LABEL[limit.n]}{tooLong ? `. Too long for ${NETWORK_LABEL[tooLong.network]}.` : ""}</small>}

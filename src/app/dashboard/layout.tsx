@@ -42,6 +42,8 @@ const NAV: Entry[] = [
     { href: "/dashboard/compose", label: "Compose" },
     { href: "/dashboard/compose/bulk", label: "Bulk upload" },
     { href: "/dashboard/saved", label: "Captions & hashtags" },
+    { href: "/dashboard/templates", label: "Post templates" },
+    { href: "/dashboard/brand", label: "Brand kit" },
     { href: "/dashboard/library", label: "Media library" },
     { href: "/dashboard/ai", label: "AI helper" },
   ] },
