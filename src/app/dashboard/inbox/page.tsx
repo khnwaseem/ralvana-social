@@ -69,7 +69,7 @@ function ListItem({ i, active, onPick }: { i: InboxItem; active: boolean; onPick
       <button type="button" className={`inbox-row${active ? " on" : ""}${i.state === "open" ? " open" : ""}`} aria-current={active ? "true" : undefined} onClick={onPick}>
         <Who i={i} />
         <span className="inbox-main">
-          <span className="inbox-line"><b className="inbox-name">{i.author.name || i.author.handle}</b><span className="muted inbox-time">{ago(i.at)}</span></span>
+          <span className="inbox-line"><b className="inbox-name">{i.mine ? `You · ${i.author.name || i.author.handle}` : i.author.name || i.author.handle}</b><span className="muted inbox-time">{ago(i.at)}</span></span>
           <span className="inbox-text">{i.text || <i className="muted">No text</i>}</span>
           {i.postText && <span className="muted inbox-on">On: {i.postText}</span>}
         </span>
@@ -213,11 +213,12 @@ export default function InboxPage() {
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 4000); return () => clearTimeout(t); }, [msg]);
 
   const theirs = useMemo(() => (data?.items ?? []).filter((i) => !i.mine), [data]);
-  const shown = useMemo(() => theirs.filter((i) => (filter === "all" || i.state === filter) && (!network || i.network === network) && (!account || i.accountId === account)), [theirs, filter, network, account]);
+  // "All" also lists the account's own replies (for example a test reply you made yourself); the other tabs are other people's.
+  const shown = useMemo(() => (filter === "all" ? data?.items ?? [] : theirs).filter((i) => (filter === "all" || i.state === filter) && (!network || i.network === network) && (!account || i.accountId === account)), [data, theirs, filter, network, account]);
   const networks = useMemo(() => [...new Set((data?.accounts ?? []).filter((a) => a.status !== "not_available").map((a) => a.network))], [data]);
   const readable = (data?.accounts ?? []).filter((a) => a.status !== "not_available");
   const chosen = shown.find((i) => i.id === pick) ?? null;
-  const counts = { open: theirs.filter((i) => i.state === "open").length, done: theirs.filter((i) => i.state === "done").length, all: theirs.length };
+  const counts = { open: theirs.filter((i) => i.state === "open").length, done: theirs.filter((i) => i.state === "done").length, all: data?.items.length ?? 0 };
 
   const changed = (list: InboxItem[], note?: string) => {
     setData((d) => {
@@ -299,7 +300,7 @@ export default function InboxPage() {
                 : !shown.length ? (
                   <div className="stack" style={{ padding: 20, gap: 6 }}>
                     <b>{filter === "open" ? (syncing ? "Checking for new comments…" : "Nothing to answer. Nice work.") : "No comments here yet."}</b>
-                    <span className="muted" style={{ fontSize: 14 }}>{filter === "open" ? "New comments on your posts show up here." : "Comments show up here once people reply to your posts."}</span>
+                    <span className="muted" style={{ fontSize: 14 }}>Comments on posts from the last {data.days} days show up here, whether you posted through Ralvana or in the app. Replies you write yourself are under All.</span>
                   </div>
                 ) : (
                   <ul>{shown.map((i) => <ListItem key={i.id} i={i} active={chosen?.id === i.id} onPick={() => setPick(i.id)} />)}</ul>
