@@ -16,7 +16,7 @@ export function Tile({ item, selected, onClick }: { item: LibraryItem; selected?
         {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="vid-ph">{item.kind === "video" ? "VIDEO" : "IMAGE"}</span>}
       </span>
       {item.kind === "video" && <span className="lib-kind">VIDEO</span>}
-      {item.kind === "image" && item.source !== "upload" && item.source !== "compose" && <span className={`lib-kind ${item.source}`}>{item.source === "canva" ? "CANVA" : "DRIVE"}</span>}
+      {item.kind === "image" && (item.source === "canva" || item.source === "drive" || item.source === "editor") && <span className={`lib-kind ${item.source}`}>{item.source === "canva" ? "CANVA" : item.source === "drive" ? "DRIVE" : "EDITED"}</span>}
       {item.kind === "video" && item.seconds > 0 && <span className="lib-dur">{fmtSeconds(item.seconds)}</span>}
       <span className="lib-meta">
         <b>{item.name}</b>

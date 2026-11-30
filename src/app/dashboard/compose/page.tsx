@@ -35,16 +35,19 @@ import { TrackLinks } from "@/components/TrackLinks";
 import { SnippetPicker } from "@/components/SnippetPicker";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import type { Rendered } from "@/lib/brand";
+import { FirstCommentField, firstCommentAccounts } from "@/components/FirstComment";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { LazyImageEditor } from "@/components/editor/LazyImageEditor";
+import { suggestShape } from "@/lib/imageEditor";
 import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
   BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
-  uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
+  firstCommentProblem, FIRST_COMMENT_AS_REPLY, uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
   MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, SNAPCHAT_VIDEO_MAX, snapchatTextProblem, type SnapchatOptions, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
 
@@ -99,6 +102,7 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
+      if (draft.plan) { setPlanDraft(draft.plan); setTexts(draft.plan.texts ?? {}); }
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -134,15 +138,19 @@ export default function Compose() {
   }
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  // The AI month planner draft this post is finished from, if any (removed once posted).
+  const [planDraft, setPlanDraft] = useState<{ id: string; title: string; imageIdea: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
+  const [firstComment, setFirstComment] = useState("");
   const [image, setImage] = useState<{ id: string; preview: string; library?: boolean } | null>(null);
   // Media library: which picker is open, a note while a library image is prepared, "saved" notes.
   const [libPick, setLibPick] = useState<"image" | "video" | null>(null);
   const [libBusy, setLibBusy] = useState("");
   const [libNote, setLibNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false); // the image editor is open on the post's image
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
   const [busy, setBusy] = useState(false);
@@ -337,6 +345,11 @@ export default function Compose() {
   // Most characters an account takes: Mastodon by its server, a Telegram caption (with media) 1,024.
   const limitOf = (a: Pick<SocialAccount, "network" | "maxChars">) => a.network === "mastodon" ? a.maxChars ?? LIMIT.mastodon : a.network === "telegram" && (image || video) ? TELEGRAM_CAPTION_MAX : LIMIT[a.network];
   const tooLong = picked.find((a) => textLength(textOn(a.network), a.network) > limitOf(a));
+  // First comment: only sent when an account that takes one is ticked.
+  const fcAccounts = firstCommentAccounts(picked, available?.firstComment);
+  const fcText = fcAccounts.length ? firstComment.trim() : "";
+  const fcProblem = firstCommentProblem(fcText, fcAccounts);
+  const xReplyPrice = xPrice && available?.firstComment?.includes("x") ? money(xHasLink(fcText) ? xPrice.xLinkPost : xPrice.xPost, xPrice.currency as Currency, "rate") : undefined;
   const looksShort = !!video && video.width > 0 && video.height >= video.width && video.seconds > 0 && video.seconds <= 180;
   const uploadingVideo = progress !== null;
   // What the video adds to the bill: priced by its size, on each account it goes to (lib/video.ts).
@@ -415,7 +428,7 @@ export default function Compose() {
     setError(""); setNeedMoney(false); setBusy(true);
     try {
       const body = {
-        text, ...(Object.keys(ownTexts).length ? { texts: ownTexts } : {}), mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
+        text, ...(Object.keys(ownTexts).length ? { texts: ownTexts } : {}), ...(fcText ? { firstComment: fcText } : {}), mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
         ...(video ? { videoId: video.id, ...(hasYT ? { youtube: { title: title.trim(), privacy, madeForKids: kids, short } } : {}) } : {}),
         ...(hasPin ? {
           pinterest: {
@@ -456,6 +469,7 @@ export default function Compose() {
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
         ...(feedItem ? { feedItemId: feedItem.id } : {}),
+        ...(planDraft ? { planDraftId: planDraft.id } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
@@ -479,9 +493,10 @@ export default function Compose() {
               <span><b>{t.name}</b> <span className="muted">· {NETWORK_LABEL[t.network]}</span></span>
               {t.status === "published" ? <a className="btn sm" href={t.url} target="_blank" rel="noopener noreferrer">View on {NETWORK_LABEL[t.network]} ↗</a>
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
+              {t.comment && <span className={t.comment.status === "posted" ? "badge teal" : "error"} style={{ flexBasis: "100%" }}>{t.comment.status === "posted" ? "First comment added" : `First comment not added: ${t.comment.error} Retry it from the Queue.`}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setFirstComment(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); setPlanDraft(null); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -501,6 +516,7 @@ export default function Compose() {
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
+            {planDraft && <p className="notice" role="status">From the AI month planner draft <b>{planDraft.title}</b>.{planDraft.imageIdea ? <> Picture to add: {planDraft.imageIdea}</> : null} The draft is removed once you post or schedule this.</p>}
             {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
@@ -679,10 +695,13 @@ export default function Compose() {
             );
           })}
 
+          <FirstCommentField value={firstComment} onChange={setFirstComment} accounts={picked} on={available?.firstComment} xReplyPrice={xReplyPrice} />
+
           <div className="stack" style={{ gap: 8 }}>
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
               <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
+                <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit image</button>
                 {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
               </div>
             ) : (
@@ -831,7 +850,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || !!fcProblem || (!text.trim() && !image && !video)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -848,9 +867,22 @@ export default function Compose() {
             {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
             {hasTT && !video && tt.title && <p><b>{tt.title}</b></p>}
             <p style={{ whiteSpace: "pre-wrap" }}>{(first ? textOn(first.network) : text) || <span className="muted">{video ? "Your description appears here." : "Your text appears here."}</span>}</p>
+            {fcText && first && fcAccounts.includes(first) && (
+              <div className="preview-comment">
+                <span className="label">{first && FIRST_COMMENT_AS_REPLY.includes(first.network) ? "Your reply" : "First comment"}</span>
+                <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{fcText}</p>
+              </div>
+            )}
           </div>
         </aside>
       </form>
+      {editing && image && (
+        <LazyImageEditor workspaceId={w.id} src={image.preview} name="Post image" place={{ portfolioId: pf?.id ?? null }}
+          start={hasYT ? "wide" : suggestShape([...new Set(picked.map((a) => a.network))])}
+          hint={picked.length ? `This post goes to ${[...new Set(picked.map((a) => NETWORK_LABEL[a.network]))].join(", ")}.` : undefined}
+          onClose={() => setEditing(false)}
+          onSaved={async (it) => { setEditing(false); await pickLibraryItem(it); setLibNote(`Saved your edited copy "${it.name}" in the media library and put it in this post.`); }} />
+      )}
       {libPick && <LibraryPicker workspaceId={w.id} kind={libPick} busy={libBusy} onPick={pickLibraryItem} onClose={() => setLibPick(null)} />}
     </>
   );

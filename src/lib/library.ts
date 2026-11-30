@@ -9,7 +9,7 @@ import type { Currency } from "./money";
 export type LibraryItem = {
   id: string; kind: "image" | "video"; name: string; folderId: string | null; portfolioId: string | null;
   bytes: number; width: number; height: number; seconds: number; type: string;
-  source: "upload" | "drive" | "canva" | "compose"; status: string; uses: number; lastUsedAt: string | null;
+  source: "upload" | "drive" | "canva" | "compose" | "editor"; status: string; uses: number; lastUsedAt: string | null;
   createdAt: string; createdByName: string; url: string | null; thumbUrl: string | null;
 };
 export type LibraryFolder = { id: string; name: string; portfolioId: string | null; createdAt: string };
@@ -20,7 +20,7 @@ export type LibraryView = { items: LibraryItem[]; folders: LibraryFolder[]; stor
 export type CanvaDesign = { id: string; title: string; pages: number; thumbUrl: string; width: number; height: number; updatedAt: string | null };
 
 export const GB = 1024 ** 3;
-export const SOURCE_LABEL: Record<LibraryItem["source"], string> = { upload: "Uploaded", drive: "Google Drive", canva: "Canva", compose: "From a post" };
+export const SOURCE_LABEL: Record<LibraryItem["source"], string> = { upload: "Uploaded", drive: "Google Drive", canva: "Canva", compose: "From a post", editor: "Edited in Ralvana" };
 export const fmtBytes = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(b >= 100 * 1024 ** 2 ? 0 : 1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 export const fmtSeconds = (s: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
 
@@ -67,9 +67,10 @@ const baseName = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+
 
 type Place = { folderId?: string | null; portfolioId?: string | null };
 
-export async function uploadLibraryImage(workspaceId: string, file: File, place: Place = {}): Promise<LibraryItem> {
+/** source "editor": a copy saved from the image editor (shown as "Edited in Ralvana"). */
+export async function uploadLibraryImage(workspaceId: string, file: File, place: Place = {}, source?: "editor"): Promise<LibraryItem> {
   const { blob, width, height } = await toLibraryJpeg(file);
-  const p = new URLSearchParams({ name: baseName(file.name), width: String(width), height: String(height), ...(place.folderId ? { folderId: place.folderId } : {}), ...(place.portfolioId ? { portfolioId: place.portfolioId } : {}) });
+  const p = new URLSearchParams({ name: baseName(file.name), width: String(width), height: String(height), ...(place.folderId ? { folderId: place.folderId } : {}), ...(place.portfolioId ? { portfolioId: place.portfolioId } : {}), ...(source ? { source } : {}) });
   const res = await fetch(`${API_BASE}/social/${workspaceId}/library/images?${p}`, { method: "POST", credentials: "include", headers: { "Content-Type": "image/jpeg" }, body: blob });
   return (await throwApi(res)).item;
 }
