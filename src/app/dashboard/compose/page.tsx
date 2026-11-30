@@ -44,7 +44,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
-  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, reviewsMine, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   firstCommentProblem, FIRST_COMMENT_AS_REPLY, uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
   MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, SNAPCHAT_VIDEO_MAX, snapchatTextProblem, type SnapchatOptions, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
@@ -241,7 +241,7 @@ export default function Compose() {
   const picked = pickable.filter((a) => chosen.includes(a.id));
   const pickedIds = picked.map((a) => a.id);
   // Needs approval (the workspace, or a portfolio of a chosen account, asks for it): it waits for an approver.
-  const need = approvalFor(w.approvalRequired, portfolios, picked.map((a) => a.id));
+  const need = approvalFor(w.approvalRequired, portfolios, picked.map((a) => a.id), reviewsMine(w));
   const waits = need.needed && !approveNow;
   const hasYT = picked.some((a) => a.network === "youtube");
   const pins = picked.filter((a) => a.network === "pinterest");

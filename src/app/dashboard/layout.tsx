@@ -15,7 +15,7 @@ import { syncTimeZone, useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
-import { useAccounts } from "@/lib/social";
+import { isLimited, reviewsMine, useAccounts } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
 import { useSupportUnread } from "@/components/SupportChat";
 import { NAV_REVEAL } from "@/lib/onboarding";
@@ -188,7 +188,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     : href === "/dashboard/reviews" ? reviews || path === href
     : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
     : href === "/dashboard/referrals" ? ["owner", "admin"].includes(role)
-    : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal"
+    : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal" || reviewsMine(current)
+    // Workspace-wide tools: not for someone limited to some clients (Settings → Team).
+    : href === "/dashboard/evergreen" || href === "/dashboard/feeds" ? !isLimited(current) || path === href
     : true;
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
   return (

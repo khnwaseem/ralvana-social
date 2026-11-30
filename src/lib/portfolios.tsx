@@ -124,8 +124,9 @@ export function Swatch({ color, size = 12 }: { color: PortfolioColor; size?: num
  * Does a post to these accounts need approval? Yes when the workspace asks for it, or when any of
  * the accounts is in a portfolio that does (the API decides; this is for what Compose shows).
  */
-export function approvalFor(workspaceRequired: boolean | undefined, portfolios: Portfolio[] | null | undefined, accountIds: string[]) {
+export function approvalFor(workspaceRequired: boolean | undefined, portfolios: Portfolio[] | null | undefined, accountIds: string[], mine = false) {
   const ids = new Set(accountIds);
   const names = (portfolios ?? []).filter((p) => p.approvalRequired && p.accountIds.some((a) => ids.has(a))).map((p) => p.name);
-  return { needed: !!workspaceRequired || names.length > 0, workspace: !!workspaceRequired, portfolios: names };
+  // mine: an editor set to "Posts need approval" in Settings → Team.
+  return { needed: !!workspaceRequired || names.length > 0 || mine, workspace: !!workspaceRequired, portfolios: names, member: mine };
 }
