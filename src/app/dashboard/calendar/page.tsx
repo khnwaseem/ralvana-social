@@ -6,6 +6,8 @@
 // the current time. The view and day are in the address (?view=week&date=2026-12-01).
 // "Best times" tints the hours that suit the accounts (in the portfolio) best, from their past posts
 // and typical times per network (see lib/bestTimes); it can be switched off and stays as left.
+// AI month planner drafts (lib/planner) show among the posts with a dashed border: they aren't posts
+// until scheduled, and open in their own panel. "AI drafts" hides them; it stays as left.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +25,9 @@ import { PostPreview } from "@/components/calendar/PostPreview";
 import { PostPanel } from "@/components/calendar/PostPanel";
 import { QuickCompose } from "@/components/calendar/QuickCompose";
 import { NetLogos, Thumb, postTitle } from "@/components/calendar/PostBits";
+import { DraftPanel } from "@/components/calendar/DraftPanel";
+import { asPost, draftIdOf, draftsChanged, isDraftId, patchDraft, useDrafts } from "@/lib/planner";
+import { Spark, hasAi, useAiView } from "@/components/AiCaption";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Height of one hour in Week and Day, in pixels. */
@@ -32,6 +37,7 @@ const BLOCK_MIN = 45;
 const SNAP = 15;
 const VIEW_KEY = "ralvana_cal_view";
 const BEST_KEY = "ralvana_cal_best";
+const DRAFTS_KEY = "ralvana_cal_drafts";
 /** Hours scoring at least this (of 100) are shown as best times. */
 const BEST_MIN = 85;
 
@@ -83,7 +89,12 @@ function Calendar() {
   const { from, to, days } = useMemo(() => rangeFor(view, anchor), [view, anchor]);
   const { selected, portfolios } = usePortfolios();
   const { posts, error, reload } = usePosts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
-  const { accounts } = useAccounts(w.id);
+  const { drafts, reload: reloadDrafts } = useDrafts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
+  const ai = useAiView(w.id);
+  const [showDrafts, setShowDrafts] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem(DRAFTS_KEY) === "0") setShowDrafts(false); } catch { /* ignore */ } }, []);
+  const toggleDrafts = () => setShowDrafts((v) => { try { localStorage.setItem(DRAFTS_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+  const { accounts, available } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
   const { data: bestData } = useBestTimes(w.id, selected?.id);
   const best = useMemo(() => combine(bestData), [bestData]);
@@ -100,7 +111,8 @@ function Calendar() {
 
   // Moves are shown straight away and saved in the background; if saving fails, the post goes back.
   const [moved, setMoved] = useState<Record<string, string>>({});
-  const list = useMemo(() => (posts ?? []).filter((p) => p.status !== "cancelled").map((p) => (moved[p.id] ? { ...p, scheduledAt: moved[p.id] } : p)), [posts, moved]);
+  const list = useMemo(() => [...(posts ?? []).filter((p) => p.status !== "cancelled"), ...(showDrafts ? (drafts ?? []).map(asPost) : [])]
+    .map((p) => (moved[p.id] ? { ...p, scheduledAt: moved[p.id] } : p)), [posts, drafts, showDrafts, moved]);
   const byDay = useMemo(() => {
     const m = new Map<string, Post[]>();
     for (const p of list) { const k = dayKey(new Date(p.scheduledAt)); m.set(k, [...(m.get(k) ?? []), p]); }
@@ -108,9 +120,10 @@ function Calendar() {
     return m;
   }, [list]);
   const counts = useMemo(() => {
-    const c = { scheduled: 0, published: 0, failed: 0, approval: 0 };
+    const c = { scheduled: 0, published: 0, failed: 0, approval: 0, draft: 0 };
     for (const p of list) {
-      if (p.status === "scheduled") c.scheduled++;
+      if (p.status === "draft") c.draft++;
+      else if (p.status === "scheduled") c.scheduled++;
       else if (p.status === "pending_approval" || p.status === "changes_requested") c.approval++;
       else if (p.status === "published") c.published++;
       else c.failed++;
@@ -122,7 +135,8 @@ function Calendar() {
   const [peek, setPeek] = useState<{ post: Post; rect: DOMRect } | null>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const open = list.find((p) => p.id === openId) ?? null;
+  const open = openId && !isDraftId(openId) ? list.find((p) => p.id === openId) ?? null : null;
+  const openDraft = openId && isDraftId(openId) ? (drafts ?? []).find((d) => d.id === draftIdOf(openId)) ?? null : null;
   const [newAt, setNewAt] = useState<Date | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean; undo?: { id: string; at: string } } | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), msg.undo ? 10_000 : 6_000); return () => clearTimeout(t); }, [msg]);
@@ -149,8 +163,8 @@ function Calendar() {
     if (at.getTime() < Date.now() + 60_000) { setMsg({ text: "Posts can only be moved to a time from now on.", error: true }); return; }
     setMoved((m) => ({ ...m, [id]: at.toISOString() }));
     try {
-      await api(`/social/${w.id}/posts/${id}`, { method: "PATCH", body: { scheduledAt: at.toISOString() } });
-      await reload();
+      if (isDraftId(id)) { await patchDraft(w.id, draftIdOf(id), { scheduledAt: at.toISOString() }); await reloadDrafts(); }
+      else { await api(`/social/${w.id}/posts/${id}`, { method: "PATCH", body: { scheduledAt: at.toISOString() } }); await reload(); }
       setMsg({ text: `Moved to ${fmtDayLong(at)}, ${fmtTime(at)}.`, undo: { id, at: old } });
     } catch (e) {
       setMsg({ text: (e as Error).message, error: true });
@@ -179,7 +193,7 @@ function Calendar() {
   // Keyboard: ← → move through time, T today, M W D change the view, N new post.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (open || newAt || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (open || openDraft || newAt || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
@@ -201,7 +215,7 @@ function Calendar() {
       onMouseEnter={(e) => showPeek(p, e.currentTarget)} onMouseLeave={hidePeek} onFocus={(e) => showPeek(p, e.currentTarget, 0)} onBlur={hidePeek}
       onClick={(e) => { e.stopPropagation(); openPost(p); }} aria-describedby={peek?.post.id === p.id ? "cal-peek" : undefined}
       aria-label={`${STATUS_LABEL[p.status]} post at ${fmtTime(p.scheduledAt)}: ${postTitle(p)}`}>
-      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
+      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{p.status === "draft" && <span className="draft-mark" title="AI draft, not scheduled yet"><Spark /></span>}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
     </button>
   );
 
@@ -213,6 +227,7 @@ function Calendar() {
           <h1>{titleFor(view, anchor)}</h1>
         </div>
         <div className="row" style={{ gap: 8 }}>
+          {editor && hasAi(ai, "planner") && <Link className="btn ai-open" href="/dashboard/planner"><Spark /> Plan a month with AI</Link>}
           {editor && <Link className="btn primary" href={composeUrl(undefined, selected?.id)}>New post →</Link>}
         </div>
       </div>
@@ -231,10 +246,16 @@ function Calendar() {
             <span aria-hidden="true">★</span> Best times
           </button>
         )}
+        {(drafts?.length ?? 0) > 0 && (
+          <button type="button" className="btn sm" aria-pressed={showDrafts} onClick={toggleDrafts} title="Drafts from the AI month planner. They aren't scheduled until you schedule them.">
+            <Spark /> AI drafts
+          </button>
+        )}
         <div className="cal-legend" aria-label="This view">
           <span><i className="s-scheduled" /> {counts.scheduled} scheduled</span>
           <span><i className="s-published" /> {counts.published} published</span>
           {counts.approval > 0 && <span><i className="s-pending_approval" /> {counts.approval} waiting for approval</span>}
+          {counts.draft > 0 && <span><i className="s-draft" /> {counts.draft} AI draft{counts.draft === 1 ? "" : "s"}</span>}
           {counts.failed > 0 && <span><i className="s-failed" /> {counts.failed} need attention</span>}
         </div>
       </div>
@@ -291,10 +312,14 @@ function Calendar() {
         {!narrow && <> Keys: <kbd>←</kbd> <kbd>→</kbd> move, <kbd>T</kbd> today, <kbd>M</kbd> <kbd>W</kbd> <kbd>D</kbd> views{editor && <>, <kbd>N</kbd> new post</>}.</>}
       </p>
 
-      {peek && !open && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
+      {peek && !open && !openDraft && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
       {open && (
-        <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
+        <PostPanel post={open} accounts={accounts ?? []} firstCommentOn={available?.firstComment} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
+      )}
+      {openDraft && (
+        <DraftPanel draft={openDraft} workspaceId={w.id} canEdit={editor} onClose={() => setOpenId(null)}
+          onChanged={(d, text) => { if (!d) { setOpenId(null); reload(); } setMsg({ text }); draftsChanged(); }} />
       )}
       {newAt && (
         <QuickCompose at={newAt} workspaceId={w.id} accounts={accounts} prices={prices} portfolios={portfolios ?? undefined} portfolio={selected}
@@ -420,7 +445,7 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                         <span className="t">{fmtTime(at)}</span>
                         <NetLogos post={p} size={14} max={cols > 2 ? 1 : 4} />
                       </span>
-                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
+                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{p.status === "draft" && <span className="draft-mark" title="AI draft, not scheduled yet"><Spark /></span>}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
                     </button>
                   );
                 })}
