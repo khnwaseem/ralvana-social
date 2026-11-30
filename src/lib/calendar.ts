@@ -1,7 +1,7 @@
 // Calendar helpers: dates in the browser's time zone, what a post costs, and handing a draft to Compose.
 import { API_BASE } from "./api";
 import { money, type Currency } from "./money";
-import type { Post, Prices } from "./social";
+import type { Network, Post, Prices } from "./social";
 
 export type View = "month" | "week" | "day";
 export const VIEWS: View[] = ["month", "week", "day"];
@@ -45,7 +45,7 @@ export const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffse
 
 /** A post that hasn't started going out (or still waits for approval) can be moved, edited or cancelled. */
 export const isWaiting = (p: Post) =>
-  p.status === "pending_approval" || p.status === "changes_requested" || (p.status === "scheduled" && p.targets.every((t) => t.status === "scheduled" && t.progress == null && !t.stage));
+  p.status === "draft" || p.status === "pending_approval" || p.status === "changes_requested" || (p.status === "scheduled" && p.targets.every((t) => t.status === "scheduled" && t.progress == null && !t.stage));
 export const canRetry = (p: Post) => (p.status === "failed" || p.status === "partial") && p.targets.some((t) => t.status === "failed") && !p.video?.deleted;
 /** The first problem worth showing on a post (a failed account, or a temporary error while retrying). */
 export const problemOf = (p: Post) => p.targets.find((t) => t.status === "failed")?.error || p.targets.find((t) => t.status === "scheduled" && t.error)?.error || "";
@@ -78,7 +78,9 @@ export const mediaPreview = (id: string) => `${API_BASE}/social/media/${encodeUR
 
 /** A post started in the Calendar, carried over to Compose for the options the Calendar doesn't have. */
 /** feedItem: the RSS article it came from (Feeds → Write post), marked as posted once the post is made. */
-export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string } };
+/** aiBrief: start Compose with "Write with AI" open and this brief filled in (from a special day).
+ * plan: an AI month planner draft (lib/planner.ts), removed once the post is made. */
+export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string }; aiBrief?: string; plan?: { id: string; texts: Partial<Record<Network, string>>; title: string; imageIdea: string } };
 const DRAFT_KEY = "ralvana_calendar_draft";
 export function saveDraft(d: Draft) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode: Compose starts empty but gets ?at= */ } }
 export function takeDraft(): Draft | null {

@@ -39,7 +39,7 @@ export const aiOn = (f: PriceFacts | null, task = "any") => !!f && (task === "an
 const AI_SAYS: [string, string][] = [
   ["write", "write or rewrite a caption"], ["variants", "make a version for each network"], ["hashtags", "suggest hashtags"],
   ["translate", "translate a post"], ["repurpose", "turn a long post into a thread or video script"], ["alt_text", "write image alt text"],
-  ["image", "create an image"], ["replies", "suggest replies to comments"], ["ideas", "plan a week of post ideas"],
+  ["image", "create an image"], ["replies", "suggest replies to comments"], ["ideas", "plan a week of post ideas"], ["planner", "draft a whole month of posts"],
   ["analytics_summary", "explain your analytics in plain words"], ["best_time", "find your best times to post"],
 ];
 function aiAnswer(f: PriceFacts | null): string {
@@ -72,6 +72,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Drag to reschedule", "Drag a post that hasn't gone out yet to another day or time."],
       ["Details in one panel", "Open a post to edit its text, move it, cancel it, copy it, or retry it if it failed."],
       ["Filter by client", "Pick a portfolio and the calendar shows only that client's accounts."],
+      ["A month planned by AI", "Describe your business once and the AI drafts the whole month at your best times. Review the drafts on the calendar, then schedule them.", "planner"],
     ],
     clips: {
       "Month, Week and Day": { name: "cal-views", alt: "Switching the calendar from Month to Week to Day, then stepping through the days." },
@@ -125,6 +126,7 @@ export const FEATURE_PAGES: FeaturePage[] = [
       ["Alt text for images", "A description of the image for screen readers, on Bluesky, X and Pinterest.", "alt_text"],
       ["Reply suggestions", "Three replies to a comment, in your brand's voice.", "replies"],
       ["Weekly ideas", "A week of post ideas from what you do and what you posted lately.", "ideas"],
+      ["A month of posts in one go", "Describe your business, goals and offers, pick the accounts and how often to post. The AI drafts the whole month, with a text for each network, at your best times. Edit, rewrite or discard any draft, then schedule them.", "planner"],
       ["Analytics in plain words", "What worked and what didn't, from your Analytics page.", "analytics_summary"],
       ["Best times to post", "When each account's posts did best over the last 90 days, in your time zone.", "best_time"],
       ["Price first, from your wallet", "AI is paid in AI credits from the same prepaid wallet. You see the price first and pay only when the AI answers.", "any"],

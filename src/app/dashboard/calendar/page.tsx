@@ -6,6 +6,10 @@
 // the current time. The view and day are in the address (?view=week&date=2026-12-01).
 // "Best times" tints the hours that suit the accounts (in the portfolio) best, from their past posts
 // and typical times per network (see lib/bestTimes); it can be switched off and stays as left.
+// "Special days" shows holidays, festivals and awareness days for the countries the workspace picked
+// (see lib/specialDays), each with post ideas; it can be switched off too.
+// AI month planner drafts (lib/planner) show among the posts with a dashed border: they aren't posts
+// until scheduled, and open in their own panel. "AI drafts" hides them; it stays as left.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +27,12 @@ import { PostPreview } from "@/components/calendar/PostPreview";
 import { PostPanel } from "@/components/calendar/PostPanel";
 import { QuickCompose } from "@/components/calendar/QuickCompose";
 import { NetLogos, Thumb, postTitle } from "@/components/calendar/PostBits";
+import { SpecialDayPanel } from "@/components/calendar/SpecialDayPanel";
+import { DayFilters } from "@/components/calendar/DayFilters";
+import { CATEGORY_ICON, CATEGORY_SHORT, useShowDays, useSpecialDays, type SpecialDay } from "@/lib/specialDays";
+import { DraftPanel } from "@/components/calendar/DraftPanel";
+import { asPost, draftIdOf, draftsChanged, isDraftId, patchDraft, useDrafts } from "@/lib/planner";
+import { Spark, hasAi, useAiView } from "@/components/AiCaption";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Height of one hour in Week and Day, in pixels. */
@@ -32,6 +42,7 @@ const BLOCK_MIN = 45;
 const SNAP = 15;
 const VIEW_KEY = "ralvana_cal_view";
 const BEST_KEY = "ralvana_cal_best";
+const DRAFTS_KEY = "ralvana_cal_drafts";
 /** Hours scoring at least this (of 100) are shown as best times. */
 const BEST_MIN = 85;
 
@@ -83,12 +94,40 @@ function Calendar() {
   const { from, to, days } = useMemo(() => rangeFor(view, anchor), [view, anchor]);
   const { selected, portfolios } = usePortfolios();
   const { posts, error, reload } = usePosts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
-  const { accounts } = useAccounts(w.id);
+  const { drafts, reload: reloadDrafts } = useDrafts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
+  const ai = useAiView(w.id);
+  const [showDrafts, setShowDrafts] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem(DRAFTS_KEY) === "0") setShowDrafts(false); } catch { /* ignore */ } }, []);
+  const toggleDrafts = () => setShowDrafts((v) => { try { localStorage.setItem(DRAFTS_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+  const { accounts, available } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
   const { data: bestData } = useBestTimes(w.id, selected?.id);
   const best = useMemo(() => combine(bestData), [bestData]);
   const [showBest, setShowBest] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(BEST_KEY) === "0") setShowBest(false); } catch { /* ignore */ } }, []);
+  // Special days: holidays, festivals and awareness days in this view.
+  const [showDays, toggleDays] = useShowDays();
+  const { data: dayData, error: dayError, reload: reloadDays } = useSpecialDays(w.id, dayKey(days[0]), dayKey(days[days.length - 1]), showDays);
+  const specials = useMemo(() => {
+    const m = new Map<string, SpecialDay[]>();
+    if (showDays) for (const d of dayData?.days ?? []) m.set(d.date, [...(m.get(d.date) ?? []), d]);
+    return m;
+  }, [dayData, showDays]);
+  const [openDay, setOpenDay] = useState<SpecialDay | null>(null);
+  const [dayFilters, setDayFilters] = useState(false);
+  /** When a post for a special day would go out: its best hour, the next slot today, or null when it's past. */
+  const atForDay = (key: string) => {
+    const d = fromDayKey(key)!;
+    if (d < startOfDay(new Date())) return null;
+    if (sameDay(d, new Date())) return nextSlot();
+    return atMinutes(d, bestHour(d) * 60);
+  };
+  const dayChip = (sd: SpecialDay) => (
+    <button key={sd.id} type="button" className={`sd-chip sd-${sd.category}`} title={`${sd.name} · ${CATEGORY_SHORT[sd.category]}`}
+      onClick={(e) => { e.stopPropagation(); hidePeek(); setOpenDay(sd); }} aria-label={`${sd.name}, ${CATEGORY_SHORT[sd.category]}: post ideas`}>
+      <span aria-hidden="true">{CATEGORY_ICON[sd.category]}</span> <span className="x">{sd.name}</span>
+    </button>
+  );
   const toggleBest = () => setShowBest((v) => { try { localStorage.setItem(BEST_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
   /** The best hour of a day, else 10 AM. */
   const bestHour = (d: Date) => {
@@ -100,7 +139,8 @@ function Calendar() {
 
   // Moves are shown straight away and saved in the background; if saving fails, the post goes back.
   const [moved, setMoved] = useState<Record<string, string>>({});
-  const list = useMemo(() => (posts ?? []).filter((p) => p.status !== "cancelled").map((p) => (moved[p.id] ? { ...p, scheduledAt: moved[p.id] } : p)), [posts, moved]);
+  const list = useMemo(() => [...(posts ?? []).filter((p) => p.status !== "cancelled"), ...(showDrafts ? (drafts ?? []).map(asPost) : [])]
+    .map((p) => (moved[p.id] ? { ...p, scheduledAt: moved[p.id] } : p)), [posts, drafts, showDrafts, moved]);
   const byDay = useMemo(() => {
     const m = new Map<string, Post[]>();
     for (const p of list) { const k = dayKey(new Date(p.scheduledAt)); m.set(k, [...(m.get(k) ?? []), p]); }
@@ -108,9 +148,10 @@ function Calendar() {
     return m;
   }, [list]);
   const counts = useMemo(() => {
-    const c = { scheduled: 0, published: 0, failed: 0, approval: 0 };
+    const c = { scheduled: 0, published: 0, failed: 0, approval: 0, draft: 0 };
     for (const p of list) {
-      if (p.status === "scheduled") c.scheduled++;
+      if (p.status === "draft") c.draft++;
+      else if (p.status === "scheduled") c.scheduled++;
       else if (p.status === "pending_approval" || p.status === "changes_requested") c.approval++;
       else if (p.status === "published") c.published++;
       else c.failed++;
@@ -122,7 +163,8 @@ function Calendar() {
   const [peek, setPeek] = useState<{ post: Post; rect: DOMRect } | null>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const open = list.find((p) => p.id === openId) ?? null;
+  const open = openId && !isDraftId(openId) ? list.find((p) => p.id === openId) ?? null : null;
+  const openDraft = openId && isDraftId(openId) ? (drafts ?? []).find((d) => d.id === draftIdOf(openId)) ?? null : null;
   const [newAt, setNewAt] = useState<Date | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean; undo?: { id: string; at: string } } | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), msg.undo ? 10_000 : 6_000); return () => clearTimeout(t); }, [msg]);
@@ -149,8 +191,8 @@ function Calendar() {
     if (at.getTime() < Date.now() + 60_000) { setMsg({ text: "Posts can only be moved to a time from now on.", error: true }); return; }
     setMoved((m) => ({ ...m, [id]: at.toISOString() }));
     try {
-      await api(`/social/${w.id}/posts/${id}`, { method: "PATCH", body: { scheduledAt: at.toISOString() } });
-      await reload();
+      if (isDraftId(id)) { await patchDraft(w.id, draftIdOf(id), { scheduledAt: at.toISOString() }); await reloadDrafts(); }
+      else { await api(`/social/${w.id}/posts/${id}`, { method: "PATCH", body: { scheduledAt: at.toISOString() } }); await reload(); }
       setMsg({ text: `Moved to ${fmtDayLong(at)}, ${fmtTime(at)}.`, undo: { id, at: old } });
     } catch (e) {
       setMsg({ text: (e as Error).message, error: true });
@@ -179,7 +221,7 @@ function Calendar() {
   // Keyboard: ← → move through time, T today, M W D change the view, N new post.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (open || newAt || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (open || openDraft || newAt || openDay || dayFilters || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
@@ -201,7 +243,7 @@ function Calendar() {
       onMouseEnter={(e) => showPeek(p, e.currentTarget)} onMouseLeave={hidePeek} onFocus={(e) => showPeek(p, e.currentTarget, 0)} onBlur={hidePeek}
       onClick={(e) => { e.stopPropagation(); openPost(p); }} aria-describedby={peek?.post.id === p.id ? "cal-peek" : undefined}
       aria-label={`${STATUS_LABEL[p.status]} post at ${fmtTime(p.scheduledAt)}: ${postTitle(p)}`}>
-      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
+      <span className="t">{fmtTime(p.scheduledAt)}</span> <span className="x">{p.status === "draft" && <span className="draft-mark" title="AI draft, not scheduled yet"><Spark /></span>}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
     </button>
   );
 
@@ -213,6 +255,7 @@ function Calendar() {
           <h1>{titleFor(view, anchor)}</h1>
         </div>
         <div className="row" style={{ gap: 8 }}>
+          {editor && hasAi(ai, "planner") && <Link className="btn ai-open" href="/dashboard/planner"><Spark /> Plan a month with AI</Link>}
           {editor && <Link className="btn primary" href={composeUrl(undefined, selected?.id)}>New post →</Link>}
         </div>
       </div>
@@ -231,16 +274,33 @@ function Calendar() {
             <span aria-hidden="true">★</span> Best times
           </button>
         )}
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn sm" aria-pressed={showDays} onClick={toggleDays} title="Holidays, festivals and special days, with post ideas">
+            <span aria-hidden="true">✨</span> Special days
+          </button>
+          {showDays && dayData && (
+            <button type="button" className="btn sm" onClick={() => setDayFilters(true)} aria-label="Choose countries and kinds of day">
+              {dayData.prefs.countries.length ? dayData.prefs.countries.join(" · ") : "Worldwide"} ▾
+            </button>
+          )}
+        </div>
+        {(drafts?.length ?? 0) > 0 && (
+          <button type="button" className="btn sm" aria-pressed={showDrafts} onClick={toggleDrafts} title="Drafts from the AI month planner. They aren't scheduled until you schedule them.">
+            <Spark /> AI drafts
+          </button>
+        )}
         <div className="cal-legend" aria-label="This view">
           <span><i className="s-scheduled" /> {counts.scheduled} scheduled</span>
           <span><i className="s-published" /> {counts.published} published</span>
           {counts.approval > 0 && <span><i className="s-pending_approval" /> {counts.approval} waiting for approval</span>}
+          {counts.draft > 0 && <span><i className="s-draft" /> {counts.draft} AI draft{counts.draft === 1 ? "" : "s"}</span>}
           {counts.failed > 0 && <span><i className="s-failed" /> {counts.failed} need attention</span>}
         </div>
       </div>
 
       <PortfolioNote what="the calendar" />
       {error && <p className="error">{error}</p>}
+      {showDays && dayError && <p className="error">{dayError}</p>}
       {msg && (
         <p className={`notice${msg.error ? "" : " ok"} cal-msg`} role={msg.error ? "alert" : "status"}>
           <span>{msg.text}</span>
@@ -257,7 +317,7 @@ function Calendar() {
             const dayPosts = byDay.get(k) ?? [];
             const isPast = d < startOfDay(now);
             const isToday = sameDay(d, now);
-            const cls = [d.getMonth() !== anchor.getMonth() ? "out" : "", isToday ? "today" : "", isPast ? "past" : "", editor && !isPast ? "can-add" : "", dropAt?.day === k ? "drop" : ""].join(" ");
+            const cls = [specials.has(k) ? "has-sd" : "", d.getMonth() !== anchor.getMonth() ? "out" : "", isToday ? "today" : "", isPast ? "past" : "", editor && !isPast ? "can-add" : "", dropAt?.day === k ? "drop" : ""].join(" ");
             // A new post on this day: the next free slot today, else the day's best hour (10 AM without data).
             const newTime = () => (isToday ? nextSlot() : atMinutes(d, bestHour(d) * 60));
             return (
@@ -274,6 +334,8 @@ function Calendar() {
                   <button type="button" className="d" onClick={(e) => { e.stopPropagation(); go("day", d); }} aria-label={`Open ${fmtDayLong(d)}`}>{d.getDate()}</button>
                   {editor && !isPast && !narrow && <button type="button" className="add" onClick={(e) => { e.stopPropagation(); startNew(newTime()); }} aria-label={`New post on ${fmtDayLong(d)}`}>+</button>}
                 </span>
+                {(specials.get(k) ?? []).slice(0, 2).map(dayChip)}
+                {(specials.get(k)?.length ?? 0) > 2 && <button type="button" className="more sd-more" onClick={(e) => { e.stopPropagation(); go("day", d); }}>+{specials.get(k)!.length - 2} special days</button>}
                 {dayPosts.slice(0, 3).map((p) => chipFor(p))}
                 {dayPosts.length > 3 && <button type="button" className="more" onClick={(e) => { e.stopPropagation(); go("day", d); }}>+{dayPosts.length - 3} more</button>}
               </div>
@@ -283,7 +345,34 @@ function Calendar() {
       ) : (
         <TimeGrid days={days} byDay={byDay} now={now} editor={editor} narrow={narrow} dragId={dragId} dropAt={dropAt} setDropAt={setDropAt}
           onNew={startNew} onOpen={openPost} onMove={moveTo} dragProps={dragProps} showPeek={showPeek} hidePeek={hidePeek} peekId={peek?.post.id}
-          onDay={(d) => go("day", d)} single={view === "day"} best={showBest ? best?.grid ?? null : null} />
+          onDay={(d) => go("day", d)} single={view === "day"} best={showBest ? best?.grid ?? null : null} specials={specials} dayChip={dayChip} />
+      )}
+
+      {showDays && dayData && (
+        <section className="sd-list" aria-labelledby="sd-list-h">
+          <div className="row between" style={{ gap: 8 }}>
+            <h2 id="sd-list-h" className="label">Special days in this {view === "month" ? "month" : view === "week" ? "week" : "day"}</h2>
+            <button type="button" className="btn sm" onClick={() => setDayFilters(true)}>Countries and kinds</button>
+          </div>
+          {(() => {
+            const inView = dayData.days.filter((sd) => view !== "month" || fromDayKey(sd.date)!.getMonth() === anchor.getMonth());
+            return inView.length ? (
+              <ul>
+                {inView.map((sd) => (
+                  <li key={`${sd.id}${sd.date}`}>
+                    <button type="button" className={`sd-row sd-${sd.category}`} onClick={() => setOpenDay(sd)}>
+                      <span className="mono sd-date">{fromDayKey(sd.date)!.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span aria-hidden="true">{CATEGORY_ICON[sd.category]}</span>
+                      <b>{sd.name}</b>
+                      <span className="muted sd-blurb">{sd.blurb}</span>
+                      <span className="sd-go">{sd.ideas.length} ideas →</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted" style={{ margin: 0 }}>Nothing for your countries here. <button type="button" className="link" onClick={() => setDayFilters(true)}>Add countries</button></p>;
+          })()}
+        </section>
       )}
 
       <p className="muted cal-hint">
@@ -291,10 +380,21 @@ function Calendar() {
         {!narrow && <> Keys: <kbd>←</kbd> <kbd>→</kbd> move, <kbd>T</kbd> today, <kbd>M</kbd> <kbd>W</kbd> <kbd>D</kbd> views{editor && <>, <kbd>N</kbd> new post</>}.</>}
       </p>
 
-      {peek && !open && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
+      {peek && !open && !openDraft && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
       {open && (
-        <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
+        <PostPanel post={open} accounts={accounts ?? []} firstCommentOn={available?.firstComment} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
+      )}
+      {openDay && (
+        <SpecialDayPanel day={openDay} workspaceId={w.id} canEdit={editor} countries={dayData?.countries ?? {}} at={atForDay(openDay.date)} portfolioId={selected?.id} onClose={() => setOpenDay(null)} />
+      )}
+      {dayFilters && dayData && (
+        <DayFilters workspaceId={w.id} canEdit={editor} prefs={dayData.prefs} countries={dayData.countries} categories={dayData.categories}
+          onClose={() => setDayFilters(false)} onSaved={(text) => { setDayFilters(false); reloadDays(); setMsg({ text }); }} />
+      )}
+      {openDraft && (
+        <DraftPanel draft={openDraft} workspaceId={w.id} canEdit={editor} onClose={() => setOpenId(null)}
+          onChanged={(d, text) => { if (!d) { setOpenId(null); reload(); } setMsg({ text }); draftsChanged(); }} />
       )}
       {newAt && (
         <QuickCompose at={newAt} workspaceId={w.id} accounts={accounts} prices={prices} portfolios={portfolios ?? undefined} portfolio={selected}
@@ -312,10 +412,12 @@ type GridProps = {
   dragProps: (p: Post) => Record<string, unknown>; showPeek: (p: Post, el: HTMLElement, delay?: number) => void; hidePeek: () => void; peekId?: string;
   /** Best-time scores (168, day 0 = Sunday), or null when hidden. */
   best: number[] | null;
+  /** Special days by day key, and how to show one. */
+  specials: Map<string, SpecialDay[]>; dayChip: (sd: SpecialDay) => React.ReactNode;
 };
 
 /** Week and Day: an hour-by-hour timeline per day, with the current time marked. */
-function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId, best }: GridProps) {
+function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId, best, specials, dayChip }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ day: string; mins: number } | null>(null);
   // Open at the current time when today is shown, else at 7 AM.
@@ -348,6 +450,7 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                   <span className="num">{d.getDate()}</span>
                 </button>
                 <span className="muted" style={{ fontSize: 12 }}>{n ? `${n} post${n === 1 ? "" : "s"}` : ""}</span>
+                {specials.has(k) && <div className="tg-sd">{specials.get(k)!.slice(0, single ? 6 : 2).map(dayChip)}{!single && specials.get(k)!.length > 2 && <button type="button" className="more sd-more" onClick={() => onDay(d)}>+{specials.get(k)!.length - 2}</button>}</div>}
               </div>
             );
           })}
@@ -420,7 +523,7 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                         <span className="t">{fmtTime(at)}</span>
                         <NetLogos post={p} size={14} max={cols > 2 ? 1 : 4} />
                       </span>
-                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
+                      <span className="x">{(single || narrow) && <Thumb post={p} size={20} />}{p.status === "draft" && <span className="draft-mark" title="AI draft, not scheduled yet"><Spark /></span>}{p.evergreen && <span className="ev-mark" title="Evergreen repost">✳</span>}{postTitle(p)}</span>
                     </button>
                   );
                 })}
