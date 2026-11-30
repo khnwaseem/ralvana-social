@@ -11,7 +11,7 @@ import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyBanner } from "@/components/VerifyEmail";
 import { WalletBanner } from "@/components/WalletBanner";
-import { useAlerts } from "@/lib/notifications";
+import { syncTimeZone, useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
@@ -66,6 +66,7 @@ const NAV: Entry[] = [
   { label: "Account", icon: I.account, items: [
     { href: "/dashboard/billing", label: "Usage & billing" },
     { href: "/dashboard/settings", label: "Settings" },
+    { href: "/dashboard/referrals", label: "Refer & earn" },
   ] },
   { href: "/dashboard/guide", label: "Video guide", icon: I.help },
 ];
@@ -170,6 +171,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [wsId, path]);
 
   const supportUnread = useSupportUnread(!!user, path);
+  // The weekly summary goes out Monday morning in the person's own time zone.
+  const signedIn = !!user;
+  useEffect(() => { if (signedIn) syncTimeZone(); }, [signedIn]);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
@@ -181,6 +185,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     href === "/dashboard/ai" ? aiHelper
     : href === "/dashboard/reviews" ? reviews || path === href
     : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
+    : href === "/dashboard/referrals" ? ["owner", "admin"].includes(role)
     : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal"
     : true;
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
