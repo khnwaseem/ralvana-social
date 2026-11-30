@@ -874,3 +874,54 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
   .upnext li .badge { grid-column: 1 / -1; }
   .glance-tile .value { font-size: 28px; }
 }
+
+/* ---------- Instagram grid preview (dashboard/grid) ---------- */
+.ig-wrap { display: grid; grid-template-columns: minmax(0, 560px) minmax(220px, 300px); gap: 24px; align-items: start; }
+.ig-phone { border: 2px solid var(--rule); background: var(--paper); box-shadow: var(--shadow); min-width: 0; }
+.ig-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 2px solid var(--rule); }
+.ig-head > div { display: flex; flex-direction: column; }
+.ig-avatar { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rule); object-fit: cover; flex: none; display: inline-grid; place-items: center; background: var(--blue-soft); color: var(--blue-ink); font-weight: 700; }
+.ig-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; background: var(--paper); }
+.ig-tile { position: relative; aspect-ratio: 3 / 4; background: var(--soft); overflow: hidden; }
+.ig-tile > button, .ig-tile > a, .ig-tile > span { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; width: 100%; }
+.ig-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ig-tile.pub.dim img { opacity: .82; }
+.ig-empty { position: absolute; inset: 0; padding: 10px; font-size: 12px; line-height: 1.35; color: var(--ink-2); overflow: hidden; display: block; }
+.ig-corner { position: absolute; top: 6px; right: 6px; color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.ig-when { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; background: var(--midnight); color: #fff; font-family: var(--mono); font-size: 11px; line-height: 1.25; }
+.ig-when b { font-weight: 600; }
+.ig-when span { opacity: .85; }
+.ig-when.amber { background: var(--amber); color: #1a1300; }
+/* Borders sit on top of the picture, so they are drawn as an overlay. */
+.ig-tile::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ig-tile.up::before { border: 3px dashed var(--teal); }
+.ig-tile.up.fixed::before { border-color: var(--ink-2); }
+.ig-tile.up[draggable="true"] > button { cursor: grab; }
+.ig-tile.dragging { opacity: .45; }
+.ig-tile.over::before { border: 4px solid var(--blue); }
+.ig-tile.pickable > button { cursor: pointer; }
+.ig-tile.picked::before { border: 4px solid var(--blue); }
+.ig-tile.picked::after { content: "Picked"; position: absolute; z-index: 3; top: 6px; left: 6px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; pointer-events: none; }
+.ig-tile:focus-within::before { border: 3px solid var(--blue); }
+.ig-tile.up:focus-within:not(:hover)::before { border-style: solid; }
+.ig-tile > button:disabled { cursor: not-allowed; }
+.ig-hover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; background: rgba(15, 27, 61, .55); color: #fff; font-weight: 700; font-size: 14px; opacity: 0; transition: opacity .12s; }
+.ig-hover span { display: inline-flex; align-items: center; gap: 4px; }
+.ig-tile > a:hover .ig-hover, .ig-tile > a:focus-visible .ig-hover { opacity: 1; }
+.ig-none { grid-column: 1 / -1; padding: 24px 16px; }
+.ig-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
+.ig-legend li { display: flex; gap: 10px; align-items: center; }
+.ig-key { width: 22px; height: 28px; flex: none; background: var(--soft); border: 2px solid var(--line); }
+.ig-key.up { border: 3px dashed var(--teal); }
+.ig-key.amber { border: 3px dashed var(--teal); box-shadow: inset 0 -8px 0 var(--amber); }
+.ig-key.pub { background: var(--blue-soft); }
+@media (max-width: 860px) {
+  .ig-wrap { grid-template-columns: minmax(0, 1fr); }
+  .ig-phone { box-shadow: var(--shadow-sm); }
+}
+@media (max-width: 480px) {
+  .ig-grid { gap: 2px; }
+  .ig-when { font-size: 9.5px; padding: 3px 4px; }
+  .ig-when span { display: none; }
+}

@@ -47,6 +47,7 @@ const NAV: Entry[] = [
   ] },
   { label: "Plan", icon: I.plan, items: [
     { href: "/dashboard/calendar", label: "Calendar" },
+    { href: "/dashboard/grid", label: "Instagram grid" },
     { href: "/dashboard/queue", label: "Queue" },
     { href: "/dashboard/approvals", label: "Approvals" },
     { href: "/dashboard/evergreen", label: "Evergreen" },
