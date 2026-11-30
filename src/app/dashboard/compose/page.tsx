@@ -106,6 +106,7 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
+      if (draft.aiBrief) setAiBrief(draft.aiBrief);
       if (draft.plan) { setPlanDraft(draft.plan); setTexts(draft.plan.texts ?? {}); }
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
@@ -130,6 +131,8 @@ export default function Compose() {
   const [text, setText] = useState("");
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  // From a special day on the Calendar: "Write with AI" opens with a brief about the day.
+  const [aiBrief, setAiBrief] = useState("");
   // The AI month planner draft this post is finished from, if any (removed once posted).
   const [planDraft, setPlanDraft] = useState<{ id: string; title: string; imageIdea: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -698,7 +701,7 @@ export default function Compose() {
           <SnippetPicker workspaceId={w.id} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
           <SampleHelp text={text} onUse={setText} />
 
-          <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
+          <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants startBrief={aiBrief} onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
           <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />
           <TrackLinks workspaceId={w.id} text={text} onText={setText} />
 
