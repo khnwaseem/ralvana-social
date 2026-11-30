@@ -37,6 +37,8 @@ import { FirstCommentField, firstCommentAccounts } from "@/components/FirstComme
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { LazyImageEditor } from "@/components/editor/LazyImageEditor";
+import { suggestShape } from "@/lib/imageEditor";
 import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -98,6 +100,7 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
+      if (draft.plan) { setPlanDraft(draft.plan); setTexts(draft.plan.texts ?? {}); }
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -121,6 +124,8 @@ export default function Compose() {
   const [text, setText] = useState("");
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  // The AI month planner draft this post is finished from, if any (removed once posted).
+  const [planDraft, setPlanDraft] = useState<{ id: string; title: string; imageIdea: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
@@ -131,6 +136,7 @@ export default function Compose() {
   const [libBusy, setLibBusy] = useState("");
   const [libNote, setLibNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false); // the image editor is open on the post's image
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => localInput(new Date(Date.now() + 60 * 60_000)));
   const [busy, setBusy] = useState(false);
@@ -449,6 +455,7 @@ export default function Compose() {
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
         ...(feedItem ? { feedItemId: feedItem.id } : {}),
+        ...(planDraft ? { planDraftId: planDraft.id } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
@@ -475,7 +482,7 @@ export default function Compose() {
               {t.comment && <span className={t.comment.status === "posted" ? "badge teal" : "error"} style={{ flexBasis: "100%" }}>{t.comment.status === "posted" ? "First comment added" : `First comment not added: ${t.comment.error} Retry it from the Queue.`}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setFirstComment(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setFirstComment(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); setPlanDraft(null); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -495,6 +502,7 @@ export default function Compose() {
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
+            {planDraft && <p className="notice" role="status">From the AI month planner draft <b>{planDraft.title}</b>.{planDraft.imageIdea ? <> Picture to add: {planDraft.imageIdea}</> : null} The draft is removed once you post or schedule this.</p>}
             {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
@@ -678,6 +686,7 @@ export default function Compose() {
             <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
             {image ? (
               <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
+                <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit image</button>
                 {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
               </div>
             ) : (
@@ -852,6 +861,13 @@ export default function Compose() {
           </div>
         </aside>
       </form>
+      {editing && image && (
+        <LazyImageEditor workspaceId={w.id} src={image.preview} name="Post image" place={{ portfolioId: pf?.id ?? null }}
+          start={hasYT ? "wide" : suggestShape([...new Set(picked.map((a) => a.network))])}
+          hint={picked.length ? `This post goes to ${[...new Set(picked.map((a) => NETWORK_LABEL[a.network]))].join(", ")}.` : undefined}
+          onClose={() => setEditing(false)}
+          onSaved={async (it) => { setEditing(false); await pickLibraryItem(it); setLibNote(`Saved your edited copy "${it.name}" in the media library and put it in this post.`); }} />
+      )}
       {libPick && <LibraryPicker workspaceId={w.id} kind={libPick} busy={libBusy} onPick={pickLibraryItem} onClose={() => setLibPick(null)} />}
     </>
   );
