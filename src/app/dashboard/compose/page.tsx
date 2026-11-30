@@ -7,9 +7,12 @@
 // Bluesky takes up to 300 characters with one image or one video (up to 100 MB), with optional alt text.
 // X takes up to 280 characters as X counts them, with one image (optional alt text) or one video. X
 // charges per post (more with a link), so the price is shown and X posts are paid from the wallet.
-// Threads takes up to 500 characters (an emoji counts as 4), an image or a carousel of up to 20 (the
-// extra images go to Threads only), or one video up to 5 minutes, with who can reply, a topic tag, alt
-// text and, on text posts, a link preview.
+// Threads takes up to 500 characters (an emoji counts as 4), images or one video up to 5 minutes, with
+// who can reply, a topic tag, alt text and, on text posts, a link preview.
+// Carousels: up to 20 images in one post, in the order shown (drag or use the arrows). Each network
+// gets as many as it takes (lib/social IMAGE_LIMITS: Instagram and Facebook 10, X 4…); networks that
+// show one image get the first. Too many for a ticked network is flagged before posting. LinkedIn can
+// also take a PDF document instead (LinkedIn only). A carousel has its own price (carousel_post).
 // Google Business Profile takes up to 1,500 characters and one photo (no video): an update, an event or
 // an offer, with a button (see components/GbpSettings). Only verified locations can be picked.
 // Telegram takes 4,096 characters (1,024 with an image or video) and videos up to 50 MB; Mastodon takes
@@ -36,13 +39,15 @@ import { SnippetPicker } from "@/components/SnippetPicker";
 import { SampleHelp } from "@/components/SamplePosts";
 import { AiAltButton, AiImageButton, ComposeAiTools } from "@/components/AiTools";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
+import { CarouselPreview, DocumentPreview, MediaStrip, type StripImage } from "@/components/MediaStrip";
 import { forPost, playUrl, saveToLibrary, type LibraryItem } from "@/lib/library";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, type Currency } from "@/lib/money";
 import {
-  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_CAROUSEL_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
+  BLUESKY_ALT_MAX, BLUESKY_VIDEO_MAX, THREADS_ALT_MAX, THREADS_REPLY_LABEL, THREADS_TOPIC_MAX, THREADS_VIDEO_MAX, type ThreadsReplyControl, X_ALT_MAX, X_VIDEO_MAX, xHasLink, NETWORK_LABEL, PIN_TITLE_MAX, textLength, tiktokCreator, STATUS_LABEL, TEXT_LIMIT as LIMIT, VIDEO_NETWORKS, YT_TITLE_MAX, canPost, createBoard, listBoards, probeVideo, toPostJpeg, toThumbnailJpeg,
   uploadImage, uploadVideo, useAccounts, usePrices, type Board, type Network, type Post, type Privacy, type TikTokOptions, type XPrice, type GbpOptions,
+  CAROUSEL_WORD, DOC_TITLE_MAX, IMAGE_LIMITS, MAX_IMAGES, imageLimit, uploadDocument,
   MASTODON_VIDEO_MAX, TELEGRAM_CAPTION_MAX, TELEGRAM_VIDEO_MAX, TUMBLR_TAGS_MAX, TUMBLR_VIDEO_MAX, SNAPCHAT_VIDEO_MAX, snapchatTextProblem, type SnapchatOptions, type MastodonOptions, type SocialAccount, type TelegramOptions, type TumblrOptions,
 } from "@/lib/social";
 
@@ -97,7 +102,8 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
-      if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
+      const draftImages = draft.imageIds?.length ? draft.imageIds : draft.imageId ? [draft.imageId] : [];
+      if (draftImages.length) setImages(draftImages.map((id) => ({ id, preview: mediaPreview(id) })));
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
       if (ids.length) { setChosen(ids); return; }
@@ -123,7 +129,15 @@ export default function Compose() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
-  const [image, setImage] = useState<{ id: string; preview: string; library?: boolean } | null>(null);
+  // The post's images, in order (2 or more make a carousel). With a video or for YouTube, one: the cover or thumbnail.
+  const [images, setImages] = useState<StripImage[]>([]);
+  const image = images[0] ?? null;
+  const setImage = (x: StripImage | null) => setImages(x ? [x] : []);
+  // A PDF for a LinkedIn document post, and its title.
+  const [doc, setDoc] = useState<{ id: string; name: string; bytes: number } | null>(null);
+  const [docTitle, setDocTitle] = useState("");
+  const [docUploading, setDocUploading] = useState(false);
+  const [mediaNote, setMediaNote] = useState("");
   // Media library: which picker is open, a note while a library image is prepared, "saved" notes.
   const [libPick, setLibPick] = useState<"image" | "video" | null>(null);
   const [libBusy, setLibBusy] = useState("");
@@ -154,13 +168,11 @@ export default function Compose() {
   const [tt, setTt] = useState<TikTokOptions>(TT_START);
   const [bsAlt, setBsAlt] = useState("");
   const [xAlt, setXAlt] = useState("");
-  // Threads: who can reply, topic, alt text, link preview (text posts), more images for a carousel.
+  // Threads: who can reply, topic, alt text, link preview (text posts).
   const [thReply, setThReply] = useState<ThreadsReplyControl>("everyone");
   const [thTopic, setThTopic] = useState("");
   const [thAlt, setThAlt] = useState("");
   const [thLink, setThLink] = useState("");
-  const [thMore, setThMore] = useState<{ id: string; preview: string }[]>([]);
-  const [thUploading, setThUploading] = useState(false);
   const [gb, setGb] = useState<GbpOptions>(GBP_START);
   const [tg, setTg] = useState<TelegramOptions>({});
   const [ma, setMa] = useState<MastodonOptions>({});
@@ -207,7 +219,6 @@ export default function Compose() {
     if (gone.length) setCreators((c) => Object.fromEntries(Object.entries(c).filter(([id]) => !gone.includes(id))));
   }, [ttIds, creators, w.id]);
 
-  useEffect(() => () => { if (image) URL.revokeObjectURL(image.preview); }, [image]);
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.preview); }, [video]);
 
   if (!user?.emailVerified) return <><div className="page-h"><h1>Compose</h1></div><NeedsVerifiedEmail what="write and publish posts" /></>;
@@ -258,7 +269,6 @@ export default function Compose() {
   const topic = thTopic.trim().replace(/^#+/, "");
   const badTopic = hasTh && (topic.length > THREADS_TOPIC_MAX || /[.&]/.test(topic));
   const badThLink = hasTh && !image && !video && !!thLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(thLink.trim());
-  const carousel = hasTh && !!image && !video ? thMore : [];
   const hasGb = picked.some((a) => a.network === "gbp");
   const hasTg = picked.some((a) => a.network === "telegram");
   const badTgVideo = hasTg && !!video && !telegramVideo(video.name);
@@ -320,6 +330,19 @@ export default function Compose() {
   // Own texts only count for networks still ticked.
   const ownTexts = Object.fromEntries(Object.entries(texts).filter(([n, t]) => pickedNets.includes(n as Network) && t?.trim())) as Partial<Record<Network, string>>;
   const textOn = (n: Network) => ownTexts[n] ?? text;
+  // Carousels: what each ticked network does with the images, and the networks that can't take this many.
+  const single = hasYT || !!video;
+  const isCarousel = !single && images.length > 1;
+  const overLimit = isCarousel ? pickedNets.filter((n) => IMAGE_LIMITS[n] && images.length > imageLimit(n)) : [];
+  const firstOnly = isCarousel ? pickedNets.filter((n) => !IMAGE_LIMITS[n]) : [];
+  const mostTaken = pickedNets.length ? Math.max(...pickedNets.map(imageLimit)) : MAX_IMAGES;
+  const docOthers = doc ? picked.filter((a) => a.network !== "linkedin") : [];
+  const carouselCost = prices?.rates?.carousel_post && (isCarousel || doc) ? (() => {
+    const cur = prices.currency as Currency;
+    const n = picked.filter((a) => (doc ? a.network === "linkedin" : IMAGE_LIMITS[a.network])).length;
+    const each = prices.rates.carousel_post ?? 0;
+    return n ? { each: money(each, cur, "rate"), total: money(Math.round((each * n) / 100), cur), n } : null;
+  })() : null;
   // Most characters an account takes: Mastodon by its server, a Telegram caption (with media) 1,024.
   const limitOf = (a: Pick<SocialAccount, "network" | "maxChars">) => a.network === "mastodon" ? a.maxChars ?? LIMIT.mastodon : a.network === "telegram" && (image || video) ? TELEGRAM_CAPTION_MAX : LIMIT[a.network];
   const tooLong = picked.find((a) => textLength(textOn(a.network), a.network) > limitOf(a));
@@ -346,6 +369,7 @@ export default function Compose() {
       setVideo({ id, name: f.name, bytes: f.size, preview: URL.createObjectURL(f), ...info });
       if (!title) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, YT_TITLE_MAX));
       setShort(info.width > 0 && info.height >= info.width && info.seconds > 0 && info.seconds <= 180);
+      if (images.length > 1) { setImages(images.slice(0, 1)); setMediaNote("A post with a video takes one image (its cover), so the other images were taken off. Make a separate post for them."); }
       const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
       if (others.length) {
         setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
@@ -360,7 +384,7 @@ export default function Compose() {
     setError(""); setLibNote("");
     if (it.kind === "image") {
       setLibBusy("Getting the image ready…");
-      try { setImage({ ...(await forPost(w.id, it, hasYT ? "thumbnail" : "post")), library: true }); setLibPick(null); }
+      try { addImages([{ ...(await forPost(w.id, it, single ? "thumbnail" : "post")), library: true }]); setLibPick(null); }
       catch (e) { setError((e as Error).message); }
       finally { setLibBusy(""); }
       return;
@@ -370,6 +394,7 @@ export default function Compose() {
     setLibPick(null);
     if (!title) setTitle(it.name.replace(/[_-]+/g, " ").slice(0, YT_TITLE_MAX));
     setShort(it.width > 0 && it.height >= it.width && it.seconds > 0 && it.seconds <= 180);
+    if (images.length > 1) { setImages(images.slice(0, 1)); setMediaNote("A post with a video takes one image (its cover), so the other images were taken off. Make a separate post for them."); }
     const others = active.filter((a) => chosen.includes(a.id) && !VIDEO_NETWORKS.includes(a.network));
     if (others.length) {
       setChosen(chosen.filter((id) => !others.some((a) => a.id === id)));
@@ -380,20 +405,47 @@ export default function Compose() {
     setLibNote("");
     try {
       const it = await saveToLibrary(w.id, id, { portfolioId: pf?.id ?? null });
-      if (what === "image") setImage((x) => (x ? { ...x, library: true } : x)); else setVideo((x) => (x ? { ...x, library: true } : x));
+      if (what === "image") setImages((list) => list.map((m) => (m.id === id ? { ...m, library: true } : m))); else setVideo((x) => (x ? { ...x, library: true } : x));
       setLibNote(`Saved "${it.name}" in the media library.`);
     } catch (e) { setError((e as Error).message); }
   };
 
-  const onFile = async (f?: File) => {
-    if (!f) return;
+  // Adds images after the ones there (a carousel), or replaces the one image with a video or for YouTube.
+  function addImages(list: StripImage[]) {
+    setMediaNote("");
+    if (single) { setImages(list.slice(0, 1)); return; }
+    setImages((cur) => {
+      const room = MAX_IMAGES - cur.length;
+      if (list.length > room) setMediaNote(`A post takes up to ${MAX_IMAGES} images, so ${list.length - room === 1 ? "one was" : `${list.length - room} were`} left out.`);
+      return [...cur, ...list.slice(0, Math.max(0, room))];
+    });
+  }
+
+  const onFiles = async (files: File[]) => {
+    if (!files.length) return;
     setError(""); setUploading(true);
     try {
-      const jpeg = hasYT || video ? await toThumbnailJpeg(f) : await toPostJpeg(f);
-      const id = await uploadImage(w.id, jpeg);
-      setImage({ id, preview: URL.createObjectURL(jpeg) });
+      const take = single ? files.slice(0, 1) : files.slice(0, Math.max(0, MAX_IMAGES - images.length));
+      if (take.length < files.length && !single) setMediaNote(`A post takes up to ${MAX_IMAGES} images, so ${files.length - take.length === 1 ? "one was" : `${files.length - take.length} were`} left out.`);
+      const added: StripImage[] = [];
+      for (const f of take) {
+        const jpeg = single ? await toThumbnailJpeg(f) : await toPostJpeg(f);
+        added.push({ id: await uploadImage(w.id, jpeg), preview: URL.createObjectURL(jpeg) });
+      }
+      if (single) setImages(added.slice(0, 1)); else setImages((cur) => [...cur, ...added].slice(0, MAX_IMAGES));
     } catch (e) { setError((e as Error).message); }
     finally { setUploading(false); }
+  };
+
+  const onPdf = async (f?: File) => {
+    if (!f) return;
+    setError(""); setDocUploading(true);
+    try {
+      const d = await uploadDocument(w.id, f);
+      setDoc(d);
+      setDocTitle(d.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").slice(0, DOC_TITLE_MAX));
+    } catch (e) { setError((e as Error).message); }
+    finally { setDocUploading(false); }
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -401,7 +453,8 @@ export default function Compose() {
     setError(""); setNeedMoney(false); setBusy(true);
     try {
       const body = {
-        text, ...(Object.keys(ownTexts).length ? { texts: ownTexts } : {}), mediaIds: image ? [image.id] : [], accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
+        text, ...(Object.keys(ownTexts).length ? { texts: ownTexts } : {}), mediaIds: doc ? [] : single ? images.slice(0, 1).map((m) => m.id) : images.map((m) => m.id), accountIds: picked.map((a) => a.id), scheduledAt: when === "later" ? new Date(at).toISOString() : "",
+        ...(doc ? { documentId: doc.id, linkedin: { documentTitle: docTitle.trim() } } : {}),
         ...(video ? { videoId: video.id, ...(hasYT ? { youtube: { title: title.trim(), privacy, madeForKids: kids, short } } : {}) } : {}),
         ...(hasPin ? {
           pinterest: {
@@ -416,7 +469,6 @@ export default function Compose() {
             ...(thReply !== "everyone" ? { replyControl: thReply } : {}), ...(topic ? { topicTag: topic } : {}),
             ...(thAlt.trim() && image && !video ? { altText: thAlt.trim() } : {}),
             ...(thLink.trim() && !image && !video ? { linkAttachment: thLink.trim() } : {}),
-            ...(carousel.length ? { carouselIds: carousel.map((c) => c.id) } : {}),
           },
         } : {}),
         ...(hasGb ? { gbp: gbpBody(gb) } : {}),
@@ -467,7 +519,7 @@ export default function Compose() {
                 : <span className={t.status === "scheduled" ? "muted" : "error"}>{t.status === "scheduled" ? (t.error ? `Retrying soon. ${t.error}` : t.network === "tiktok" && !done.video ? "TikTok is processing it…" : "Uploading…") : t.error}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setDoc(null); setDocTitle(""); setMediaNote(""); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -665,29 +717,77 @@ export default function Compose() {
           })}
 
           <div className="stack" style={{ gap: 8 }}>
-            <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : "Image"}</span>
-            {image ? (
+            <span className="label">{hasYT ? "Thumbnail (optional)" : video ? "Cover image (optional)" : isCarousel ? `Images · ${images.length} of ${MAX_IMAGES}` : "Images"}</span>
+            {doc ? (
+              <small className="muted">This post has a PDF for LinkedIn. Remove the PDF to add images instead.</small>
+            ) : single || images.length <= 1 ? (image ? (
               <div className="row"><img src={image.preview} alt="Chosen image" style={{ width: 96, height: 96, objectFit: "cover", border: "2px solid var(--rule)" }} /><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove image</button>
                 {image.library ? <span className="badge teal">In your library</span> : <button type="button" className="btn sm" onClick={() => keepInLibrary(image.id, "image")}>Save to library</button>}
               </div>
-            ) : (
+            ) : null) : (
+              <MediaStrip items={images} onChange={setImages} onKeep={(id) => keepInLibrary(id, "image")} over={pickedNets.length && mostTaken < images.length ? mostTaken : 0} />
+            )}
+            {!doc && (single ? !image : images.length < MAX_IMAGES) && (
               <div className="row" style={{ gap: 8 }}>
                 <label className="btn" style={{ alignSelf: "flex-start" }}>
-                  {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : "Add an image"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
+                  {uploading ? "Uploading…" : hasYT ? "Add a thumbnail" : video ? "Add a cover image" : images.length ? "Add more images" : "Add images"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple={!single} hidden disabled={uploading} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; onFiles(f); }} />
                 </label>
                 <button type="button" className="btn" onClick={() => setLibPick("image")} disabled={uploading}>From library</button>
               </div>
             )}
+            {mediaNote && <p className="notice" role="status" style={{ margin: 0 }}>{mediaNote}</p>}
             {libNote && <p className="notice ok" role="status" style={{ margin: 0 }}>{libNote}</p>}
-            {!image && !uploading && <AiImageButton workspaceId={w.id} postText={text} onUse={setImage} />}
-            <small className="muted">{hasYT
+            {!image && !uploading && !doc && <AiImageButton workspaceId={w.id} postText={text} onUse={(img) => addImages([img])} />}
+            {isCarousel && pickedNets.length > 0 && (
+              <div className="net-fit" aria-label="What each network shows">
+                {pickedNets.map((n) => {
+                  const lim = imageLimit(n), over = !!IMAGE_LIMITS[n] && images.length > lim;
+                  return <span key={n} className={over ? "over" : undefined}>{NETWORK_LABEL[n]}: {IMAGE_LIMITS[n] ? `${CAROUSEL_WORD[n]} of ${Math.min(images.length, lim)}${over ? ` (takes ${lim})` : ""}` : "first image"}</span>;
+                })}
+              </div>
+            )}
+            {overLimit.map((n) => <p key={n} className="notice" style={{ margin: 0 }}>{NETWORK_LABEL[n]} takes up to {imageLimit(n)} images in one post. Remove {images.length - imageLimit(n)}, or untick {NETWORK_LABEL[n]} and post to it separately.</p>)}
+            {firstOnly.length > 0 && <small className="muted">{firstOnly.map((n) => NETWORK_LABEL[n]).join(" and ")} {firstOnly.length === 1 ? "shows" : "show"} one image, so {firstOnly.length === 1 ? "it gets" : "they get"} the first one (marked Cover).</small>}
+            {!doc && <small className="muted">{hasYT
               ? `JPEG or PNG. We fit it to 16:9 (1280×720). Custom thumbnails need a verified YouTube channel; otherwise YouTube picks a frame.${hasPin ? " Pinterest uses it as the cover." : ""}`
               : video && !hasPin ? `${[hasTT && "TikTok", hasBS && "Bluesky"].filter(Boolean).join(" and ") || "The network"} picks the cover from the video, so an image isn't needed.`
               : video ? `JPEG or PNG. Pinterest shows it before the video plays; without one, Pinterest picks a frame.${hasTT ? " TikTok picks its cover from the video." : ""}`
-              : hasPin && picked.length === pins.length ? "JPEG or PNG. Tall images (2:3) do best on Pinterest; we keep them between 4:5 and 1.91:1 so they suit other networks too."
-              : "JPEG or PNG. We fit it to Instagram's shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too."}</small>
+              : hasPin && picked.length === pins.length ? "JPEG or PNG. Tall images (2:3) do best on Pinterest; we keep them between 4:5 and 1.91:1 so they suit other networks too. 2 to 5 images make a carousel Pin."
+              : `JPEG or PNG, up to ${MAX_IMAGES}. Add 2 or more for a carousel; drag them or use the arrows to change the order. We fit each to Instagram's shape (between 4:5 and 1.91:1), which suits Facebook and LinkedIn too.${isCarousel && picked.some((a) => a.network === "instagram") ? " Instagram crops every image in a carousel to the first one's shape." : ""}`}</small>}
           </div>
+
+          {picked.some((a) => a.network === "linkedin") && !video && (!images.length || doc) && (
+            <div className="stack" style={{ gap: 8 }}>
+              <span className="label">LinkedIn document (PDF, optional)</span>
+              {doc ? (
+                <>
+                  <div className="doc-file">
+                    <span className="doc-icon" aria-hidden="true">PDF</span>
+                    <span className="stack" style={{ gap: 0, minWidth: 0, flex: "1 1 180px" }}><b style={{ overflowWrap: "anywhere" }}>{doc.name}</b><span className="muted" style={{ fontSize: 13 }}>{doc.bytes >= 1024 ** 2 ? `${(doc.bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(doc.bytes / 1024))} KB`}</span></span>
+                    <button type="button" className="btn sm" onClick={() => { setDoc(null); setDocTitle(""); }}>Remove PDF</button>
+                  </div>
+                  <label className="field" style={{ margin: 0 }}>Document title
+                    <input className="input" value={docTitle} maxLength={DOC_TITLE_MAX} onChange={(e) => setDocTitle(e.target.value)} placeholder="Shown on the document in the feed" />
+                    <small>{docTitle.length} of {DOC_TITLE_MAX} characters</small>
+                  </label>
+                  {docOthers.length > 0 && <p className="notice" style={{ margin: 0 }}>PDF documents go to LinkedIn only. Untick {docOthers.map((a) => a.name).join(", ")}, or remove the PDF.</p>}
+                </>
+              ) : (
+                <label className="btn" style={{ alignSelf: "flex-start" }}>
+                  {docUploading ? "Uploading…" : "Add a PDF"}
+                  <input type="file" accept="application/pdf,.pdf" hidden disabled={docUploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onPdf(f); }} />
+                </label>
+              )}
+              <small className="muted">People swipe through the pages in the LinkedIn feed, which is great for guides and slide decks. PDF up to 30 MB and 300 pages. It goes to LinkedIn only, instead of images.</small>
+            </div>
+          )}
+
+          {carouselCost && (
+            <p className="notice" style={{ margin: 0 }} role="status">
+              {doc ? "A LinkedIn document post" : "A carousel"} costs {carouselCost.each} more on each account that shows it{carouselCost.n > 1 ? `, ${carouselCost.total} for ${carouselCost.n} accounts` : ""}, on top of the post price. Charged only once it&apos;s published.
+            </p>
+          )}
 
           {hasX && image && !video && (
             <label className="field">Alt text for X (optional)
@@ -701,38 +801,6 @@ export default function Compose() {
           {hasTh && (
             <div className="stack" style={{ gap: 12 }}>
               <span className="label">Threads</span>
-              {image && !video && (
-                <div className="stack" style={{ gap: 8 }}>
-                  <span className="muted" style={{ fontSize: 13 }}>Carousel: add up to {THREADS_CAROUSEL_MAX - 1} more images. They go to Threads only; other networks get the first image.</span>
-                  {thMore.length > 0 && (
-                    <div className="row" style={{ gap: 8 }}>
-                      {thMore.map((m, i) => (
-                        <span key={m.id} className="stack" style={{ gap: 4, alignItems: "center" }}>
-                          <img src={m.preview} alt={`Carousel image ${i + 2}`} style={{ width: 64, height: 64, objectFit: "cover", border: "2px solid var(--rule)" }} />
-                          <button type="button" className="btn sm" onClick={() => setThMore(thMore.filter((x) => x.id !== m.id))}>Remove</button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {thMore.length < THREADS_CAROUSEL_MAX - 1 && (
-                    <label className="btn sm" style={{ alignSelf: "flex-start" }}>
-                      {thUploading ? "Uploading…" : thMore.length ? "Add another image" : "Make it a carousel"}
-                      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={thUploading} onChange={async (e) => {
-                        const files = [...(e.target.files ?? [])].slice(0, THREADS_CAROUSEL_MAX - 1 - thMore.length);
-                        e.target.value = "";
-                        if (!files.length) return;
-                        setError(""); setThUploading(true);
-                        try {
-                          const added: { id: string; preview: string }[] = [];
-                          for (const f of files) { const jpeg = await toPostJpeg(f); added.push({ id: await uploadImage(w.id, jpeg), preview: URL.createObjectURL(jpeg) }); }
-                          setThMore((x) => [...x, ...added]);
-                        } catch (err) { setError((err as Error).message); }
-                        finally { setThUploading(false); }
-                      }} />
-                    </label>
-                  )}
-                </div>
-              )}
               <label className="field" style={{ margin: 0 }}>Who can reply
                 <select className="input" value={thReply} onChange={(e) => setThReply(e.target.value as ThreadsReplyControl)}>
                   {(Object.keys(THREADS_REPLY_LABEL) as ThreadsReplyControl[]).map((k) => <option key={k} value={k}>{THREADS_REPLY_LABEL[k]}</option>)}
@@ -816,7 +884,7 @@ export default function Compose() {
           <ApprovalNotice need={need} role={w.role} approveNow={approveNow} onApproveNow={setApproveNow} />
           {hasTT && <small className="muted">{tiktokDeclaration(tt)}</small>}
           <div className="row">
-            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || thUploading || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video)}>
+            <button className="btn primary lg" title={ttProblem || undefined} disabled={busy || uploading || uploadingVideo || !picked.length || needsImage || needsVideo || needsTitle || needsPinMedia || needsBoard || badPinVideo || badLink || needsTTMedia || badTTVideo || badBSVideo || bigBSVideo || longBSVideo || badXVideo || bigXVideo || badThVideo || bigThVideo || longThVideo || badTopic || badThLink || !!gbProblem || badTgVideo || bigTgVideo || badMaVideo || !!bigMaVideo || badTuVideo || bigTuVideo || tooManyTags || needsScMedia || badScVideo || bigScVideo || lenScVideo || badScLink || !!scProblem || docUploading || overLimit.length > 0 || docOthers.length > 0 || xNoWallet || !!ttProblem || !!tooLong || (!text.trim() && !image && !video && !doc)}>
               {busy ? (waits ? "Sending for approval…" : when === "now" ? "Publishing…" : "Scheduling…") : !picked.length ? "Choose accounts first" : waits ? `Send for approval (${picked.length} account${picked.length === 1 ? "" : "s"})` : when === "now" ? `Publish to ${picked.length} account${picked.length === 1 ? "" : "s"}` : `Schedule for ${picked.length} account${picked.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -827,8 +895,9 @@ export default function Compose() {
           <div className="preview">
             <div className="ph">{first && <Avatar src={first.pictureUrl} name={first.name} size={28} />}{first ? (first.network === "instagram" && first.username ? first.username : first.name) : "Your account"}</div>
             {video ? <video className="media" src={video.preview} poster={image?.preview} controls muted playsInline style={{ background: "#000", display: "block", width: "100%", maxWidth: "100%", maxHeight: 460, objectFit: "contain" }} />
+              : doc ? <DocumentPreview title={docTitle} name={doc.name} bytes={doc.bytes} />
+              : isCarousel && (!first || imageLimit(first.network) > 1) ? <CarouselPreview images={images.slice(0, first ? imageLimit(first.network) : MAX_IMAGES).map((m) => m.preview)} />
               : image && <img className="media" src={image.preview} alt="" />}
-            {carousel.length > 0 && <p className="muted" style={{ fontSize: 13 }}>+ {carousel.length} more image{carousel.length === 1 ? "" : "s"} in the Threads carousel</p>}
             {video && hasYT && <p><b>{title || "Video title"}{short && !/#shorts/i.test(title) ? " #Shorts" : ""}</b></p>}
             {hasPin && (!hasYT || !video) && pinTitle && <p><b>{pinTitle}</b></p>}
             {hasTT && !video && tt.title && <p><b>{tt.title}</b></p>}

@@ -1,7 +1,7 @@
 "use client";
 // Small pieces the Calendar's post chips, hover card and detail panel share.
 import { PlatformLogo } from "@/components/PlatformLogo";
-import type { Network, Post } from "@/lib/social";
+import { imageCount, type Network, type Post } from "@/lib/social";
 
 /** One logo per network the post goes to (in the order they appear). */
 export function NetLogos({ post, size = 16, max = 5 }: { post: Post; size?: number; max?: number }) {
@@ -14,12 +14,25 @@ export function NetLogos({ post, size = 16, max = 5 }: { post: Post; size?: numb
   );
 }
 
-/** The post's picture, a ▶ tile for a video, or nothing. */
+/** "Carousel · 5", "PDF" or nothing: what a post carries beyond one image or a video. */
+export function MediaBadge({ post }: { post: Post }) {
+  const n = imageCount(post);
+  if (post.document) return <span className="media-badge" title={`LinkedIn document: ${post.document.name}`}>PDF</span>;
+  if (n > 1 && !post.video) return <span className="media-badge" title={`${n} images`}>Carousel · {n}</span>;
+  return null;
+}
+
+/** The post's picture (with how many images a carousel has), a ▶ tile for a video, a PDF tile, or nothing. */
 export function Thumb({ post, size }: { post: Post; size: number }) {
+  const n = imageCount(post);
+  if (post.mediaUrls[0] && n > 1 && !post.video) {
+    return <span className="thumb-wrap" title={`Carousel of ${n} images`}><img className="cal-thumb" src={post.mediaUrls[0]} alt="" width={size} height={size} style={{ width: size, height: size }} />{size >= 32 && <span className="stack-n">{n}</span>}</span>;
+  }
   if (post.mediaUrls[0]) return <img className="cal-thumb" src={post.mediaUrls[0]} alt="" width={size} height={size} style={{ width: size, height: size }} />;
+  if (post.document) return <span className="cal-thumb vid" aria-hidden="true" style={{ width: size, height: size, fontSize: size >= 32 ? 11 : 8 }}>PDF</span>;
   if (post.video) return <span className="cal-thumb vid" aria-hidden="true" style={{ width: size, height: size }}>▶</span>;
   return null;
 }
 
 /** What to call a post in one line: its text, a title, or what's attached. */
-export const postTitle = (p: Post) => p.text || p.youtube?.title || p.pinterest?.title || (p.video ? "Video" : p.mediaUrls.length ? "Image" : "Post");
+export const postTitle = (p: Post) => p.text || p.youtube?.title || p.pinterest?.title || (p.video ? "Video" : p.document ? p.document.title || "Document" : imageCount(p) > 1 ? "Carousel" : p.mediaUrls.length ? "Image" : "Post");

@@ -55,7 +55,7 @@ export type Prices = {
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
   /** Video prices by size: the rates (video_m, video_l, video_gb) and the sizes they apply to. */
-  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number };
+  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number; carousel_post?: number };
   videoBands: import("./video").VideoBands;
   /** Free posts each connected social account gets once, ever (reconnecting doesn't reset them). */
   welcomePosts: number;
@@ -220,7 +220,30 @@ export type Post = {
   approval?: Approval | null;
   /** A repost from the evergreen queue (lib/evergreen.ts). */
   evergreen?: { itemId: string; version: number } | null;
+  /** A PDF document for LinkedIn (people swipe through its pages). */
+  document?: { id: string; name: string; bytes: number; title: string } | null;
 };
+
+// Carousels: up to 20 images in one post. How many each network shows in one post; networks not
+// listed take one image (they get the first). Same numbers as the API (services/social.js).
+export const MAX_IMAGES = 20;
+export const IMAGE_LIMITS: Partial<Record<Network, number>> = { instagram: 10, facebook: 10, linkedin: 20, threads: 20, x: 4, bluesky: 4, mastodon: 4, pinterest: 5, telegram: 10, tumblr: 10, tiktok: 20 };
+export const imageLimit = (n: Network) => IMAGE_LIMITS[n] ?? 1;
+/** How a network shows several images, for Compose's notes. */
+export const CAROUSEL_WORD: Partial<Record<Network, string>> = { instagram: "carousel", facebook: "multi-photo post", linkedin: "multi-image post", threads: "carousel", x: "image grid", bluesky: "image grid", mastodon: "gallery", pinterest: "carousel Pin", telegram: "album", tumblr: "photo set", tiktok: "photo carousel" };
+/** Images in a post (a carousel when 2 or more), counting a Threads carousel saved the older way. */
+export const imageCount = (p: Pick<Post, "mediaIds" | "threads">) => new Set([...(p.mediaIds ?? []), ...(p.threads?.carouselIds ?? [])]).size;
+
+/** LinkedIn PDF documents: up to 30 MB here (LinkedIn takes 300 pages). */
+export const DOCUMENT_MAX = 30 * 1024 * 1024;
+export const DOC_TITLE_MAX = 400;
+export async function uploadDocument(workspaceId: string, file: File): Promise<{ id: string; name: string; bytes: number }> {
+  if (file.size > DOCUMENT_MAX) throw new ApiError("PDFs can be up to 30 MB here. Make the file smaller (for example, export it at a lower image quality).", 400, "too_big");
+  const res = await fetch(`${API_BASE}/social/${workspaceId}/documents?name=${encodeURIComponent(file.name)}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/pdf" }, body: file });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.error ?? `Upload failed (${res.status})`, res.status, data.code ?? "");
+  return data.media;
+}
 
 export const NETWORK_LABEL: Record<Network, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", youtube: "YouTube", pinterest: "Pinterest", tiktok: "TikTok", bluesky: "Bluesky", x: "X", threads: "Threads", gbp: "Google Business Profile", telegram: "Telegram", mastodon: "Mastodon", tumblr: "Tumblr", snapchat: "Snapchat" };
 /** Most characters each network accepts in one post (YouTube: the video description; Pinterest: the Pin description). */
