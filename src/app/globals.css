@@ -874,3 +874,25 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
   .upnext li .badge { grid-column: 1 / -1; }
   .glance-tile .value { font-size: 28px; }
 }
+
+/* Smart reposting (Evergreen page) */
+.sm-card { scroll-margin-top: 80px; }
+.sm-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; }
+.sm-settings { border: 2px solid var(--rule); background: var(--paper); box-shadow: var(--shadow-sm); padding: 16px; }
+.sm-list { list-style: none; margin: 0; padding: 0; }
+.sm-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.sm-row:last-child { border-bottom: 0; }
+.sm-row .thumb { width: 64px; height: 64px; object-fit: cover; border: 2px solid var(--rule); }
+.sm-score { display: inline-flex; align-items: baseline; gap: 4px; background: var(--teal); color: #fff; font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 15px; padding: 2px 8px; border: 2px solid var(--rule); box-shadow: 2px 2px 0 var(--rule); }
+.sm-score small { font-family: var(--body, inherit); font-stretch: normal; font-weight: 600; font-size: 11.5px; }
+:root[data-theme="dark"] .sm-score { color: #0B1120; }
+.sm-nums { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); }
+.sm-nums > span { display: inline-flex; align-items: center; gap: 5px; }
+.sm-ai { display: inline-flex; gap: 8px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.sm-ai input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--blue); flex: none; }
+.sm-left { border: 2px dashed var(--line); padding: 10px 14px; }
+.sm-left summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.sm-accs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sm-acc { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); padding: 5px 10px; font-weight: 600; font-size: 13.5px; cursor: pointer; opacity: .55; }
+.sm-acc[aria-pressed="true"] { opacity: 1; background: var(--blue-soft); box-shadow: 2px 2px 0 var(--rule); }
+@media (max-width: 640px) { .sm-row { grid-template-columns: 48px minmax(0, 1fr); } .sm-row .thumb { width: 48px; height: 48px; } .sm-row .ev-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; } }
