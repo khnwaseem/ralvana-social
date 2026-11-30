@@ -83,7 +83,7 @@ function Calendar() {
   const { from, to, days } = useMemo(() => rangeFor(view, anchor), [view, anchor]);
   const { selected, portfolios } = usePortfolios();
   const { posts, error, reload } = usePosts(w.id, { from: from.toISOString(), to: to.toISOString(), portfolioId: selected?.id });
-  const { accounts } = useAccounts(w.id);
+  const { accounts, available } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
   const { data: bestData } = useBestTimes(w.id, selected?.id);
   const best = useMemo(() => combine(bestData), [bestData]);
@@ -293,7 +293,7 @@ function Calendar() {
 
       {peek && !open && !newAt && !dragId && <PostPreview post={peek.post} anchor={peek.rect} prices={prices} />}
       {open && (
-        <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
+        <PostPanel post={open} accounts={accounts ?? []} firstCommentOn={available?.firstComment} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
       )}
       {newAt && (

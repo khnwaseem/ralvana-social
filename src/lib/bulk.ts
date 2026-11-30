@@ -1,12 +1,13 @@
 // Bulk upload from a CSV file (Compose → Bulk upload). The file is read here, in the browser; the
 // API checks each row and prices the batch (ralvana-backend services/bulk.js).
 //
-// Columns (header row first, any order, any case): date, time, accounts, text, image.
+// Columns (header row first, any order, any case): date, time, accounts, text, image, first_comment.
 //   date      YYYY-MM-DD (also DD/MM/YYYY), in the person's own time zone
 //   time      24-hour HH:MM (also 9:30 AM)
 //   accounts  one or more, separated by ";": facebook:@handle, linkedin:Name, or just the name
 //   text      the post
 //   image     optional: the name of an image file chosen alongside the CSV
+//   first_comment  optional: posted as the first comment (a reply on Threads, Bluesky, Mastodon, X)
 import { api } from "./api";
 import type { Network, Post, SocialAccount } from "./social";
 
@@ -18,9 +19,9 @@ export const NOT_IN_BULK: Partial<Record<Network, string>> = {
   tiktok: "asks who can see each post",
 };
 
-export type BulkRow = { line: number; date: string; time: string; accounts: string; text: string; image: string; imageId?: string };
+export type BulkRow = { line: number; date: string; time: string; accounts: string; text: string; image: string; firstComment?: string; imageId?: string };
 export type CheckedRow = {
-  line: number; ok: boolean; errors: string[]; at: string | null; text: string; image: string;
+  line: number; ok: boolean; errors: string[]; at: string | null; text: string; image: string; firstComment?: string;
   accounts: { id: string; name: string; network: Network }[]; costMinor?: number | null; free?: number; approval?: boolean;
 };
 export type BulkTotals = {
@@ -32,6 +33,7 @@ export type BulkResult = { bulkId: string; posts: { line: number; post: Post }[]
 
 const HEADERS: Record<string, keyof Omit<BulkRow, "line" | "imageId">> = {
   date: "date", day: "date", time: "time", accounts: "accounts", account: "accounts", channels: "accounts", text: "text", caption: "text", post: "text", image: "image", photo: "image", "image file": "image",
+  first_comment: "firstComment", "first comment": "firstComment", firstcomment: "firstComment", comment: "firstComment",
 };
 
 /** Splits CSV text into records (quoted fields, "" escapes, CRLF, a BOM). Each record has the line it starts on. */
@@ -91,10 +93,10 @@ export function templateCsv(accounts: SocialAccount[]): string {
   const two = ok.length > 1 ? `${accountRef(ok[0])}; ${accountRef(ok[1])}` : one;
   const day = (n: number) => ymd(new Date(Date.now() + n * 864e5));
   const rows = [
-    ["date", "time", "accounts", "text", "image"],
-    [day(1), "09:30", one, "Good morning! Our new menu is out today.", ""],
-    [day(2), "18:00", two, "Three tips for a better week:\n1. Plan on Sunday\n2. Batch your posts\n3. Rest", ""],
-    [day(3), "12:15", one, "Lunch special: 20% off until 3 PM. Show this post at the counter.", ""],
+    ["date", "time", "accounts", "text", "image", "first_comment"],
+    [day(1), "09:30", one, "Good morning! Our new menu is out today.", "", ""],
+    [day(2), "18:00", two, "Three tips for a better week:\n1. Plan on Sunday\n2. Batch your posts\n3. Rest", "", ""],
+    [day(3), "12:15", one, "Lunch special: 20% off until 3 PM. Show this post at the counter.", "", "#lunch #specials"],
   ];
   return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
