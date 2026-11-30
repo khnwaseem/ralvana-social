@@ -66,6 +66,7 @@ const NAV: Entry[] = [
   { label: "Account", icon: I.account, items: [
     { href: "/dashboard/billing", label: "Usage & billing" },
     { href: "/dashboard/settings", label: "Settings" },
+    { href: "/dashboard/referrals", label: "Refer & earn" },
   ] },
   { href: "/dashboard/guide", label: "Video guide", icon: I.help },
 ];
@@ -184,6 +185,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     href === "/dashboard/ai" ? aiHelper
     : href === "/dashboard/reviews" ? reviews || path === href
     : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
+    : href === "/dashboard/referrals" ? ["owner", "admin"].includes(role)
     : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal"
     : true;
   const signOut = async () => { await api("/auth/logout", { body: {} }).catch(() => {}); await refresh(); router.replace("/"); };
