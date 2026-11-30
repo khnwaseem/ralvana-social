@@ -6,6 +6,8 @@
 // the current time. The view and day are in the address (?view=week&date=2026-12-01).
 // "Best times" tints the hours that suit the accounts (in the portfolio) best, from their past posts
 // and typical times per network (see lib/bestTimes); it can be switched off and stays as left.
+// "Special days" shows holidays, festivals and awareness days for the countries the workspace picked
+// (see lib/specialDays), each with post ideas; it can be switched off too.
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +25,9 @@ import { PostPreview } from "@/components/calendar/PostPreview";
 import { PostPanel } from "@/components/calendar/PostPanel";
 import { QuickCompose } from "@/components/calendar/QuickCompose";
 import { NetLogos, Thumb, postTitle } from "@/components/calendar/PostBits";
+import { SpecialDayPanel } from "@/components/calendar/SpecialDayPanel";
+import { DayFilters } from "@/components/calendar/DayFilters";
+import { CATEGORY_ICON, CATEGORY_SHORT, useShowDays, useSpecialDays, type SpecialDay } from "@/lib/specialDays";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Height of one hour in Week and Day, in pixels. */
@@ -89,6 +94,29 @@ function Calendar() {
   const best = useMemo(() => combine(bestData), [bestData]);
   const [showBest, setShowBest] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(BEST_KEY) === "0") setShowBest(false); } catch { /* ignore */ } }, []);
+  // Special days: holidays, festivals and awareness days in this view.
+  const [showDays, toggleDays] = useShowDays();
+  const { data: dayData, error: dayError, reload: reloadDays } = useSpecialDays(w.id, dayKey(days[0]), dayKey(days[days.length - 1]), showDays);
+  const specials = useMemo(() => {
+    const m = new Map<string, SpecialDay[]>();
+    if (showDays) for (const d of dayData?.days ?? []) m.set(d.date, [...(m.get(d.date) ?? []), d]);
+    return m;
+  }, [dayData, showDays]);
+  const [openDay, setOpenDay] = useState<SpecialDay | null>(null);
+  const [dayFilters, setDayFilters] = useState(false);
+  /** When a post for a special day would go out: its best hour, the next slot today, or null when it's past. */
+  const atForDay = (key: string) => {
+    const d = fromDayKey(key)!;
+    if (d < startOfDay(new Date())) return null;
+    if (sameDay(d, new Date())) return nextSlot();
+    return atMinutes(d, bestHour(d) * 60);
+  };
+  const dayChip = (sd: SpecialDay) => (
+    <button key={sd.id} type="button" className={`sd-chip sd-${sd.category}`} title={`${sd.name} · ${CATEGORY_SHORT[sd.category]}`}
+      onClick={(e) => { e.stopPropagation(); hidePeek(); setOpenDay(sd); }} aria-label={`${sd.name}, ${CATEGORY_SHORT[sd.category]}: post ideas`}>
+      <span aria-hidden="true">{CATEGORY_ICON[sd.category]}</span> <span className="x">{sd.name}</span>
+    </button>
+  );
   const toggleBest = () => setShowBest((v) => { try { localStorage.setItem(BEST_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
   /** The best hour of a day, else 10 AM. */
   const bestHour = (d: Date) => {
@@ -179,7 +207,7 @@ function Calendar() {
   // Keyboard: ← → move through time, T today, M W D change the view, N new post.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (open || newAt || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (open || newAt || openDay || dayFilters || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
@@ -231,6 +259,16 @@ function Calendar() {
             <span aria-hidden="true">★</span> Best times
           </button>
         )}
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn sm" aria-pressed={showDays} onClick={toggleDays} title="Holidays, festivals and special days, with post ideas">
+            <span aria-hidden="true">✨</span> Special days
+          </button>
+          {showDays && dayData && (
+            <button type="button" className="btn sm" onClick={() => setDayFilters(true)} aria-label="Choose countries and kinds of day">
+              {dayData.prefs.countries.length ? dayData.prefs.countries.join(" · ") : "Worldwide"} ▾
+            </button>
+          )}
+        </div>
         <div className="cal-legend" aria-label="This view">
           <span><i className="s-scheduled" /> {counts.scheduled} scheduled</span>
           <span><i className="s-published" /> {counts.published} published</span>
@@ -241,6 +279,7 @@ function Calendar() {
 
       <PortfolioNote what="the calendar" />
       {error && <p className="error">{error}</p>}
+      {showDays && dayError && <p className="error">{dayError}</p>}
       {msg && (
         <p className={`notice${msg.error ? "" : " ok"} cal-msg`} role={msg.error ? "alert" : "status"}>
           <span>{msg.text}</span>
@@ -257,7 +296,7 @@ function Calendar() {
             const dayPosts = byDay.get(k) ?? [];
             const isPast = d < startOfDay(now);
             const isToday = sameDay(d, now);
-            const cls = [d.getMonth() !== anchor.getMonth() ? "out" : "", isToday ? "today" : "", isPast ? "past" : "", editor && !isPast ? "can-add" : "", dropAt?.day === k ? "drop" : ""].join(" ");
+            const cls = [specials.has(k) ? "has-sd" : "", d.getMonth() !== anchor.getMonth() ? "out" : "", isToday ? "today" : "", isPast ? "past" : "", editor && !isPast ? "can-add" : "", dropAt?.day === k ? "drop" : ""].join(" ");
             // A new post on this day: the next free slot today, else the day's best hour (10 AM without data).
             const newTime = () => (isToday ? nextSlot() : atMinutes(d, bestHour(d) * 60));
             return (
@@ -274,6 +313,8 @@ function Calendar() {
                   <button type="button" className="d" onClick={(e) => { e.stopPropagation(); go("day", d); }} aria-label={`Open ${fmtDayLong(d)}`}>{d.getDate()}</button>
                   {editor && !isPast && !narrow && <button type="button" className="add" onClick={(e) => { e.stopPropagation(); startNew(newTime()); }} aria-label={`New post on ${fmtDayLong(d)}`}>+</button>}
                 </span>
+                {(specials.get(k) ?? []).slice(0, 2).map(dayChip)}
+                {(specials.get(k)?.length ?? 0) > 2 && <button type="button" className="more sd-more" onClick={(e) => { e.stopPropagation(); go("day", d); }}>+{specials.get(k)!.length - 2} special days</button>}
                 {dayPosts.slice(0, 3).map((p) => chipFor(p))}
                 {dayPosts.length > 3 && <button type="button" className="more" onClick={(e) => { e.stopPropagation(); go("day", d); }}>+{dayPosts.length - 3} more</button>}
               </div>
@@ -283,7 +324,34 @@ function Calendar() {
       ) : (
         <TimeGrid days={days} byDay={byDay} now={now} editor={editor} narrow={narrow} dragId={dragId} dropAt={dropAt} setDropAt={setDropAt}
           onNew={startNew} onOpen={openPost} onMove={moveTo} dragProps={dragProps} showPeek={showPeek} hidePeek={hidePeek} peekId={peek?.post.id}
-          onDay={(d) => go("day", d)} single={view === "day"} best={showBest ? best?.grid ?? null : null} />
+          onDay={(d) => go("day", d)} single={view === "day"} best={showBest ? best?.grid ?? null : null} specials={specials} dayChip={dayChip} />
+      )}
+
+      {showDays && dayData && (
+        <section className="sd-list" aria-labelledby="sd-list-h">
+          <div className="row between" style={{ gap: 8 }}>
+            <h2 id="sd-list-h" className="label">Special days in this {view === "month" ? "month" : view === "week" ? "week" : "day"}</h2>
+            <button type="button" className="btn sm" onClick={() => setDayFilters(true)}>Countries and kinds</button>
+          </div>
+          {(() => {
+            const inView = dayData.days.filter((sd) => view !== "month" || fromDayKey(sd.date)!.getMonth() === anchor.getMonth());
+            return inView.length ? (
+              <ul>
+                {inView.map((sd) => (
+                  <li key={`${sd.id}${sd.date}`}>
+                    <button type="button" className={`sd-row sd-${sd.category}`} onClick={() => setOpenDay(sd)}>
+                      <span className="mono sd-date">{fromDayKey(sd.date)!.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span aria-hidden="true">{CATEGORY_ICON[sd.category]}</span>
+                      <b>{sd.name}</b>
+                      <span className="muted sd-blurb">{sd.blurb}</span>
+                      <span className="sd-go">{sd.ideas.length} ideas →</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted" style={{ margin: 0 }}>Nothing for your countries here. <button type="button" className="link" onClick={() => setDayFilters(true)}>Add countries</button></p>;
+          })()}
+        </section>
       )}
 
       <p className="muted cal-hint">
@@ -295,6 +363,13 @@ function Calendar() {
       {open && (
         <PostPanel post={open} workspaceId={w.id} canEdit={editor} role={w.role} prices={prices} onClose={() => setOpenId(null)}
           onChanged={(p, text, u) => { if (!p) setOpenId(null); setMsg({ text, undo: u }); reload(); }} />
+      )}
+      {openDay && (
+        <SpecialDayPanel day={openDay} workspaceId={w.id} canEdit={editor} countries={dayData?.countries ?? {}} at={atForDay(openDay.date)} portfolioId={selected?.id} onClose={() => setOpenDay(null)} />
+      )}
+      {dayFilters && dayData && (
+        <DayFilters workspaceId={w.id} canEdit={editor} prefs={dayData.prefs} countries={dayData.countries} categories={dayData.categories}
+          onClose={() => setDayFilters(false)} onSaved={(text) => { setDayFilters(false); reloadDays(); setMsg({ text }); }} />
       )}
       {newAt && (
         <QuickCompose at={newAt} workspaceId={w.id} accounts={accounts} prices={prices} portfolios={portfolios ?? undefined} portfolio={selected}
@@ -312,10 +387,12 @@ type GridProps = {
   dragProps: (p: Post) => Record<string, unknown>; showPeek: (p: Post, el: HTMLElement, delay?: number) => void; hidePeek: () => void; peekId?: string;
   /** Best-time scores (168, day 0 = Sunday), or null when hidden. */
   best: number[] | null;
+  /** Special days by day key, and how to show one. */
+  specials: Map<string, SpecialDay[]>; dayChip: (sd: SpecialDay) => React.ReactNode;
 };
 
 /** Week and Day: an hour-by-hour timeline per day, with the current time marked. */
-function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId, best }: GridProps) {
+function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, setDropAt, onNew, onOpen, onMove, onDay, dragProps, showPeek, hidePeek, peekId, best, specials, dayChip }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ day: string; mins: number } | null>(null);
   // Open at the current time when today is shown, else at 7 AM.
@@ -348,6 +425,7 @@ function TimeGrid({ days, byDay, now, editor, narrow, single, dragId, dropAt, se
                   <span className="num">{d.getDate()}</span>
                 </button>
                 <span className="muted" style={{ fontSize: 12 }}>{n ? `${n} post${n === 1 ? "" : "s"}` : ""}</span>
+                {specials.has(k) && <div className="tg-sd">{specials.get(k)!.slice(0, single ? 6 : 2).map(dayChip)}{!single && specials.get(k)!.length > 2 && <button type="button" className="more sd-more" onClick={() => onDay(d)}>+{specials.get(k)!.length - 2}</button>}</div>}
               </div>
             );
           })}

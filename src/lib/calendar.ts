@@ -78,7 +78,8 @@ export const mediaPreview = (id: string) => `${API_BASE}/social/media/${encodeUR
 
 /** A post started in the Calendar, carried over to Compose for the options the Calendar doesn't have. */
 /** feedItem: the RSS article it came from (Feeds → Write post), marked as posted once the post is made. */
-export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string } };
+/** aiBrief: start Compose with "Write with AI" open and this brief filled in (from a special day). */
+export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string }; aiBrief?: string };
 const DRAFT_KEY = "ralvana_calendar_draft";
 export function saveDraft(d: Draft) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode: Compose starts empty but gets ?at= */ } }
 export function takeDraft(): Draft | null {

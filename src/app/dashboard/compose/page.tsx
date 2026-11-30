@@ -97,6 +97,7 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
+      if (draft.aiBrief) setAiBrief(draft.aiBrief);
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -120,6 +121,8 @@ export default function Compose() {
   const [text, setText] = useState("");
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  // From a special day on the Calendar: "Write with AI" opens with a brief about the day.
+  const [aiBrief, setAiBrief] = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
@@ -648,7 +651,7 @@ export default function Compose() {
           <SnippetPicker workspaceId={w.id} text={text} onText={(t) => setText(t)} textarea={textRef} accountIds={chosen} />
           <SampleHelp text={text} onUse={setText} />
 
-          <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
+          <AiCaption workspaceId={w.id} text={text} networks={pickedNets} variants startBrief={aiBrief} onUse={setText} onUseFor={(n, t) => setTexts((x) => ({ ...x, [n]: t }))} />
           <ComposeAiTools workspaceId={w.id} text={text} networks={pickedNets} onText={setText} />
           <TrackLinks workspaceId={w.id} text={text} onText={setText} />
 

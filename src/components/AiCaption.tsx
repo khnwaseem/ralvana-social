@@ -47,9 +47,11 @@ type Props = {
   variants?: boolean;
   onUse: (text: string) => void;
   onUseFor?: (network: Network, text: string) => void;
+  /** Open straight away in "Write new" with this brief (from a special day on the Calendar). */
+  startBrief?: string;
 };
 
-export function AiCaption({ workspaceId, text, networks, variants = false, onUse, onUseFor }: Props) {
+export function AiCaption({ workspaceId, text, networks, variants = false, onUse, onUseFor, startBrief }: Props) {
   const view = useAiView(workspaceId);
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(START);
@@ -76,6 +78,12 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
 
   // Start in "Rewrite" when there is already some text.
   const opened = useRef(false);
+  // A brief handed over from the Calendar: open in "Write new" with it filled in. Nothing runs until Generate.
+  useEffect(() => {
+    if (!startBrief || !hasAi(view, "write")) return;
+    opened.current = true;
+    setBrief(startBrief); setAction("write"); setOpen(true);
+  }, [startBrief, view]);
   useEffect(() => {
     if (open && !opened.current) { opened.current = true; setAction((text.trim() && hasAi(view, "rewrite")) || !hasAi(view, "write") ? "rewrite" : "write"); }
   }, [open, text]);
