@@ -156,7 +156,7 @@ type G = {
     ViewId: { DOCS_IMAGES_AND_VIDEOS: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string };
   };
 };
-type PickerBuilder = { addView: (v: unknown) => PickerBuilder; enableFeature: (f: string) => PickerBuilder; setOAuthToken: (t: string) => PickerBuilder; setDeveloperKey: (k: string) => PickerBuilder; setAppId: (a: string) => PickerBuilder; setCallback: (cb: (d: { action: string; docs?: { id: string; name: string; mimeType: string }[] }) => void) => PickerBuilder; setTitle: (t: string) => PickerBuilder; build: () => { setVisible: (v: boolean) => void } };
+type PickerBuilder = { addView: (v: unknown) => PickerBuilder; enableFeature: (f: string) => PickerBuilder; setOAuthToken: (t: string) => PickerBuilder; setDeveloperKey: (k: string) => PickerBuilder; setAppId: (a: string) => PickerBuilder; setCallback: (cb: (d: { action: string; docs?: { id: string; name: string; mimeType: string }[] }) => void) => PickerBuilder; setTitle: (t: string) => PickerBuilder; setOrigin: (o: string) => PickerBuilder; build: () => { setVisible: (v: boolean) => void } };
 declare global { interface Window { google?: G; gapi?: { load: (name: string, cb: () => void) => void } } }
 
 const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
@@ -186,7 +186,9 @@ export async function pickFromDrive(cfg: DrivePicker): Promise<{ files: { id: st
     const view = new g.picker.DocsView(g.picker.ViewId.DOCS_IMAGES_AND_VIDEOS);
     view.setIncludeFolders(true);
     new g.picker.PickerBuilder().setTitle("Pick images and videos for your Ralvana media library").addView(view)
-      .enableFeature(g.picker.Feature.MULTISELECT_ENABLED).setOAuthToken(token).setDeveloperKey(cfg.apiKey).setAppId(cfg.appId)
+      .enableFeature(g.picker.Feature.MULTISELECT_ENABLED).setOAuthToken(token).setDeveloperKey(cfg.apiKey.trim()).setAppId(cfg.appId.trim())
+      // Tell Google which site opened the Picker, so the key's website lock (social.ralvana.com) is checked against it.
+      .setOrigin(window.location.origin)
       .setCallback((d) => {
         if (d.action === g.picker.Action.PICKED) resolve({ files: (d.docs ?? []).map((x) => ({ id: x.id, name: x.name })), token });
         else if (d.action === g.picker.Action.CANCEL) resolve(null);
