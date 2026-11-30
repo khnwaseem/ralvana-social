@@ -15,9 +15,12 @@ import { useUsage } from "@/lib/useUsage";
 import { AlertPrefs } from "@/components/AlertPrefs";
 import { setWorkspaceApproval } from "@/lib/social";
 import { InlineMsg } from "@/components/InlineMsg";
+import { AccessControls, NO_ACCESS, RoleGuide, clientsLabel, limitable } from "@/components/TeamAccess";
+import { usePortfolios } from "@/lib/portfolios";
+import type { MemberAccess } from "@/lib/types";
 
-type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean };
-type Invite = { id: string; email: string; role: string; roleLabel: string; seat: boolean; invitedByName: string; createdAt: string; sentAt: string; expiresAt: string };
+type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean; access?: MemberAccess };
+type Invite = { id: string; email: string; role: string; roleLabel: string; seat: boolean; invitedByName: string; createdAt: string; sentAt: string; expiresAt: string; access?: MemberAccess };
 /** Where a message shows: next to the section (and form) that caused it. */
 type Where = "type" | "currency" | "cap" | "approvals" | "team" | "invite";
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -35,7 +38,8 @@ export default function Settings() {
   const [members, setMembers] = useState<Member[]>([]);
   const seatCount = members.filter((m) => m.seat).length;
   const [invites, setInvites] = useState<Invite[]>([]);
-  const [invite, setInvite] = useState({ email: "", role: "editor" });
+  const [invite, setInvite] = useState({ email: "", role: "editor", access: NO_ACCESS });
+  const { portfolios } = usePortfolios();
   const [cap, setCap] = useState(w.capMinor == null ? "" : String(toMajor(w.capMinor)));
   const [warn, setWarn] = useState(String(w.warnPct ?? 80));
 
@@ -51,7 +55,8 @@ export default function Settings() {
   const inviteUrl = (id: string) => `/workspaces/${w.id}/invites/${encodeURIComponent(id)}`;
   const addPerson = () => run("invite", async () => {
     const email = invite.email.trim(), role = invite.role.toLowerCase();
-    const r = await api<{ member?: Member; invite?: Invite; sent?: boolean; updated?: boolean }>(`/workspaces/${w.id}/members`, { body: { email, role } });
+    const access = limitable(role) ? { portfolioIds: invite.access.portfolioIds, ...(role === "editor" ? { reviewPosts: invite.access.reviewPosts } : {}) } : {};
+    const r = await api<{ member?: Member; invite?: Invite; sent?: boolean; updated?: boolean }>(`/workspaces/${w.id}/members`, { body: { email, role, ...access } });
     setInvite({ ...invite, email: "" });
     if (r.member) return `${r.member.name} (${r.member.email}) is now on the team as ${role}. We emailed them to say so.`;
     if (r.updated) return `${email} was just invited, so we changed their invite to ${role} without sending another email.`;
@@ -59,6 +64,13 @@ export default function Settings() {
     return `No Ralvana account uses ${email} yet, so we emailed them an invite from no-reply@ralvana.com. They join as ${role} once they sign up and confirm their email. They're in the team list above as Invited, pending.`;
   });
   const enterprise = w.accountType === "enterprise";
+  /** Saves one member's or invite's "Posts need approval" or clients, and says what changed. */
+  const saveAccess = (url: string, who: string, patch: Partial<MemberAccess>) => run("team", async () => {
+    await api(url, { method: "PATCH", body: patch });
+    if (patch.reviewPosts !== undefined) return patch.reviewPosts ? `${who}'s posts now wait for approval by an owner, admin or approver.` : `${who}'s posts no longer need approval (unless the workspace or a portfolio asks for it).`;
+    const ids = patch.portfolioIds ?? [];
+    return ids.length ? `${who} now works on ${clientsLabel(ids, portfolios)} only.` : `${who} can see every client again.`;
+  });
 
   return (
     <>
@@ -137,36 +149,55 @@ export default function Settings() {
 
         <section id="team" className="card stack">
           <h2>Team · {seatCount} {seatPaid ? "paid " : ""}seat{seatCount === 1 ? "" : "s"}</h2>
-          {members.map((m) => (
-            <div key={m.userId} className="row between">
-              <span>{m.name} <span className="muted">{m.email}</span></span>
-              <span className="row" style={{ gap: 8 }}>
-                {m.role === "owner" ? <span className="badge dark">Owner</span> : (
-                  <>
-                    <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${m.name}`} value={m.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "PATCH", body: { role } }); return `${m.name} is now ${role === "admin" ? "an" : "a"} ${role}.`; }); }}>
+          <RoleGuide seatPaid={seatPaid} />
+          <div className="team-list">
+            {members.map((m) => {
+              const a = m.access ?? NO_ACCESS;
+              return (
+                <div key={m.userId} className="team-row">
+                  <div className="row between">
+                    <span>{m.name} <span className="muted">{m.email}</span></span>
+                    <span className="row" style={{ gap: 8 }}>
+                      {m.role === "owner" ? <span className="badge dark">Owner</span> : (
+                        <>
+                          <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${m.name}`} value={m.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "PATCH", body: { role } }); return `${m.name} is now ${role === "admin" || role === "approver" ? "an" : "a"} ${role}.`; }); }}>
+                            {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
+                          </select>
+                          <button className="btn sm" onClick={() => run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "DELETE" }); return `${m.name} removed.`; })}>Remove</button>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  {manager ? (
+                    <AccessControls role={m.role} access={a} portfolios={portfolios} who={m.name} onChange={(patch) => saveAccess(`/workspaces/${w.id}/members/${m.userId}`, m.name, patch)} />
+                  ) : limitable(m.role) && (a.reviewPosts || a.portfolioIds.length > 0) && (
+                    <span className="team-tags">
+                      {a.reviewPosts && <span className="badge amber">Posts need approval</span>}
+                      {a.portfolioIds.length > 0 && <span className="badge teal">{clientsLabel(a.portfolioIds, portfolios)}</span>}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            {invites.map((i) => (
+              <div key={i.id} className="team-row invite-row">
+                <div className="row between">
+                  <span className="stack" style={{ gap: 2 }}>
+                    <span><span className="badge amber">Invited, pending</span> {i.email}</span>
+                    <small className="muted">Invite sent {day(i.sentAt)}{i.invitedByName ? ` by ${i.invitedByName}` : ""}. Open until {day(i.expiresAt)}. They join once they sign up and confirm this email.</small>
+                  </span>
+                  <span className="row" style={{ gap: 8 }}>
+                    <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${i.email}`} value={i.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(inviteUrl(i.id), { method: "PATCH", body: { role } }); return `${i.email} will join as ${role === "admin" || role === "approver" ? "an" : "a"} ${role}.`; }); }}>
                       {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
                     </select>
-                    <button className="btn sm" onClick={() => run("team", async () => { await api(`/workspaces/${w.id}/members/${m.userId}`, { method: "DELETE" }); return `${m.name} removed.`; })}>Remove</button>
-                  </>
-                )}
-              </span>
-            </div>
-          ))}
-          {invites.map((i) => (
-            <div key={i.id} className="row between invite-row">
-              <span className="stack" style={{ gap: 2 }}>
-                <span><span className="badge amber">Invited, pending</span> {i.email}</span>
-                <small className="muted">Invite sent {day(i.sentAt)}{i.invitedByName ? ` by ${i.invitedByName}` : ""}. Open until {day(i.expiresAt)}. They join once they sign up and confirm this email.</small>
-              </span>
-              <span className="row" style={{ gap: 8 }}>
-                <select className="input" style={{ width: "auto", minHeight: 36 }} aria-label={`Role for ${i.email}`} value={i.role} onChange={(e) => { const role = e.target.value; run("team", async () => { await api(inviteUrl(i.id), { method: "PATCH", body: { role } }); return `${i.email} will join as ${role === "admin" ? "an" : "a"} ${role}.`; }); }}>
-                  {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
-                </select>
-                <button className="btn sm" onClick={() => run("team", async () => { const r = await api<{ sent: boolean }>(`${inviteUrl(i.id)}/resend`, { method: "POST" }); return r.sent ? `Invite sent to ${i.email} again.` : `We couldn't send the email to ${i.email}. Try again in a minute.`; })}>Resend</button>
-                <button className="btn sm" onClick={() => run("team", async () => { await api(inviteUrl(i.id), { method: "DELETE" }); return `Invite for ${i.email} cancelled. The link in their email no longer adds them.`; })}>Cancel invite</button>
-              </span>
-            </div>
-          ))}
+                    <button className="btn sm" onClick={() => run("team", async () => { const r = await api<{ sent: boolean }>(`${inviteUrl(i.id)}/resend`, { method: "POST" }); return r.sent ? `Invite sent to ${i.email} again.` : `We couldn't send the email to ${i.email}. Try again in a minute.`; })}>Resend</button>
+                    <button className="btn sm" onClick={() => run("team", async () => { await api(inviteUrl(i.id), { method: "DELETE" }); return `Invite for ${i.email} cancelled. The link in their email no longer adds them.`; })}>Cancel invite</button>
+                  </span>
+                </div>
+                <AccessControls role={i.role} access={i.access ?? NO_ACCESS} portfolios={portfolios} who={i.email} onChange={(patch) => saveAccess(inviteUrl(i.id), i.email, patch)} />
+              </div>
+            ))}
+          </div>
           <InlineMsg msg={here("team")} />
           <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); addPerson(); }}>
             <h3 style={{ margin: 0, fontSize: 16 }}>Add someone</h3>
@@ -175,10 +206,11 @@ export default function Settings() {
               <select className="input" style={{ width: "auto" }} aria-label="Role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}</select>
               <button className="btn primary">Add or invite</button>
             </div>
+            <AccessControls role={invite.role} access={invite.access} portfolios={portfolios} who="this person" onChange={(patch) => setInvite({ ...invite, access: { ...invite.access, ...patch } })} />
             <small className="muted">If they already have a Ralvana account they&apos;re added now. If not, we email them an invite to sign up.</small>
             <InlineMsg msg={here("invite")} />
           </form>
-          <p className="muted" style={{ fontSize: 13 }}>{seatPaid ? "Owners, admins and editors take a paid seat. Approvers and viewers are free." : "Adding people is free."} Editors write and schedule posts; approvers approve them or send them back; viewers look around.</p>
+          <p className="muted" style={{ fontSize: 13 }}>{seatPaid ? "Owners, admins and editors take a paid seat. Approvers and viewers are free." : "Adding people is free."} Editors write and schedule posts; approvers approve them or send them back; viewers look around. Tick <b>Posts need approval</b> for a junior editor, and pick <b>Clients</b> to keep a freelancer or a client to their own accounts.</p>
         </section>
       </fieldset>
 

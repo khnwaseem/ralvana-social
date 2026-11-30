@@ -57,7 +57,7 @@ export type Prices = {
   /** Free each month (general allowance; platform extras have none). */
   free: { account: number; post: number; video_gb: number };
   /** Video prices by size: the rates (video_m, video_l, video_gb) and the sizes they apply to. */
-  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number };
+  rates: { account: number; post: number; video_m: number; video_l: number; video_gb: number; story_post?: number; reel_post?: number };
   videoBands: import("./video").VideoBands;
   /** Free posts each connected social account gets once, ever (reconnecting doesn't reset them). */
   welcomePosts: number;
@@ -226,6 +226,8 @@ export type Post = {
   mastodon?: MastodonOptions | null;
   tumblr?: TumblrOptions | null;
   snapchat?: SnapchatOptions | null;
+  instagram?: MetaOptions | null;
+  facebook?: MetaOptions | null;
   approval?: Approval | null;
   /** A repost from the evergreen queue (lib/evergreen.ts). */
   evergreen?: { itemId: string; version: number } | null;
@@ -237,8 +239,8 @@ export const TEXT_LIMIT: Record<Network, number> = { facebook: 63206, instagram:
 export const YT_TITLE_MAX = 100;
 export const PIN_TITLE_MAX = 100;
 export const TIKTOK_PHOTO_TITLE_MAX = 90;
-/** Networks a video can go to. */
-export const VIDEO_NETWORKS: Network[] = ["youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr", "snapchat"];
+/** Networks a video can go to (Facebook and Instagram: as a Reel or a Story). */
+export const VIDEO_NETWORKS: Network[] = ["facebook", "instagram", "youtube", "pinterest", "tiktok", "bluesky", "x", "threads", "telegram", "mastodon", "tumblr", "snapchat"];
 /** Telegram: a caption (text with an image or video) can be up to 1,024 characters; bots send videos up to 50 MB. */
 export const TELEGRAM_CAPTION_MAX = 1024;
 export const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024;
@@ -288,6 +290,10 @@ export const canPost = (role?: string) => role === "owner" || role === "admin" |
 /** Owners, admins and approvers approve posts or send them back. */
 export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";
 export const canManage = (role?: string) => role === "owner" || role === "admin";
+/** Limited to some clients (portfolios) in Settings → Team: sees only their accounts and posts. */
+export const isLimited = (w?: { access?: { portfolioIds: string[] } } | null) => (w?.access?.portfolioIds?.length ?? 0) > 0;
+/** An editor whose own posts always wait for approval (Settings → Team). */
+export const reviewsMine = (w?: { role?: string; access?: { reviewPosts: boolean } } | null) => w?.role === "editor" && !!w.access?.reviewPosts;
 /** Waiting for approval, or sent back to its author. */
 export const isUnapproved = (p: Pick<Post, "status">) => p.status === "pending_approval" || p.status === "changes_requested";
 
@@ -449,9 +455,10 @@ const VIDEO_TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4"
  * Uploads a video for YouTube. The API opens an upload, the file goes straight to storage
  * (with progress, 0 to 1), then the API checks it all arrived. Returns the video's id.
  */
-export async function uploadVideo(workspaceId: string, file: File, onProgress: (p: number) => void): Promise<string> {
+export async function uploadVideo(workspaceId: string, file: File, onProgress: (p: number) => void, info?: { width: number; height: number; seconds: number }): Promise<string> {
   const type = VIDEO_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
-  const start = await api<{ media: { id: string }; uploadUrl: string; direct: boolean }>(`/social/${workspaceId}/videos`, { body: { name: file.name, type, bytes: file.size } });
+  // The size in pixels and length (if the browser could read them) let the API check a Reel's or Story's limits.
+  const start = await api<{ media: { id: string }; uploadUrl: string; direct: boolean }>(`/social/${workspaceId}/videos`, { body: { name: file.name, type, bytes: file.size, ...(info ?? {}) } });
   await new Promise<void>((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("PUT", start.uploadUrl);
@@ -464,6 +471,46 @@ export async function uploadVideo(workspaceId: string, file: File, onProgress: (
   });
   await api(`/social/${workspaceId}/videos/${start.media.id}/done`, { method: "POST" });
   return start.media.id;
+}
+
+// ---------- Instagram and Facebook: a post, a Story or a Reel ----------
+export type MetaKind = "feed" | "story" | "reel";
+export type MetaOptions = { kind: MetaKind; shareToFeed?: boolean; coverAt?: number };
+export const META_KIND_LABEL: Record<MetaKind, string> = { feed: "Post", story: "Story", reel: "Reel" };
+/** What Meta takes for each (its media specs): videos MP4 or MOV, sizes in bytes, lengths in seconds. */
+export const META_LIMITS: Record<"instagram" | "facebook", Record<"story" | "reel", { maxBytes: number; minSec: number; maxSec: number; vertical?: boolean }>> = {
+  instagram: { story: { maxBytes: 100 * 1024 ** 2, minSec: 3, maxSec: 60 }, reel: { maxBytes: 300 * 1024 ** 2, minSec: 3, maxSec: 900 } },
+  facebook: { story: { maxBytes: 1024 ** 3, minSec: 3, maxSec: 60 }, reel: { maxBytes: 1024 ** 3, minSec: 3, maxSec: 90, vertical: true } },
+};
+/** "feed", "story" or "reel": what a post is on this network. */
+export const postKind = (p: Pick<Post, "instagram" | "facebook">, n: Network): MetaKind => (n === "instagram" || n === "facebook" ? p[n]?.kind ?? "feed" : "feed");
+/** "Instagram Reel", "Facebook Story", or just the network's name. */
+export const netLabel = (p: Pick<Post, "instagram" | "facebook">, n: Network) => (postKind(p, n) === "feed" ? NETWORK_LABEL[n] : `${NETWORK_LABEL[n]} ${META_KIND_LABEL[postKind(p, n)]}`);
+
+/**
+ * Like toPostJpeg, but keeps tall images up to 9:16 (Stories are 9:16), at most 1080px wide.
+ * Wider than 1.91:1 is still cut, which suits feeds too.
+ */
+export async function toStoryJpeg(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file (JPEG or PNG).");
+  const bmp = await createImageBitmap(file);
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  const ratio = sw / sh;
+  if (ratio < 9 / 16) { const h = Math.round(sw * 16 / 9); sy = Math.round((sh - h) / 2); sh = h; }
+  else if (ratio > 1.91) { const w = Math.round(sh * 1.91); sx = Math.round((sw - w) / 2); sw = w; }
+  const scale = Math.min(1, 1080 / sw);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  // Facebook Stories take images up to 4 MB.
+  for (const q of [0.9, 0.8, 0.65]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size < 4 * 1024 * 1024) return blob;
+  }
+  throw new Error("That image is too detailed for a Story. Try a smaller one.");
 }
 
 export const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

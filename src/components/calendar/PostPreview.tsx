@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { fmtDayLong, fmtTime, postCost, problemOf } from "@/lib/calendar";
 import { approvalLine } from "@/components/ApprovalBox";
-import { NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, accountLabel, type Post, type Prices } from "@/lib/social";
+import { STATUS_BADGE, STATUS_LABEL, accountLabel, netLabel, type Post, type Prices } from "@/lib/social";
 import { NetLogos, Thumb, postTitle } from "./PostBits";
 
 export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMRect; prices: Prices | null }) {
@@ -41,7 +41,7 @@ export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMR
           <li key={t.accountId}>
             <span className={`dot s-${t.status}`} aria-hidden="true" />
             <span className="nm">{accountLabel({ network: t.network, name: t.name, username: "" })}</span>
-            <span className="muted"> · {NETWORK_LABEL[t.network]}</span>
+            <span className="muted"> · {netLabel(post, t.network)}</span>
           </li>
         ))}
         {accounts.length > 4 && <li className="muted">+{accounts.length - 4} more account{accounts.length - 4 === 1 ? "" : "s"}</li>}

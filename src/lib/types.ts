@@ -24,7 +24,12 @@ export type Workspace = {
   capMinor: number | null; warnPct: number | null; paymentMode: string; creditBalanceMinor: number; contractId: string | null; status: string; role?: string;
   /** Every post needs approval before it goes out. */
   approvalRequired?: boolean;
+  /** The signed-in person's access, set by owners and admins in Settings → Team. */
+  access?: MemberAccess;
 };
+/** reviewPosts: an editor whose posts always wait for approval. portfolioIds: the clients
+ * (portfolios) they work on; empty means every account. */
+export type MemberAccess = { reviewPosts: boolean; portfolioIds: string[] };
 export type TypePrices = {
   accountType: AccountType; label: string; who: string; currency: Currency;
   allowance?: Record<Unit, number>; rates?: Record<Unit, number>; tiers?: { from: number; pct: number }[];

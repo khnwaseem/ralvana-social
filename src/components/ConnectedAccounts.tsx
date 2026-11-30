@@ -18,7 +18,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
 import { type Currency, money } from "@/lib/money";
-import { accountKind, accountLabel, canPost, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectMastodonUrl, connectPinterestUrl, connectTumblrUrl, connectSnapchatUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canPost, isLimited, connectFacebookUrl, connectLinkedInUrl, connectBlueskyUrl, connectGbpUrl, connectMastodonUrl, connectPinterestUrl, connectTumblrUrl, connectSnapchatUrl, connectThreadsUrl, connectTikTokUrl, connectXUrl, connectYouTubeUrl, reconnectUrl, useAccounts, usePrices, type Available, type SocialAccount } from "@/lib/social";
 import { InlineMsg, type Msg } from "@/components/InlineMsg";
 import { GbpPicker } from "@/components/GbpPicker";
 import { TelegramConnect } from "@/components/TelegramConnect";
@@ -95,7 +95,9 @@ function Result() {
 export function ConnectedAccounts() {
   const { current, user } = useAuth();
   const w = current!;
-  const allowed = canPost(w.role);
+  // Connecting and disconnecting need every client: someone limited to some clients can't.
+  const limited = canPost(w.role) && isLimited(w);
+  const allowed = canPost(w.role) && !limited;
   const verified = !!user?.emailVerified;
   const { accounts, available, error, reload } = useAccounts(w.id);
   const { prices } = usePrices(w.id);
@@ -158,6 +160,7 @@ export function ConnectedAccounts() {
         </ul>
       )}
       {accounts && !accounts.length && <p className="muted">No accounts connected yet.</p>}
+      {limited && <p className="muted" style={{ fontSize: 13 }}>You work on some clients only, so you see just their accounts here. An owner or admin connects and disconnects accounts.</p>}
 
       {allowed && !verified ? (
         <div className="stack" style={{ gap: 8, alignItems: "flex-start" }}>
