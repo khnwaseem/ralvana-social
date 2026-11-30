@@ -36,6 +36,16 @@ The backend must allow this origin (it does for localhost:3002 in development).
 
 Prices are never in this code: they come from the versioned price book the team edits in ralvana-admin.
 
+## Google Tag Manager
+
+Every page loads the Google Tag Manager container (default `GTM-K4QBCB8K`) from
+`src/components/GoogleTagManager.tsx`, rendered in `src/app/layout.tsx`: `<GoogleTagManager />` in
+`<head>` and `<GoogleTagManagerNoScript />` first in `<body>`. The ID is set in Admin → Integrations →
+Google Tag Manager and read from `GET /api/v1/site/tags` every 10 minutes; the default is used if the
+API can't be reached. **Every Ralvana product site must include this same file**; when you start a new
+product subdomain, copy it and add the two lines to the root layout. The admin panel never loads it.
+See ralvana-backend DEPLOY.md, "Google Tag Manager on every Ralvana site".
+
 ## Deploy
 
 Cloud Run service `ralvana-social` in asia-south1, deployed from `main` with the `Dockerfile` (connected in the Cloud Run console). `NEXT_PUBLIC_API_URL` defaults to `https://api.ralvana.com` at build time. The full guide for all four apps, domains included, is [DEPLOY.md in ralvana-backend](https://github.com/khnwaseem/ralvana-backend/blob/main/DEPLOY.md).
