@@ -221,6 +221,10 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 .preview .ph { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
 .preview img.media { display: block; width: 100%; }
 .preview p { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.preview .preview-comment { margin: 0 12px 12px; padding: 10px 12px; border: 2px solid var(--rule); border-left-width: 6px; border-left-color: var(--teal); background: var(--soft); display: grid; gap: 4px; }
+.preview .preview-comment p { padding: 0; font-size: 14px; }
+.preview-comment-plain { margin: 0; padding: 10px 12px; border: 2px solid var(--rule); border-left: 6px solid var(--teal); background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.first-comment textarea:disabled { background: var(--soft); cursor: not-allowed; }
 .post-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .post-row .thumb { width: 72px; height: 72px; object-fit: cover; border: 2px solid var(--rule); background: var(--soft); }
 .post-row .text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

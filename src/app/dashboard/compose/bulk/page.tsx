@@ -141,7 +141,7 @@ export default function BulkUpload() {
 
       <div className="card stack">
         <h2>1. Get the template</h2>
-        <p className="muted" style={{ margin: 0 }}>One row per post. <b>date</b> as YYYY-MM-DD (or DD/MM/YYYY), <b>time</b> as 24-hour HH:MM, both in your time zone ({timeZone()}). <b>accounts</b>: one or more, separated by <code>;</code>. <b>text</b>: the post. <b>image</b> (optional): the name of an image file you choose with the CSV.</p>
+        <p className="muted" style={{ margin: 0 }}>One row per post. <b>date</b> as YYYY-MM-DD (or DD/MM/YYYY), <b>time</b> as 24-hour HH:MM, both in your time zone ({timeZone()}). <b>accounts</b>: one or more, separated by <code>;</code>. <b>text</b>: the post. <b>image</b> (optional): the name of an image file you choose with the CSV. <b>first_comment</b> (optional): hashtags or a link posted as the first comment right after the post, where the network allows it.</p>
         <div className="row"><button className="btn" onClick={download}>Download the template (CSV)</button></div>
         {usable.length > 0 && (
           <details>
@@ -198,6 +198,7 @@ export default function BulkUpload() {
                     <td style={{ minWidth: 220 }}>
                       <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.text.length >= 280 ? `${r.text}…` : r.text}</div>
                       {r.image && <div className="muted" style={{ fontSize: 13 }}>Image: {r.image}</div>}
+                      {r.firstComment && <div className="muted" style={{ fontSize: 13, overflowWrap: "anywhere" }}>First comment: {r.firstComment}</div>}
                       {r.errors.map((e, i) => <div key={i} className="error" style={{ fontSize: 13.5 }}>{e}</div>)}
                       {r.ok && r.approval && <div className="muted" style={{ fontSize: 13 }}>Waits for approval</div>}
                     </td>
