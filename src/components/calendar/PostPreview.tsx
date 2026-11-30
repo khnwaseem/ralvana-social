@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { fmtDayLong, fmtTime, postCost, problemOf } from "@/lib/calendar";
 import { approvalLine } from "@/components/ApprovalBox";
 import { STATUS_BADGE, STATUS_LABEL, accountLabel, netLabel, type Post, type Prices } from "@/lib/social";
-import { NetLogos, Thumb, postTitle } from "./PostBits";
+import { MediaBadge, NetLogos, Thumb, postTitle } from "./PostBits";
 
 export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMRect; prices: Prices | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -34,7 +34,7 @@ export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMR
       <p className="mono" style={{ fontSize: 12.5 }}>{fmtDayLong(when)} · {fmtTime(when)}</p>
       <div className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
         <Thumb post={post} size={56} />
-        <p className="peek-text">{postTitle(post)}</p>
+        <span className="stack" style={{ gap: 4, minWidth: 0 }}><MediaBadge post={post} /><p className="peek-text">{postTitle(post)}</p></span>
       </div>
       <ul className="peek-accts">
         {accounts.slice(0, 4).map((t) => (

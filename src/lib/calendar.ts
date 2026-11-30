@@ -80,7 +80,7 @@ export const mediaPreview = (id: string) => `${API_BASE}/social/media/${encodeUR
 /** feedItem: the RSS article it came from (Feeds → Write post), marked as posted once the post is made. */
 /** aiBrief: start Compose with "Write with AI" open and this brief filled in (from a special day).
  * plan: an AI month planner draft (lib/planner.ts), removed once the post is made. */
-export type Draft = { text: string; accountIds: string[]; imageId?: string; at?: string; feedItem?: { id: string; title: string }; aiBrief?: string; plan?: { id: string; texts: Partial<Record<Network, string>>; title: string; imageIdea: string } };
+export type Draft = { text: string; accountIds: string[]; imageId?: string; imageIds?: string[]; at?: string; feedItem?: { id: string; title: string }; aiBrief?: string; plan?: { id: string; texts: Partial<Record<Network, string>>; title: string; imageIdea: string } };
 const DRAFT_KEY = "ralvana_calendar_draft";
 export function saveDraft(d: Draft) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode: Compose starts empty but gets ?at= */ } }
 export function takeDraft(): Draft | null {

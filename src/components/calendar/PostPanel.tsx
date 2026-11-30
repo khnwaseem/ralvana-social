@@ -2,6 +2,7 @@
 // The Calendar's detail panel for one post: everything about it, and what can be done with it.
 // A post that hasn't started going out can be moved, its text changed, or cancelled; a failed one
 // can be retried (only on the accounts where it failed). Any post can be copied into Compose.
+import { CarouselPreview, DocumentPreview } from "@/components/MediaStrip";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
@@ -78,7 +79,7 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, account
   const [evergreenAdded, setEvergreenAdded] = useState(false);
   const canEvergreen = canEdit && !p.video && !p.evergreen && !evergreenAdded && ["published", "partial", "scheduled"].includes(p.status);
   const toEvergreen = () => run("evergreen", async () => { await addEvergreen(workspaceId, { postId: p.id }); setEvergreenAdded(true); });
-  const copy = () => { saveDraft({ text: p.text, accountIds: p.targets.map((t) => t.accountId), imageId: p.mediaIds[0] }); window.location.assign(composeUrl(undefined, undefined, true)); };
+  const copy = () => { saveDraft({ text: p.text, accountIds: p.targets.map((t) => t.accountId), imageId: p.mediaIds[0], imageIds: p.mediaIds }); window.location.assign(composeUrl(undefined, undefined, true)); };
 
   return (
     <>
@@ -94,9 +95,11 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, account
 
         {p.approval && <ApprovalBox post={p} workspaceId={workspaceId} role={role} onChange={(np, msg) => onChanged(np, msg)} />}
 
-        {(p.mediaUrls[0] || p.video) && (
+        {(p.mediaUrls[0] || p.video || p.document) && (
           <div className="preview">
-            {p.mediaUrls[0] ? <img className="media" src={p.mediaUrls[0]} alt="" style={{ maxHeight: 280, objectFit: "cover" }} />
+            {p.document ? <DocumentPreview title={p.document.title} name={p.document.name} bytes={p.document.bytes} />
+              : p.mediaUrls.length > 1 && !p.video ? <CarouselPreview images={p.mediaUrls} />
+              : p.mediaUrls[0] ? <img className="media" src={p.mediaUrls[0]} alt="" style={{ maxHeight: 280, objectFit: "cover" }} />
               : <p className="row" style={{ gap: 10 }}><span className="cal-thumb vid" style={{ width: 44, height: 44 }}>▶</span><span style={{ overflowWrap: "anywhere" }}>{p.video?.name || "Video"}{p.video?.deleted ? <span className="muted"> · removed after posting</span> : null}</span></p>}
           </div>
         )}
