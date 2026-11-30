@@ -47,6 +47,7 @@ const NAV: Entry[] = [
   ] },
   { label: "Plan", icon: I.plan, items: [
     { href: "/dashboard/calendar", label: "Calendar" },
+    { href: "/dashboard/planner", label: "AI month planner" },
     { href: "/dashboard/queue", label: "Queue" },
     { href: "/dashboard/approvals", label: "Approvals" },
     { href: "/dashboard/evergreen", label: "Evergreen" },
@@ -179,10 +180,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
 
   const role = current?.role ?? "";
-  // Who sees what: AI helper while switched on, Reviews once a location is connected, Usage & billing
+  // Who sees what: AI helper and AI month planner while switched on, Reviews once a location is connected, Usage & billing
   // for owners, admins and editors, Approvals where posts can need approval.
   const show = (href: string) =>
     href === "/dashboard/ai" ? aiHelper
+    : href === "/dashboard/planner" ? hasAi(ai, "planner") || path === href
     : href === "/dashboard/reviews" ? reviews || path === href
     : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
     : href === "/dashboard/referrals" ? ["owner", "admin"].includes(role)

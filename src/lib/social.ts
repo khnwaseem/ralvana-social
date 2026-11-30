@@ -95,7 +95,9 @@ export type PinterestOptions = { title: string; link: string; altText: string; b
 export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 /** pending_approval and changes_requested: the post needs approval first and won't go out until it has it. */
-export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested";
+export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested"
+  /** Only in the app: an AI month planner draft shown on the Calendar (lib/planner.ts). Never a real post. */
+  | "draft";
 export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue" | "commented";
 /** A post that needed approval: where it stands and who said what. via "client": through a portfolio's review link. */
 export type Approval = {
@@ -279,9 +281,9 @@ export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
   a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "snapchat" ? "Snapchat Public Profile" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
-  pending_approval: "Needs approval", changes_requested: "Changes requested",
+  pending_approval: "Needs approval", changes_requested: "Changes requested", draft: "AI draft",
 };
-export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber" };
+export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber", draft: "" };
 export const canPost = (role?: string) => role === "owner" || role === "admin" || role === "editor";
 /** Owners, admins and approvers approve posts or send them back. */
 export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";

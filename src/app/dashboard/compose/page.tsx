@@ -100,6 +100,7 @@ export default function Compose() {
     if (draft) {
       setText(draft.text ?? "");
       if (draft.feedItem) setFeedItem(draft.feedItem);
+      if (draft.plan) { setPlanDraft(draft.plan); setTexts(draft.plan.texts ?? {}); }
       if (draft.imageId) setImage({ id: draft.imageId, preview: mediaPreview(draft.imageId) });
       if (draft.at && !q.get("at")) { const d = new Date(draft.at); if (d.getTime() > Date.now()) { setWhen("later"); setAt(localInput(d)); } }
       const ids = (draft.accountIds ?? []).filter((id) => active.some((a) => a.id === id));
@@ -123,6 +124,8 @@ export default function Compose() {
   const [text, setText] = useState("");
   // The feed article this post is made from (Feeds → Write post), if any.
   const [feedItem, setFeedItem] = useState<{ id: string; title: string } | null>(null);
+  // The AI month planner draft this post is finished from, if any (removed once posted).
+  const [planDraft, setPlanDraft] = useState<{ id: string; title: string; imageIdea: string } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // A different text for some networks (from the AI's per-network versions), { network: text }.
   const [texts, setTexts] = useState<Partial<Record<Network, string>>>({});
@@ -452,6 +455,7 @@ export default function Compose() {
         ...(hasTT ? { tiktok: { ...tt, title: video ? "" : tt.title.trim(), privacy: Object.fromEntries(toks.map((a) => [a.id, tt.privacy[a.id]]).filter(([, v]) => v)) } } : {}),
         ...(need.needed && approveNow ? { approveNow: true } : {}),
         ...(feedItem ? { feedItemId: feedItem.id } : {}),
+        ...(planDraft ? { planDraftId: planDraft.id } : {}),
       };
       const r = await api<{ post: Post }>(`/social/${w.id}/posts`, { body });
       if (r.post.status === "pending_approval") { router.push("/dashboard/queue?tab=approval&sent=1"); return; }
@@ -478,7 +482,7 @@ export default function Compose() {
               {t.comment && <span className={t.comment.status === "posted" ? "badge teal" : "error"} style={{ flexBasis: "100%" }}>{t.comment.status === "posted" ? "First comment added" : `First comment not added: ${t.comment.error} Retry it from the Queue.`}</span>}
             </div>
           ))}
-          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setFirstComment(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
+          <div className="row"><button className="btn primary" onClick={() => { setDone(null); setText(""); setTexts({}); setFirstComment(""); setImage(null); setVideo(null); setTitle(""); setDropped(""); setPinTitle(""); setPinLink(""); setPinAlt(""); setTt(TT_START); setCreators({}); setBsAlt(""); setXAlt(""); setThReply("everyone"); setThTopic(""); setThAlt(""); setThLink(""); setThMore([]); setGb(GBP_START); setTg({}); setMa({}); setTu({}); setSc({}); setTuTags(""); setPlanDraft(null); }}>Write another</button><Link className="btn" href="/dashboard/queue">See all posts</Link></div>
         </div>
       </>
     );
@@ -498,6 +502,7 @@ export default function Compose() {
             {video && active.length > pickable.length && <small className="muted">Only {videoTo} accounts are listed while a video is attached.</small>}
             {dropped && <p className="notice" role="status">{dropped}</p>}
             {pfNote && <p className="notice ok" role="status">{pfNote}</p>}
+            {planDraft && <p className="notice" role="status">From the AI month planner draft <b>{planDraft.title}</b>.{planDraft.imageIdea ? <> Picture to add: {planDraft.imageIdea}</> : null} The draft is removed once you post or schedule this.</p>}
             {feedItem && <p className="notice" role="status">From the article <b>{feedItem.title}</b> (Feeds). Edit it as you like: the article is marked as posted once you post or schedule this.</p>}
           </fieldset>
 
