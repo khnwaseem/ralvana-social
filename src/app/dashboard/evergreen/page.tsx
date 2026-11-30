@@ -7,11 +7,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NeedsVerifiedEmail } from "@/components/VerifyEmail";
 import { PlatformLogo } from "@/components/PlatformLogo";
+import { SmartRepost } from "@/components/SmartRepost";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { mediaPreview } from "@/lib/calendar";
 import {
-  DAYS, DAYS_LONG, WEEK, addEvergreen, browserZone, fillEvergreen, fmtSlotTime, getEvergreen, rateMoney, removeEvergreen, repostRate, saveEvergreenSettings, updateEvergreen,
+  DAYS, DAYS_LONG, WEEK, addEvergreen, browserZone, fillEvergreen, fmtScore, fmtSlotTime, getEvergreen, rateMoney, removeEvergreen, repostRate, saveEvergreenSettings, updateEvergreen,
   type EvergreenItem, type EvergreenView, type Slot,
 } from "@/lib/evergreen";
 import { NETWORK_LABEL, accountLabel, canPost, fmtWhen, toPostJpeg, uploadImage, useAccounts, usePosts, usePrices, xHasLink, type Network, type Post, type SocialAccount } from "@/lib/social";
@@ -92,6 +93,8 @@ export default function EvergreenPage() {
         <Schedule key={JSON.stringify(s)} view={view} canEdit={editor} workspaceId={w.id} prices={prices} onSaved={done} onError={setError} />
         <Upcoming view={view} prices={prices} networks={networks} />
       </div>
+
+      <SmartRepost workspaceId={w.id} canEdit={editor} accounts={accounts ?? []} notEvergreen={view.limits.notEvergreen} onQueueChanged={load} />
 
       <section className="card stack">
         <div className="row between"><h2>Evergreen posts</h2>{editor && view.items.length > 0 && <button className="btn sm" onClick={() => setAdding(true)}>Add posts</button>}</div>
@@ -285,6 +288,8 @@ function ItemRow({ item: i, byId, prices, networks, canEdit, workspaceId, strict
         <span className="row" style={{ gap: 6 }}>
           {i.paused ? <span className="badge">Paused</span> : i.done ? <span className="badge">All repeats used</span> : <span className="badge teal">Taking turns</span>}
           <span className="badge">{i.versions.length} version{i.versions.length === 1 ? "" : "s"}</span>
+          {i.smart && <span className="badge blue" title={i.smart.auto ? "Added by smart reposting by itself" : "Added from smart reposting"}>Smart pick{i.smart.score ? ` · ${fmtScore(i.smart.score)} average` : ""}</span>}
+          {i.smart?.ai && <span className="badge">AI version</span>}
           {i.accountIds.map((id) => { const a = byId.get(id); return a ? <span key={id} title={`${accountLabel(a)} · ${NETWORK_LABEL[a.network]}`}><PlatformLogo id={a.network} size={20} /></span> : null; })}
         </span>
         <p className="text" style={{ margin: 0 }}>{snippet(text, 220) || <span className="muted">Image only</span>}</p>

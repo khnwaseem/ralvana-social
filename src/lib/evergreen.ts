@@ -15,6 +15,8 @@ export type EvergreenItem = {
   id: string; versions: { n: number; text: string; texts: Partial<Record<Network, string>> | null }[]; mediaIds: string[]; accountIds: string[];
   intervalDays: number; maxRepeats: number; paused: boolean; repeats: number; lastAt: string | null; nextVersion: number;
   sourcePostId: string; note: string; noteAt: string | null; createdAt: string; createdByName: string; done: boolean;
+  /** Added by smart reposting: how it did, whether by itself, and whether it has an AI version. */
+  smart: { score: number | null; engagement: number | null; auto: boolean; ai: boolean; at: string } | null;
 };
 export type EvergreenView = {
   settings: EvergreenSettings; items: EvergreenItem[]; upcoming: Post[]; sent: number; openSlots: string[];
@@ -61,3 +63,35 @@ export function repostRate(accountIds: string[], networks: Record<string, Networ
   return rate;
 }
 export const rateMoney = (rate: number, prices: Prices) => money(Math.round(rate / 100), prices.currency as Currency);
+
+// ---------- Smart reposting (ralvana-backend services/smartRepost.js) ----------
+// The best old posts, found from their engagement against each account's average, suggested for the
+// evergreen queue or added by themselves (auto, up to a few a week).
+export type SmartSettings = {
+  on: boolean; mode: "suggest" | "auto"; minAgeDays: number; minScore: number; gapDays: number; maxRepeats: number; maxPerWeek: number;
+  excludeDated: boolean; aiReword: boolean; accountIds: string[]; lastScanAt: string | null; nextScanAt: string | null;
+};
+export type SmartAccountNumbers = { accountId: string; name: string; network: Network; engagement: number; likes: number | null; comments: number | null; shares: number | null; views: number | null; score: number; url: string };
+export type SmartRow = { postId: string; score: number; engagement: number; accounts: SmartAccountNumbers[]; postedAt: string; reason?: string; post: Post };
+export type SmartView = {
+  settings: SmartSettings; evergreenOn: boolean; ai: { rewrite: boolean };
+  scan: null | {
+    at: string; tooNew: number; suggestions: SmartRow[]; leftOut: SmartRow[];
+    counted: { accountId: string; name: string; network: Network; posts: number; average: number }[];
+    noData: { accountId: string; name: string; network: Network; why: string }[];
+  };
+  dismissed: number; addedThisWeek: number;
+  limits: { ages: number[]; scores: number[]; gaps: number[]; repeats: number[]; perWeek: { min: number; max: number }; minEngagement: number };
+  result?: { added: number; suggestions: number; leftOut: number } | null;
+};
+const smartBase = (ws: string) => `${base(ws)}/smart`;
+export const getSmart = (ws: string) => api<SmartView>(smartBase(ws));
+export const saveSmart = (ws: string, body: Partial<Omit<SmartSettings, "lastScanAt" | "nextScanAt">>) => api<SmartView>(`${smartBase(ws)}/settings`, { method: "PUT", body });
+export const scanSmart = (ws: string) => api<SmartView>(`${smartBase(ws)}/scan`, { method: "POST", body: {} });
+export const addSmart = (ws: string, postId: string, body: { aiReword?: boolean }) =>
+  api<SmartView & { item: EvergreenItem; aiVersion: { made: boolean; note: string } }>(`${smartBase(ws)}/${encodeURIComponent(postId)}/add`, { body });
+export const dismissSmart = (ws: string, postId: string, dismiss = true) =>
+  api<SmartView>(`${smartBase(ws)}/${encodeURIComponent(postId)}/dismiss`, { method: dismiss ? "POST" : "DELETE", ...(dismiss ? { body: {} } : {}) });
+/** "2.4×" — how a post did against its account's average. */
+export const fmtScore = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}×`;
+export const monthsLabel = (days: number) => (days >= 365 ? "12 months" : days < 60 ? "1 month" : `${Math.round(days / 30)} months`);
