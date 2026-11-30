@@ -63,6 +63,7 @@ const NAV: Entry[] = [
   ] },
   { label: "Results", icon: I.results, items: [
     { href: "/dashboard/analytics", label: "Analytics" },
+    { href: "/dashboard/competitors", label: "Competitors" },
     { href: "/dashboard/reports", label: "Reports" },
     { href: "/dashboard/links", label: "Links" },
   ] },
