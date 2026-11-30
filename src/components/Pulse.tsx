@@ -1,7 +1,8 @@
 "use client";
 // Counts one page view per page with Ralvana's own visit statistics (ralvana-backend POST /pulse):
 // the page, the referrer and the title, nothing else. No cookies of its own, no third-party
-// analytics. Browsers that send Do Not Track or Global Privacy Control are not counted.
+// analytics in this counter (Google Tag Manager is separate: GoogleTagManager.tsx). Browsers that send
+// Do Not Track or Global Privacy Control are not counted.
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { API_BASE } from "@/lib/api";
