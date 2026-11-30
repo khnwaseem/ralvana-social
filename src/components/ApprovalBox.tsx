@@ -150,10 +150,12 @@ export function ApprovalBox({ post: p, workspaceId, role, onChange, compact = fa
 
 /** In Compose: this post will wait for approval. Owners and admins may approve it as they post it. */
 export function ApprovalNotice({ need, role, approveNow, onApproveNow }: {
-  need: { needed: boolean; workspace: boolean; portfolios: string[] }; role?: string; approveNow: boolean; onApproveNow: (v: boolean) => void;
+  need: { needed: boolean; workspace: boolean; portfolios: string[]; member?: boolean }; role?: string; approveNow: boolean; onApproveNow: (v: boolean) => void;
 }) {
   if (!need.needed) return null;
-  const why = need.workspace ? "This workspace asks for approval on every post" : `${need.portfolios.join(", ")} ${need.portfolios.length === 1 ? "asks" : "ask"} for approval`;
+  const why = need.workspace ? "This workspace asks for approval on every post"
+    : need.portfolios.length ? `${need.portfolios.join(", ")} ${need.portfolios.length === 1 ? "asks" : "ask"} for approval`
+    : "Your posts need approval in this workspace (an owner or admin set this in Settings → Team)";
   const self = role === "owner" || role === "admin";
   return (
     <div className="notice stack" style={{ gap: 8 }}>

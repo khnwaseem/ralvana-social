@@ -11,7 +11,7 @@ import { AccountPicker } from "@/components/AccountPicker";
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/lib/auth";
 import { COLOR_LABEL, MAX_CLIENT_EMAILS, PORTFOLIO_COLORS, PORTFOLIO_NAME_MAX, Swatch, usePortfolios, type Portfolio, type PortfolioColor } from "@/lib/portfolios";
-import { accountKind, accountLabel, canApprove, canManage, canPost, useAccounts, type SocialAccount } from "@/lib/social";
+import { accountKind, accountLabel, canApprove, canManage, canPost, isLimited, useAccounts, type SocialAccount } from "@/lib/social";
 
 type Draft = { name: string; color: PortfolioColor; accountIds: string[] };
 
@@ -270,7 +270,8 @@ export default function PortfoliosPage() {
   const { current } = useAuth();
   const w = current!;
   const router = useRouter();
-  const editable = canPost(w.role);
+  // Someone limited to some clients (Settings → Team) can't regroup accounts.
+  const editable = canPost(w.role) && !isLimited(w);
   const { accounts, error: acctError } = useAccounts(w.id);
   const { portfolios, error, selected, select, create } = usePortfolios();
   const [adding, setAdding] = useState(false);

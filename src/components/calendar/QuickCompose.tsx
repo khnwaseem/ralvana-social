@@ -18,7 +18,7 @@ import { approvalFor, type Portfolio } from "@/lib/portfolios";
 import { ApprovalNotice } from "@/components/ApprovalBox";
 import { LibraryPicker } from "@/components/library/LibraryPicker";
 import { forPost, type LibraryItem } from "@/lib/library";
-import { NETWORK_LABEL, TEXT_LIMIT, textLength, toPostJpeg, uploadImage, xHasLink, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
+import { NETWORK_LABEL, TEXT_LIMIT, reviewsMine, textLength, toPostJpeg, uploadImage, xHasLink, type Network, type Post, type Prices, type SocialAccount } from "@/lib/social";
 
 /** Networks a quick post can go to. */
 const QUICK: Network[] = ["facebook", "instagram", "linkedin", "bluesky", "x"];
@@ -99,7 +99,7 @@ export function QuickCompose({ at: start, workspaceId, accounts, prices, portfol
     saveDraft({ text, accountIds: chosen, imageId: image?.id });
     window.location.assign(composeUrl(past ? undefined : when, portfolio?.id, true));
   };
-  const need = approvalFor(current?.approvalRequired, portfolios, picked.map((a) => a.id));
+  const need = approvalFor(current?.approvalRequired, portfolios, picked.map((a) => a.id), reviewsMine(current));
   const waits = need.needed && !approveNow;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
