@@ -11,7 +11,7 @@ import { accountUrl } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyBanner } from "@/components/VerifyEmail";
 import { WalletBanner } from "@/components/WalletBanner";
-import { useAlerts } from "@/lib/notifications";
+import { syncTimeZone, useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
@@ -170,6 +170,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [wsId, path]);
 
   const supportUnread = useSupportUnread(!!user, path);
+  // The weekly summary goes out Monday morning in the person's own time zone.
+  const signedIn = !!user;
+  useEffect(() => { if (signedIn) syncTimeZone(); }, [signedIn]);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;

@@ -10,7 +10,7 @@ export type Alert = {
   id: string; topic: string; kind: string; workspaceId: string; title: string; body: string; items: AlertItem[];
   link: string; postId: string; createdAt: string; read: boolean;
 };
-export type Topic = { key: string; label: string; hint: string };
+export type Topic = { key: string; label: string; hint: string; channels?: ("email" | "inApp")[] };
 export type Prefs = Record<string, { email: boolean; inApp: boolean }>;
 
 const listeners = new Set<() => void>();
@@ -54,3 +54,23 @@ export const ago = (iso: string) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
+
+/** The browser's time zone (IANA), or "" when it can't tell. */
+export const browserTimeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+
+/**
+ * Saves the browser's time zone on the account once per browser session, so the weekly summary
+ * arrives on Monday morning where the person is. Quiet: a failure just tries again next session.
+ */
+export function syncTimeZone() {
+  const tz = browserTimeZone();
+  if (!tz) return;
+  try { if (sessionStorage.getItem("ralvana-tz") === tz) return; } catch { /* private mode */ }
+  api<{ timeZone: string; timeZoneSet: boolean }>("/auth/me/notifications")
+    .then((r) => (r.timeZoneSet && r.timeZone === tz ? r : api("/auth/me/notifications", { method: "PUT", body: { timeZone: tz } })))
+    .then(() => { try { sessionStorage.setItem("ralvana-tz", tz); } catch { /* ignore */ } })
+    .catch(() => {});
+}
+
+export const sendWeeklySummaryNow = (workspaceId: string) =>
+  api<{ status: string; quiet: boolean; email: string }>(`/social/${workspaceId}/weekly-summary/send-me`, { body: {} });
