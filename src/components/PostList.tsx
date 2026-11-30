@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { refreshAlerts, retryPost } from "@/lib/notifications";
-import { GBP_ACTION_LABEL, GBP_TYPE_LABEL, NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, deleteFromGbp, fmtWhen, isUnapproved, netLabel, type Post } from "@/lib/social";
+import { GBP_ACTION_LABEL, GBP_TYPE_LABEL, NETWORK_LABEL, STATUS_BADGE, STATUS_LABEL, deleteFromGbp, fmtWhen, isUnapproved, netLabel, retryFirstComment, type Post } from "@/lib/social";
 import { ApprovalBox } from "./ApprovalBox";
 import { ThreadsManage } from "./ThreadsManage";
 
@@ -20,6 +20,12 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
   const retry = async (p: Post) => {
     setError(""); setBusy(p.id);
     try { await retryPost(workspaceId, p.id); refreshAlerts(); onChange(); } catch (e) { setError((e as Error).message); }
+    setBusy("");
+  };
+  // A first comment that failed on a published post: try it again on that account.
+  const retryComment = async (p: Post, accountId: string) => {
+    setError(""); setBusy(`${p.id}:${accountId}:comment`);
+    try { await retryFirstComment(workspaceId, p.id, accountId); onMessage?.("First comment added."); refreshAlerts(); onChange(); } catch (e) { setError((e as Error).message); onChange(); }
     setBusy("");
   };
   // Google Business Profile: delete a published post from the profile (it stays here as a record).
@@ -49,6 +55,7 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
               <p className="text"><span className="muted" style={{ fontSize: 13 }}>Google · {GBP_TYPE_LABEL[p.gbp.type]}{p.gbp.event?.title ? ` · ${p.gbp.event.title}` : ""}{p.gbp.event ? ` · ${p.gbp.event.startDate}${p.gbp.event.endDate !== p.gbp.event.startDate ? ` to ${p.gbp.event.endDate}` : ""}` : ""}{p.gbp.offer?.couponCode ? ` · code ${p.gbp.offer.couponCode}` : ""}{p.gbp.cta ? ` · ${GBP_ACTION_LABEL[p.gbp.cta.type]} button` : ""}</span></p>
             )}
             {p.text && <p className="text">{p.text}</p>}
+            {p.firstComment && <p className="text first-comment-line"><span className="muted" style={{ fontSize: 13 }}>First comment:</span> {p.firstComment}</p>}
             {p.approval && (isUnapproved(p) || p.status === "scheduled") && <ApprovalBox post={p} workspaceId={workspaceId} role={role} compact onChange={(_np, msg) => { onMessage?.(msg); onChange(); }} />}
             <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13 }}>
               {p.targets.map((t) => (
@@ -60,6 +67,13 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
                   {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                  {t.comment?.status === "posted" && <span className="muted"> · {t.comment.url && t.comment.url !== t.url ? <a className="link" href={t.comment.url} target="_blank" rel="noopener noreferrer">first comment added ↗</a> : "first comment added"}</span>}
+                  {t.comment?.status === "failed" && (
+                    <span style={{ display: "block" }}>
+                      <span className="error">First comment not added. {t.comment.error}</span>
+                      {canEdit && <> <button type="button" className="btn sm" disabled={busy === `${p.id}:${t.accountId}:comment`} onClick={() => retryComment(p, t.accountId)}>{busy === `${p.id}:${t.accountId}:comment` ? "Trying…" : "Retry comment"}</button></>}
+                    </span>
+                  )}
                   {t.network === "gbp" && t.status === "published" && !t.deletedAt && t.externalId && canEdit && (
                     <> <button type="button" className="btn sm" disabled={busy === `${p.id}:${t.accountId}`} onClick={() => removeGbp(p, t.accountId)}>Delete from Google</button></>
                   )}

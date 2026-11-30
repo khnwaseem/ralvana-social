@@ -45,6 +45,8 @@ export type Available = {
   tumblr?: boolean;
   /** Snapchat Public Profiles can be connected (testers only until Snap approves Ralvana). */
   snapchat?: boolean;
+  /** Networks that take a first comment right now (switched on in admin). */
+  firstComment?: Network[];
 };
 /** What a post to X costs this workspace. Rates in rate units (1/10,000 of the currency). */
 export type XPrice = { currency: string; post: number; xPost: number; xLinkPost: number; wallet: boolean; creditBalanceMinor: number; contract: boolean };
@@ -93,7 +95,9 @@ export type PinterestOptions = { title: string; link: string; altText: string; b
 export type Privacy = "public" | "unlisted" | "private";
 export type YouTubeOptions = { title: string; privacy: Privacy; madeForKids: boolean; short: boolean };
 /** pending_approval and changes_requested: the post needs approval first and won't go out until it has it. */
-export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested";
+export type PostStatus = "scheduled" | "published" | "partial" | "failed" | "cancelled" | "pending_approval" | "changes_requested"
+  /** Only in the app: an AI month planner draft shown on the Calendar (lib/planner.ts). Never a real post. */
+  | "draft";
 export type ApprovalAction = "submitted" | "approved" | "changes_requested" | "resubmitted" | "edited" | "overdue" | "commented";
 /** A post that needed approval: where it stands and who said what. via "client": through a portfolio's review link. */
 export type Approval = {
@@ -121,6 +125,8 @@ export type Target = {
   /** Threads: the post's id on Threads, and when it was deleted from Threads (from Ralvana). */
   externalId?: string;
   deletedAt?: string | null;
+  /** The post's first comment on this account: posted, or failed (with why and what to do). */
+  comment?: { status: "posted" | "failed"; url: string; error: string; fix?: string; at: string | null } | null;
 };
 export type ThreadsReplyControl = "everyone" | "accounts_you_follow" | "mentioned_only" | "followers_only";
 export const THREADS_REPLY_LABEL: Record<ThreadsReplyControl, string> = {
@@ -207,7 +213,10 @@ export type TelegramCodeState = { state: "waiting" | "connected" | "expired"; er
 export const startTelegramConnect = async (workspaceId: string) => api<TelegramCode>(`/social/${workspaceId}/telegram/connect`, { method: "POST" });
 export const telegramCodeState = async (workspaceId: string, code: string) => api<TelegramCodeState>(`/social/${workspaceId}/telegram/connect/${encodeURIComponent(code)}`);
 export type Post = {
-  id: string; text: string; texts?: Partial<Record<Network, string>> | null; mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
+  id: string; text: string; texts?: Partial<Record<Network, string>> | null;
+  /** Posted as the first comment (a reply on Threads, Bluesky, Mastodon and X) right after the post. */
+  firstComment?: string;
+  mediaIds: string[]; mediaUrls: string[]; scheduledAt: string; status: PostStatus; targets: Target[]; createdAt: string; createdByName: string;
   video?: { id: string; name: string; bytes: number; deleted?: boolean } | null; youtube?: YouTubeOptions | null; pinterest?: PinterestOptions | null; tiktok?: TikTokOptions | null;
   bluesky?: { altText: string } | null;
   x?: { link: boolean; altText?: string } | null;
@@ -274,9 +283,9 @@ export const accountKind = (a: Pick<SocialAccount, "network" | "kind">) =>
   a.network === "facebook" ? "Facebook Page" : a.network === "telegram" ? (a.kind === "group" ? "Telegram group" : "Telegram channel") : a.network === "tumblr" ? "Tumblr blog" : a.network === "snapchat" ? "Snapchat Public Profile" : a.network === "gbp" ? "Business Profile location" : a.network === "youtube" ? "YouTube channel" : a.network === "linkedin" ? (a.kind === "organization" ? "LinkedIn Page" : "LinkedIn profile") : NETWORK_LABEL[a.network];
 export const STATUS_LABEL: Record<PostStatus, string> = {
   scheduled: "Scheduled", published: "Published", partial: "Partly published", failed: "Failed", cancelled: "Cancelled",
-  pending_approval: "Needs approval", changes_requested: "Changes requested",
+  pending_approval: "Needs approval", changes_requested: "Changes requested", draft: "AI draft",
 };
-export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber" };
+export const STATUS_BADGE: Record<PostStatus, string> = { scheduled: "blue", published: "teal", partial: "amber", failed: "amber", cancelled: "", pending_approval: "amber", changes_requested: "amber", draft: "" };
 export const canPost = (role?: string) => role === "owner" || role === "admin" || role === "editor";
 /** Owners, admins and approvers approve posts or send them back. */
 export const canApprove = (role?: string) => role === "owner" || role === "admin" || role === "approver";
@@ -501,3 +510,26 @@ export async function toStoryJpeg(file: File): Promise<Blob> {
 }
 
 export const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+// ---------- First comment ----------
+/** Networks where the first comment is the account's own reply rather than a comment. */
+export const FIRST_COMMENT_AS_REPLY: Network[] = ["threads", "bluesky", "mastodon", "x"];
+/** Networks that could take a first comment (each is switched on or off in admin). */
+export const FIRST_COMMENT_NETWORKS: Network[] = ["instagram", "facebook", "linkedin", "youtube", "threads", "bluesky", "mastodon", "x"];
+/** Most characters a first comment can have on each network. */
+export const FIRST_COMMENT_LIMIT: Partial<Record<Network, number>> = { instagram: 2200, facebook: 8000, linkedin: 1250, youtube: 10000, threads: 500, bluesky: 300, mastodon: 500, x: 280 };
+export const FIRST_COMMENT_MAX = 2200;
+/** What's wrong with this first comment for these accounts, or "". */
+export function firstCommentProblem(text: string, accounts: Pick<SocialAccount, "network" | "name" | "username" | "maxChars">[]) {
+  const t = text.trim();
+  if (!t) return "";
+  for (const a of accounts) {
+    const max = a.network === "mastodon" ? a.maxChars ?? 500 : FIRST_COMMENT_LIMIT[a.network] ?? FIRST_COMMENT_MAX;
+    if (textLength(t, a.network) > max) return `The first comment is too long for ${a.network === "mastodon" ? a.username : NETWORK_LABEL[a.network]} (up to ${max.toLocaleString()} characters${a.network === "x" ? ", a link counts as 23" : ""}).`;
+    if (a.network === "instagram" && (t.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) return "Instagram allows up to 30 hashtags in a comment.";
+  }
+  return t.length > FIRST_COMMENT_MAX ? `Keep the first comment to ${FIRST_COMMENT_MAX.toLocaleString()} characters.` : "";
+}
+/** Try a failed first comment again on one account. */
+export const retryFirstComment = async (workspaceId: string, postId: string, accountId: string) =>
+  (await api<{ post: Post }>(`/social/${workspaceId}/posts/${postId}/first-comment/${encodeURIComponent(accountId)}/retry`, { body: {} })).post;

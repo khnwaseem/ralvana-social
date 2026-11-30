@@ -49,7 +49,7 @@ export function PostPreview({ post, anchor, prices }: { post: Post; anchor: DOMR
       {post.approval && (post.status === "pending_approval" || post.status === "changes_requested") && <p className="peek-problem">{approvalLine(post)}</p>}
       {problem && <p className="peek-problem">{post.status === "scheduled" ? "Retrying: " : ""}{problem}</p>}
       <div className="row between" style={{ gap: 8, fontSize: 12.5 }}>
-        <span className="muted">{cost ? (cost.zero ? "Free post" : `About ${cost.amount}`) : ""}{cost && cost.free > 0 && !cost.zero ? ` · ${cost.free} free` : ""}</span>
+        <span className="muted">{post.status === "draft" ? "Not scheduled yet" : <>{cost ? (cost.zero ? "Free post" : `About ${cost.amount}`) : ""}{cost && cost.free > 0 && !cost.zero ? ` · ${cost.free} free` : ""}</>}</span>
         <span className="muted">Click for details</span>
       </div>
     </div>
