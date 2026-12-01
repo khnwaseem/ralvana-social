@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPost, postDate } from "@/lib/blog";
 import { faqLd, JsonLd, ORG_ID, pageMeta } from "@/lib/seo";
-import { accountUrl, SITE_URL } from "@/lib/site";
-import { Cta, PageHero } from "@/components/SitePage";
+import { SITE_URL } from "@/lib/site";
+import { PageHero } from "@/components/SitePage";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -43,19 +43,14 @@ export default async function Article({ params }: Props) {
           <div className="prose" dangerouslySetInnerHTML={{ __html: p.html }} />
           <nav className="row pager" aria-label="More articles"><Link className="btn" href="/blog">← All articles</Link></nav>
         </article>
-        <aside className="article-side">
-          {toc.length > 2 && (
+        {toc.length > 2 && (
+          <aside className="article-side">
             <nav className="card flat" aria-label="In this article">
               <span className="label">In this article</span>
               <ol>{toc.map((h) => <li key={h.id}><a href={`#${h.id}`}>{h.text}</a></li>)}</ol>
             </nav>
-          )}
-          <div className="card">
-            <h2>Plan it, then let it post</h2>
-            <p className="muted">Put next month&apos;s posts on one calendar. Ralvana Social publishes each one on time, to every network.</p>
-            <a className="btn primary" href={accountUrl("signup")}>Start free →</a>
-          </div>
-        </aside>
+          </aside>
+        )}
       </section>
       {related.length > 0 && (
         <section className="wrap sec">
@@ -65,7 +60,6 @@ export default async function Article({ params }: Props) {
           </ul>
         </section>
       )}
-      <Cta />
     </>
   );
 }

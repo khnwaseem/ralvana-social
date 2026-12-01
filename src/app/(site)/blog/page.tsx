@@ -3,7 +3,7 @@ import Link from "next/link";
 import { listPosts, postDate } from "@/lib/blog";
 import { JsonLd, pageMeta } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { Cta, PageHero } from "@/components/SitePage";
+import { PageHero } from "@/components/SitePage";
 
 // Articles come from WordPress (blog.ralvana.com, category social); the list is built again every few minutes.
 export const revalidate = 300;
@@ -50,7 +50,6 @@ export default async function Blog({ searchParams }: Props) {
           </nav>
         )}
       </section>
-      <Cta />
     </>
   );
 }
