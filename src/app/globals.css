@@ -1223,3 +1223,23 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .net-fit span { font-size: 12px; padding: 2px 8px; border: 1.5px solid var(--line); }
 .net-fit span.over { border-color: var(--danger); color: var(--danger); }
 @media (max-width: 600px) { .media-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+
+/* blog (/blog and /blog/<slug>) */
+.blog-list h3 { font-size: 19px; text-transform: none; letter-spacing: -0.01em; line-height: 1.2; }
+.pager { justify-content: space-between; align-items: center; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
+.article { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: start; padding-top: 8px; }
+.article > article { max-width: 72ch; }
+.article-side { position: sticky; top: 24px; display: grid; gap: 20px; }
+.article-side ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; }
+.article-side ol a { color: var(--ink); text-decoration: none; }
+.article-side ol a:hover { color: var(--blue); text-decoration: underline; }
+.article-side .card p { margin: 8px 0 16px; }
+.prose { font-size: 17px; line-height: 1.75; }
+.prose h2 { font-size: clamp(24px, 3vw, 30px); margin: 44px 0 14px; line-height: 1.15; scroll-margin-top: 24px; }
+.prose h3 { font-size: 20px; margin: 30px 0 10px; line-height: 1.2; font-stretch: 100%; scroll-margin-top: 24px; }
+.prose p { margin: 0 0 18px; }
+.prose ul, .prose ol { margin: 0 0 18px; padding-left: 24px; display: grid; gap: 8px; }
+.prose blockquote { margin: 0 0 18px; padding: 14px 18px; border-left: 5px solid var(--blue); background: var(--blue-soft); }
+.prose blockquote p:last-child { margin-bottom: 0; }
+.faq-title { font-size: clamp(22px, 3vw, 28px); }
+@media (max-width: 960px) { .article { grid-template-columns: 1fr; gap: 32px; } .article-side { position: static; } }

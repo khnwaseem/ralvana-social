@@ -7,7 +7,10 @@ import { BLOG_LIVE, BLOG_PATH, COMPANY_URL, LIVE_PLATFORMS, NETWORKS, SITE_DESCR
 
 const u = (p: string) => `${SITE_URL}${p}`;
 
-export function llmsTxt(f: PriceFacts | null) {
+type Article = { slug: string; title: string; description: string };
+
+/** `posts`: the newest blog articles (lib/blog.ts postIndex), listed under the blog. */
+export function llmsTxt(f: PriceFacts | null, posts: Article[] = []) {
   return `# Ralvana Social
 
 > ${SITE_DESCRIPTION}
@@ -30,7 +33,7 @@ ${LIVE_PLATFORMS.map((p) => `- [${p.name} scheduler](${u(`/platforms/${p.id}`)})
 - [How it works](${u("/how-it-works")}): Connect, plan, schedule and auto-post, step by step.
 - [FAQ](${u("/faq")}): Common questions and answers.
 - [Contact](${u("/contact")}): Support, sales, privacy and data deletion.
-${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, scheduling, content ideas and growth.\n` : ""}
+${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, scheduling, content ideas and growth. New articles every morning and evening.\n` : ""}${BLOG_LIVE && posts.length ? `\n## Latest articles\n\n${posts.slice(0, 30).map((p) => `- [${p.title}](${u(`${BLOG_PATH}/${p.slug}`)}): ${p.description}`).join("\n")}\n` : ""}
 ## Legal and support
 
 - [Privacy policy](${COMPANY_URL}/privacy)
@@ -46,8 +49,8 @@ ${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, sched
 `;
 }
 
-export function llmsFullTxt(f: PriceFacts | null) {
-  return `${llmsTxt(f)}
+export function llmsFullTxt(f: PriceFacts | null, posts: Article[] = []) {
+  return `${llmsTxt(f, posts)}
 ---
 
 # Ralvana Social in detail
