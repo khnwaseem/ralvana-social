@@ -1243,3 +1243,7 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .prose blockquote p:last-child { margin-bottom: 0; }
 .faq-title { font-size: clamp(22px, 3vw, 28px); }
 @media (max-width: 960px) { .article { grid-template-columns: 1fr; gap: 32px; } .article-side { position: static; } }
+.prose a { color: var(--blue); font-weight: 600; }
+.prose img, .prose video, .prose iframe { max-width: 100%; height: auto; }
+.prose figure { margin: 0 0 18px; }
+.prose figcaption { font-size: 14px; color: var(--ink-2); }
