@@ -33,7 +33,7 @@ ${LIVE_PLATFORMS.map((p) => `- [${p.name} scheduler](${u(`/platforms/${p.id}`)})
 - [How it works](${u("/how-it-works")}): Connect, plan, schedule and auto-post, step by step.
 - [FAQ](${u("/faq")}): Common questions and answers.
 - [Contact](${u("/contact")}): Support, sales, privacy and data deletion.
-${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, scheduling, content ideas and growth. New articles every morning and evening.\n` : ""}${BLOG_LIVE && posts.length ? `\n## Latest articles\n\n${posts.slice(0, 30).map((p) => `- [${p.title}](${u(`${BLOG_PATH}/${p.slug}`)}): ${p.description}`).join("\n")}\n` : ""}
+${BLOG_LIVE ? `- [Blog](${u(BLOG_PATH)}): Guides on social media planning, scheduling, content ideas and growth.\n` : ""}${BLOG_LIVE && posts.length ? `\n## Latest articles\n\n${posts.slice(0, 30).map((p) => `- [${p.title}](${u(`${BLOG_PATH}/${p.slug}`)}): ${p.description}`).join("\n")}\n` : ""}
 ## Legal and support
 
 - [Privacy policy](${COMPANY_URL}/privacy)
