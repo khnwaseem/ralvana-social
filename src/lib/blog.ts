@@ -30,7 +30,10 @@ const HEADERS = { Accept: "application/json", "User-Agent": "RalvanaSocial/1.0 (
 
 async function wp<T>(path: string, fresh = false): Promise<{ data: T; totalPages: number } | null> {
   try {
-    const res = await fetch(`${API}${path}`, {
+    // blog.ralvana.com sits behind Hostinger's CDN, which keeps old REST answers (a new article
+    // stayed missing for hours). A key that changes with each refresh window gets a fresh answer.
+    const url = `${API}${path}${path.includes("?") ? "&" : "?"}_fresh=${fresh ? Date.now() : Math.floor(Date.now() / (BLOG_REVALIDATE * 1000))}`;
+    const res = await fetch(url, {
       headers: HEADERS,
       signal: AbortSignal.timeout(15_000),
       ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: BLOG_REVALIDATE, tags: ["wordpress"] } }),
