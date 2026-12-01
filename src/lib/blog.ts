@@ -25,21 +25,44 @@ const decode = (s: string) => s
 export const strip = (html: string) => decode(html.replace(/<[^>]*>/g, " ")).replace(/\[…\]|\[\.\.\.\]/g, "").replace(/\s+/g, " ").trim();
 const slugify = (s: string) => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
-async function wp<T>(path: string): Promise<{ data: T; totalPages: number } | null> {
+// A plain User-Agent: some hosting firewalls turn away requests that only say "node".
+const HEADERS = { Accept: "application/json", "User-Agent": "RalvanaSocial/1.0 (+https://social.ralvana.com/blog)" };
+
+async function wp<T>(path: string, fresh = false): Promise<{ data: T; totalPages: number } | null> {
   try {
-    const res = await fetch(`${API}${path}`, { next: { revalidate: BLOG_REVALIDATE, tags: ["wordpress"] } });
-    if (!res.ok) return null;
-    return { data: (await res.json()) as T, totalPages: Number(res.headers.get("x-wp-totalpages") ?? 1) || 1 };
-  } catch {
+    const res = await fetch(`${API}${path}`, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(15_000),
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: BLOG_REVALIDATE, tags: ["wordpress"] } }),
+    });
+    if (!res.ok) {
+      console.error(JSON.stringify({ severity: "WARNING", msg: "blog: WordPress answered an error", detail: `${res.status} ${path}` }));
+      return null;
+    }
+    const text = await res.text();
+    try {
+      return { data: JSON.parse(text) as T, totalPages: Number(res.headers.get("x-wp-totalpages") ?? 1) || 1 };
+    } catch {
+      console.error(JSON.stringify({ severity: "WARNING", msg: "blog: WordPress answered something that isn't JSON", detail: `${path} ${text.slice(0, 200)}` }));
+      return null;
+    }
+  } catch (e) {
+    console.error(JSON.stringify({ severity: "WARNING", msg: "blog: WordPress could not be reached", detail: `${path} ${String((e as Error)?.message ?? e)}` }));
     return null;
   }
 }
 
-/** Ids of the "social" category and every category under it. */
-async function categoryIds(): Promise<number[]> {
-  const cats = (await wp<{ id: number; slug: string; parent: number }[]>("/categories?per_page=100&_fields=id,slug,parent"))?.data;
-  const root = cats?.find((c) => c.slug === BLOG_CATEGORY);
-  if (!cats || !root) return [];
+type Cat = { id: number; slug: string; parent: number };
+const CATS = "/categories?per_page=100&_fields=id,slug,parent";
+
+/** Ids of the "social" category and every category under it. Null when WordPress can't be read. */
+async function categoryIds(): Promise<number[] | null> {
+  let cats = (await wp<Cat[]>(CATS))?.data;
+  // A saved answer from before the category existed (or a failed read): ask WordPress again, uncached.
+  if (!Array.isArray(cats) || !cats.some((c) => c.slug === BLOG_CATEGORY)) cats = (await wp<Cat[]>(CATS, true))?.data;
+  if (!Array.isArray(cats)) return null;
+  const root = cats.find((c) => c.slug === BLOG_CATEGORY);
+  if (!root) return [];
   const ids = new Set([root.id]);
   for (let grew = true; grew;) {
     grew = false;
@@ -53,6 +76,7 @@ const toSummary = (p: WpPost): BlogSummary => ({ slug: p.slug, title: strip(p.ti
 /** One page of articles, newest first. Null when WordPress can't be reached. */
 export async function listPosts(page = 1): Promise<{ posts: BlogSummary[]; page: number; pages: number } | null> {
   const ids = await categoryIds();
+  if (!ids) return null;
   if (!ids.length) return { posts: [], page: 1, pages: 1 };
   const n = Math.max(1, Math.min(500, Math.floor(page) || 1));
   const r = await wp<WpPost[]>(`/posts?per_page=${PER_PAGE}&page=${n}&categories=${ids.join(",")}&_fields=${FIELDS}`);
@@ -63,7 +87,7 @@ export async function listPosts(page = 1): Promise<{ posts: BlogSummary[]; page:
 /** Every article, small (sitemap, RSS, llms.txt). */
 export async function postIndex(): Promise<(BlogSummary & { description: string })[]> {
   const ids = await categoryIds();
-  if (!ids.length) return [];
+  if (!ids?.length) return [];
   const out: (BlogSummary & { description: string })[] = [];
   for (let page = 1; page <= 20; page++) {
     const r = await wp<WpPost[]>(`/posts?per_page=100&page=${page}&categories=${ids.join(",")}&_fields=${FIELDS}`);
@@ -103,7 +127,7 @@ export async function getPost(slug: string): Promise<{ post: BlogPost; related: 
   if (!/^[a-z0-9%-]{1,200}$/i.test(slug)) return null;
   const [r, ids] = await Promise.all([wp<WpPost[]>(`/posts?slug=${encodeURIComponent(slug)}&_fields=${FIELDS},tags,content`), categoryIds()]);
   const p = r?.data[0];
-  if (!p?.content || !p.categories.some((c) => ids.includes(c))) return null;
+  if (!p?.content || !ids || !p.categories.some((c) => ids.includes(c))) return null;
   const tagNames = p.tags?.length ? ((await wp<{ name: string }[]>(`/tags?include=${p.tags.join(",")}&_fields=name`))?.data ?? []).map((t) => decode(t.name)) : [];
   const { html, toc, faq } = shape(cleanWpHtml(p.content.rendered));
   const words = strip(html).split(" ").length;
