@@ -1,6 +1,5 @@
 // The public blog at /blog. Articles live in the shared Ralvana WordPress (blog.ralvana.com, the
-// same setup as eSkillsfy's sites): the Ralvana API publishes two a day there, the team can write
-// more in WordPress, and each product site shows only its own category. This site shows "social"
+// same setup as eSkillsfy's sites): articles are published there in WordPress, and each product site shows only its own category. This site shows "social"
 // (and any category under it). blog.ralvana.com itself is kept out of search engines, so every
 // article has one public address: social.ralvana.com/blog/<slug>.
 // Read on the server only (WORDPRESS_API_URL), built again every few minutes (ISR).

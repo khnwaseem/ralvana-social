@@ -5,7 +5,7 @@ import { JsonLd, pageMeta } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { Cta, PageHero } from "@/components/SitePage";
 
-// New articles go up twice a day (from blog.ralvana.com); the list is built again every few minutes.
+// Articles come from WordPress (blog.ralvana.com, category social); the list is built again every few minutes.
 export const revalidate = 300;
 type Props = { searchParams: Promise<{ page?: string }> };
 
@@ -23,11 +23,11 @@ export default async function Blog({ searchParams }: Props) {
   return (
     <>
       <JsonLd data={{ "@context": "https://schema.org", "@type": "Blog", name: `${SITE_NAME} blog`, url: `${SITE_URL}/blog`, description: DESCRIPTION, blogPost: posts.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: `${SITE_URL}/blog/${p.slug}`, datePublished: p.publishedAt })) }} />
-      <PageHero crumbs={[{ name: "Blog", path: "/blog" }]} kicker="Blog" title="Plan better," accent="post smarter"
-        lead="Practical guides on planning, scheduling and growing on social media. New articles every morning and evening." />
+      <PageHero crumbs={[{ name: "Blog", path: "/blog" }]} kicker="Blog" title="Ralvana Social" accent="blog"
+        lead="Guides and tips on planning, scheduling and growing your social media." />
       <section className="wrap sec" style={{ paddingTop: 16 }}>
         {posts.length === 0 ? (
-          <p className="muted">{data ? "The first articles are on their way. Check back soon." : "Articles couldn't be loaded just now. Please try again in a minute."}</p>
+          data ? null : <p className="muted">Articles couldn&apos;t be loaded just now. Please try again in a minute.</p>
         ) : (
           <ul className="links blog-list">
             {posts.map((p) => (

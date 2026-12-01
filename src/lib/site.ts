@@ -44,7 +44,7 @@ export function accountUrl(page: "login" | "signup", path = "/dashboard", extra:
 }
 
 // The public blog: articles come from the shared WordPress at blog.ralvana.com, category "social"
-// (two a day written by the Ralvana API, plus any the team writes; see lib/blog.ts). Never link to
+// (see lib/blog.ts). Never link to
 // blog.ralvana.com itself. BLOG_LIVE adds the blog to the header, footer, sitemap and llms.txt.
 export const BLOG_PATH = "/blog";
 export const BLOG_LIVE = true;
