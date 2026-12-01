@@ -43,8 +43,9 @@ export function accountUrl(page: "login" | "signup", path = "/dashboard", extra:
   return `${ACCOUNT_URL}/${page}?${q}`;
 }
 
-// The public blog (posts come from a private, headless WordPress; never link to blog.ralvana.com).
-// Flip BLOG_LIVE to true when /blog ships: it adds the blog to the header, footer, sitemap and llms.txt.
+// The public blog: articles come from the Ralvana API (written twice a day, managed on the admin
+// Blog page; see lib/blog.ts). Never link to blog.ralvana.com. BLOG_LIVE adds the blog to the
+// header, footer, sitemap and llms.txt.
 export const BLOG_PATH = "/blog";
-export const BLOG_LIVE = false;
+export const BLOG_LIVE = true;
 export const SUPPORT_EMAIL = "support@ralvana.com";
