@@ -151,7 +151,7 @@ export async function forPost(workspaceId: string, item: LibraryItem, mode: "pos
 
 // ---------- Google Drive (Google Picker) ----------
 type G = {
-  accounts: { oauth2: { initTokenClient: (o: { client_id: string; scope: string; callback: (r: { access_token?: string; error?: string }) => void; error_callback?: (e: { type?: string }) => void }) => { requestAccessToken: (o?: { prompt?: string }) => void } } };
+  accounts: { oauth2: { initTokenClient: (o: { client_id: string; scope: string; include_granted_scopes?: boolean; callback: (r: { access_token?: string; error?: string }) => void; error_callback?: (e: { type?: string }) => void }) => { requestAccessToken: (o?: { prompt?: string }) => void } } };
   picker: {
     PickerBuilder: new () => PickerBuilder; DocsView: new (id?: string) => { setIncludeFolders: (v: boolean) => unknown; setMimeTypes: (m: string) => unknown };
     ViewId: { DOCS_IMAGES_AND_VIDEOS: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string };
@@ -177,6 +177,9 @@ export async function pickFromDrive(cfg: DrivePicker): Promise<{ files: { id: st
   const token = driveToken && driveToken.until > Date.now() ? driveToken.token : await new Promise<string>((resolve, reject) => {
     const client = g.accounts.oauth2.initTokenClient({
       client_id: cfg.clientId, scope: cfg.scope,
+      // Ask for drive.file only. Without this Google adds the YouTube scopes the person gave the same
+      // OAuth client, and later the YouTube sign-in picks drive.file up the same way.
+      include_granted_scopes: false,
       callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error("Google sign-in was cancelled."))),
       error_callback: () => reject(new Error("Google sign-in was cancelled.")),
     });
