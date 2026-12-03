@@ -5,7 +5,7 @@
 import { api } from "./api";
 
 export type AutoNetwork = "instagram" | "youtube" | "bluesky" | "mastodon";
-export type ManualNetwork = "facebook" | "linkedin" | "x" | "tiktok" | "threads" | "pinterest" | "other";
+export type ManualNetwork = "youtube" | "facebook" | "linkedin" | "x" | "tiktok" | "threads" | "pinterest" | "other";
 export type RivalNetwork = AutoNetwork | ManualNetwork;
 
 export type RivalPost = { id: string; text: string; at: string; url: string; imageUrl: string; likes: number | null; comments: number | null; shares: number | null; views?: number | null; engagement: number };
@@ -13,7 +13,7 @@ export type RivalTotals = { posts: number; likes: number | null; comments: numbe
 export type RivalDay = { date: string; followers: number | null; mediaCount: number | null; note: string; byName: string; source: "auto" | "manual" };
 export type Competitor = {
   id: string; network: RivalNetwork; networkLabel: string; mode: "auto" | "manual"; portfolioId: string | null;
-  name: string; username: string; pictureUrl: string; url: string; status: "active" | "paused"; pauseReason: "" | "user" | "wallet";
+  name: string; username: string; pictureUrl: string; url: string; status: "active" | "paused"; pauseReason: "" | "user" | "wallet" | "youtube";
   lastError: string; checkedAt: string | null; createdAt: string; createdByName: string;
   followers: number | null; following: number | null; mediaCount: number | null; followerChange: number | null; followerChangePct: number | null;
   history: RivalDay[]; totals: RivalTotals | null; postsPerWeek: number | null; postsInPeriod: number | null; topPosts: RivalPost[];
