@@ -305,7 +305,7 @@ function CompetitorCard({ workspaceId, c, days, editor, portfolios, cur, onChang
         <div className="stack" style={{ gap: 2, minWidth: 0 }}>
           <span className="row" style={{ gap: 6 }}>
             <b className="rv-name">{c.name}</b>
-            {c.status === "paused" && <span className="badge amber">{c.pauseReason === "wallet" ? "Paused: wallet empty" : "Paused"}</span>}
+            {c.status === "paused" && <span className="badge amber">{c.pauseReason === "wallet" ? "Paused: wallet empty" : c.pauseReason === "youtube" ? "Stopped: YouTube rules" : "Paused"}</span>}
           </span>
           <span className="muted row" style={{ gap: 6, fontSize: 13 }}>
             <NetLogo net={c.network} size={16} /> {c.networkLabel}{c.username ? ` · ${c.username}` : ""}
@@ -323,6 +323,7 @@ function CompetitorCard({ workspaceId, c, days, editor, portfolios, cur, onChang
       </div>
 
       {c.lastError && <p className="notice" role="status" style={{ margin: 0 }}>{c.lastError}</p>}
+      {c.status === "paused" && c.pauseReason === "youtube" && <p className="notice" role="status" style={{ margin: 0 }}>YouTube&apos;s API rules don&apos;t let Ralvana keep reading other channels every day, so this competitor is no longer read or charged, and numbers older than 30 days are deleted. Remove it and add the channel again by hand to keep tracking it.</p>}
       {c.status === "paused" && c.pauseReason === "wallet" && <p className="notice" role="status" style={{ margin: 0 }}>Your wallet ran out, so Ralvana stopped reading this competitor. It starts again by itself the day after you recharge. <Link className="link" href="/dashboard/settings#wallet" onClick={askRecharge}>Recharge</Link></p>}
 
       {c.mode === "auto" && c.topPosts.length > 0 && (
@@ -376,7 +377,7 @@ function CompetitorCard({ workspaceId, c, days, editor, portfolios, cur, onChang
       {editor && (
         <div className="row rv-actions">
           {c.mode === "auto" && c.status === "active" && <button className="btn sm" disabled={!!busy} onClick={() => run("refresh", async () => { await refreshCompetitor(workspaceId, c.id, days); return "Updated."; })}>{busy === "refresh" ? "Reading…" : "Refresh"}</button>}
-          {c.status === "active"
+          {c.pauseReason === "youtube" ? null : c.status === "active"
             ? <button className="btn sm" disabled={!!busy} onClick={() => run("pause", async () => { await updateCompetitor(workspaceId, c.id, { paused: true }, days); return "Paused. It isn't read or charged until you resume it."; })}>Pause</button>
             : <button className="btn sm" disabled={!!busy} onClick={() => run("resume", async () => { await updateCompetitor(workspaceId, c.id, { paused: false }, days); return "Tracking again."; })}>Resume</button>}
           {portfolios.length > 0 && (
