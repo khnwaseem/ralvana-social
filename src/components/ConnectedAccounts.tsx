@@ -1,5 +1,6 @@
 "use client";
-// Settings → Connected social accounts. Facebook Pages and the Instagram professional accounts
+// Settings → Social accounts: a "Connected (N)" list first (network logo on each picture, a
+// Connected or Needs reconnecting badge), then "Add another account" with the Connect buttons. Facebook Pages and the Instagram professional accounts
 // linked to them connect in one Facebook login. LinkedIn connects a personal profile now, and
 // company Pages once LinkedIn approves the Community Management API. YouTube connects one channel per
 // Google sign-in, and Pinterest one account per sign-in. TikTok shows only once it's set up on the
@@ -14,6 +15,7 @@ import { NextAfterConnect } from "@/components/GetStarted";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { PlatformLogo } from "@/components/PlatformLogo";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PlatformPrices } from "@/components/PlatformPrices";
@@ -127,24 +129,32 @@ export function ConnectedAccounts() {
 
   return (
     <section id="accounts" className="card stack">
-      <h2>Connected social accounts</h2>
+      <h2>Social accounts</h2>
       <Result />
       <NextAfterConnect workspace={w} />
       <InlineMsg msg={msg} />
       {error && <p className="error">{error}</p>}
       {gbpPickId && allowed && <GbpPicker workspaceId={w.id} pickId={gbpPickId} onDone={async (text) => { setMsg({ ok: true, text }); await reload(); }} />}
-      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.gbp ? " On Google Business Profile you sign in with the Google account that manages the business, then pick its locations." : ""}{available?.telegram ? " For Telegram you make Ralvana's bot an admin of your channel or group and post a code there." : ""}{available?.mastodon ? " On Mastodon you sign in on your own server." : ""}{available?.tumblr ? " On Tumblr you allow access once and every blog you run connects." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
 
+      <h3 className="acct-head">Connected{accounts ? ` (${accounts.length})` : ""}</h3>
       {accounts && accounts.length > 0 && (
         <ul className="acct-list">
           {accounts.map((a) => (
             <li key={a.id}>
-              <Avatar src={a.pictureUrl} name={a.name} />
-              <span className="stack" style={{ gap: 0, minWidth: 0 }}>
-                <b>{accountLabel(a)}</b>
+              <span className="acct-avatar">
+                <Avatar src={a.pictureUrl} name={a.name} size={44} />
+                <PlatformLogo id={a.network} size={22} />
+              </span>
+              <span className="stack" style={{ gap: 2, minWidth: 0 }}>
+                <span className="row" style={{ gap: 8 }}>
+                  <b>{accountLabel(a)}</b>
+                  {a.status === "needs_reconnect"
+                    ? <span className="badge amber">Needs reconnecting</span>
+                    : <span className="badge teal"><span className="dot" aria-hidden="true" />Connected</span>}
+                </span>
                 {a.network === "gbp" && a.address && <span className="muted" style={{ fontSize: 13 }}>{a.address}</span>}
                 <span className="muted" style={{ fontSize: 13 }}>{accountKind(a)} · connected by {a.connectedByName}{priceOf(a.network) ? ` · ${priceOf(a.network)!.accountRate ? `${money(priceOf(a.network)!.accountRate, cur, "rate")}/month, ` : ""}${money(priceOf(a.network)!.postRate, cur, "rate")}/post` : ""}{prices?.welcomePosts ? ` · ${prices.accountsFree?.[a.id] ?? 0} of ${prices.welcomePosts} free posts left` : ""}</span>
-                {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Needs reconnecting. {a.lastError}</span>}
+                {a.status === "needs_reconnect" && <span className="error" style={{ fontSize: 13 }}>Reconnect to keep posting. {a.lastError}</span>}
                 {a.status === "active" && a.expiresAt && (
                   <span className={expiringSoon(a) ? "error" : "muted"} style={{ fontSize: 13 }}>LinkedIn connection lasts until {fmtDay(a.expiresAt)}. Reconnect before then to keep posting.</span>
                 )}
@@ -159,9 +169,11 @@ export function ConnectedAccounts() {
           ))}
         </ul>
       )}
-      {accounts && !accounts.length && <p className="muted">No accounts connected yet.</p>}
+      {accounts && !accounts.length && <p className="acct-empty muted">No accounts connected yet. Pick a network below to connect your first one.</p>}
       {limited && <p className="muted" style={{ fontSize: 13 }}>You work on some clients only, so you see just their accounts here. An owner or admin connects and disconnects accounts.</p>}
 
+      <h3 className="acct-head acct-add">{accounts?.length ? "Add another account" : "Connect an account"}</h3>
+      <p className="muted" style={{ fontSize: 13 }}>You sign in on each network&apos;s own page. On Facebook you choose which Pages to share, and Instagram Business and Creator accounts linked to them connect too. On LinkedIn you connect your own profile. On YouTube you pick a channel on Google&apos;s screen. On Pinterest{available?.tiktok ? " and TikTok" : ""} you allow access for the account you&apos;re signed in to.{available?.bluesky ? " On Bluesky you sign in on Bluesky's page (no app password needed)." : ""}{available?.threads ? " On Threads you allow access for the profile you're signed in to." : ""}{available?.gbp ? " On Google Business Profile you sign in with the Google account that manages the business, then pick its locations." : ""}{available?.telegram ? " For Telegram you make Ralvana's bot an admin of your channel or group and post a code there." : ""}{available?.mastodon ? " On Mastodon you sign in on your own server." : ""}{available?.tumblr ? " On Tumblr you allow access once and every blog you run connects." : ""}{available?.x ? " On X you allow access for the account you're signed in to. X charges for every post, so posts to X are paid from your wallet." : ""} Ralvana never sees your passwords.</p>
       {allowed && !verified ? (
         <div className="stack" style={{ gap: 8, alignItems: "flex-start" }}>
           <div className="row">
