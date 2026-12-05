@@ -204,8 +204,15 @@ footer.ft { border-top: 2px solid var(--rule); margin-top: 88px; padding-block: 
 .theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
 
 /* Social: connected accounts, composer, post lists, calendar */
-.acct-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.acct-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.acct-list { list-style: none; margin: 0; padding: 0; border: 2px solid var(--rule); border-left: 6px solid var(--teal); background: var(--paper); }
+.acct-list li { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.acct-list li:last-child { border-bottom: 0; }
+.acct-head { margin: 8px 0 0; font-size: 17px; }
+.acct-add { margin-top: 18px; padding-top: 18px; border-top: 2px solid var(--rule); }
+.acct-empty { margin: 0; padding: 14px 16px; border: 2px dashed var(--line); }
+.acct-avatar { position: relative; flex: none; width: 50px; height: 50px; }
+.acct-avatar > .acct-img, .acct-avatar > .acct-pic { width: 44px; height: 44px; }
+.acct-avatar > .plat-logo { position: absolute; right: -2px; bottom: -2px; box-shadow: 0 0 0 2px var(--paper); }
 .acct-img, .acct-pic { border: 2px solid var(--rule); object-fit: cover; flex: none; }
 .acct-pic { display: grid; place-items: center; background: var(--blue-soft); color: var(--blue-ink); font-weight: 800; font-family: var(--display); }
 .pick { display: flex; flex-wrap: wrap; gap: 10px; }
