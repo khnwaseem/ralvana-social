@@ -130,7 +130,7 @@ export default function Settings() {
             <Link className="btn sm" href="/dashboard/billing">See every charge →</Link>
           </div>
           <WalletPanel workspaceId={w.id} currency={w.currency as Currency} manager={manager} onPaid={() => { refresh(); reload(); }}
-            footer={<p className="muted" style={{ fontSize: 13 }}>You can also recharge any of your workspaces on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
+            footer={<p className="muted" style={{ fontSize: 13 }}>This is your Ralvana account wallet, shared with Reach and Bio. See what every product used on <a className="link" href={`${ACCOUNT_URL}/account/wallet`}>ralvana.com/account/wallet</a>.</p>} />
         </section>}
 
         <section id="approvals" className="card stack">
