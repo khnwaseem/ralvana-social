@@ -150,7 +150,7 @@ export function PostPanel({ post: p, workspaceId, canEdit, role, prices, account
                       : t.status === "scheduled" && t.progress != null ? <span className="muted">Uploading, {Math.round(t.progress * 100)}% sent</span>
                       : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status]}{t.error ? `. ${t.error}` : ""}</span>}
                     {t.note && <span className="muted"> {t.note}</span>}
-                    {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                    {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix} Nothing was charged for this failed post.</span>}
                     {t.comment?.status === "posted" && <span className="muted" style={{ display: "block" }}>First comment added{t.comment.url && t.comment.url !== t.url ? <> · <a className="link" href={t.comment.url} target="_blank" rel="noopener noreferrer">view ↗</a></> : null}</span>}
                     {t.comment?.status === "failed" && (
                       <span style={{ display: "block" }}>

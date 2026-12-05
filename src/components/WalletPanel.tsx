@@ -93,6 +93,9 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
           ["Available now", money(w!.availableMinor, cur),
             uncharged > 0 ? `${money(uncharged, cur)} of earlier use isn't paid yet. When you recharge, the balance covers what it can and the rest is written off`
             : out ? "Nothing left for paid posts and AI. Recharge to keep posting" : "What new paid posts and AI can spend", out ? "out" : low ? "low" : ""],
+          ...((w!.scheduledPosts ?? 0) > 0 ? [["Scheduled posts", money(w!.scheduledMinor ?? 0, cur),
+            `${w!.scheduledPosts} post${w!.scheduledPosts === 1 ? "" : "s"} waiting. Nothing is taken until each one publishes, and a failed post is never charged${(w!.scheduledMinor ?? 0) > w!.availableMinor ? ". Recharge before they're due, or the paid ones won't go out" : ""}`,
+            (w!.scheduledMinor ?? 0) > w!.availableMinor ? "low" : ""]] : []),
         ] : [
           ["Wallet balance", w ? money(w.balanceMinor, cur) : "…", w?.contract ? `All contract workspaces together: ${money(w.poolMinor ?? 0, cur)}` : "Money you've added", ""],
           ["Used this month", w ? money(w.monthUsageMinor, cur) : "…", w?.contract ? "Use beyond what your contract includes" : "Posts and AI so far", ""],

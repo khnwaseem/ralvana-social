@@ -68,7 +68,7 @@ export function PostList({ posts, workspaceId, canEdit, role, onChange, onMessag
                     : t.status === "scheduled" && t.progress != null && !t.error ? <span className="muted">uploading to {NETWORK_LABEL[t.network]}, {Math.round(t.progress * 100)}% sent</span>
                     : <span className={t.status === "failed" ? "error" : "muted"}>{STATUS_LABEL[t.status].toLowerCase()}{t.error ? `. ${t.error}` : ""}</span>}
                   {t.note && <span className="muted"> {t.note}</span>}
-                  {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix}</span>}
+                  {t.status === "failed" && t.fix && <span className="fix" style={{ display: "block" }}>How to fix it: {t.fix} Nothing was charged for this failed post.</span>}
                   {t.comment?.status === "posted" && <span className="muted"> · {t.comment.url && t.comment.url !== t.url ? <a className="link" href={t.comment.url} target="_blank" rel="noopener noreferrer">first comment added ↗</a> : "first comment added"}</span>}
                   {t.comment?.status === "failed" && (
                     <span style={{ display: "block" }}>
