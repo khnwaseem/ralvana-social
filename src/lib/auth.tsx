@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { setUser(null); }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { window.addEventListener("account-blocked", refresh); return () => window.removeEventListener("account-blocked", refresh); }, [refresh]);
 
   const choose = (id: string) => { setCurrentId(id); try { localStorage.setItem(KEY, id); } catch { /* ignore */ } };
   const current = workspaces.find((w) => w.id === currentId) ?? null;
