@@ -12,6 +12,7 @@ import { GetStarted } from "@/components/GetStarted";
 import { PlatformLogo } from "@/components/PlatformLogo";
 import { canApprove, canPost, useAccounts, usePosts, type Post } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
+import { trackOnce } from "@/lib/track";
 
 const DAY = 86_400_000;
 
@@ -49,6 +50,9 @@ function Home() {
   }, []);
   const { posts } = usePosts(w.id, { from: range.from, to: range.to });
   const [inboxOpen, setInboxOpen] = useState<number | null>(null);
+  // Sign-up finishes on ralvana.com and lands here with ?welcome=1: count it once per account.
+  const welcome = !!params.get("welcome");
+  useEffect(() => { if (welcome && user?.id) trackOnce(`sign_up:${user.id}`, "sign_up", { method: "email", product: "social" }); }, [welcome, user?.id]);
   useEffect(() => { inboxCount(w.id).then((r) => setInboxOpen(r.open)).catch(() => setInboxOpen(0)); }, [w.id]);
 
   const now = Date.now();
