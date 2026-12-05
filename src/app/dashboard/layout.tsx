@@ -19,6 +19,7 @@ import { isLimited, reviewsMine, useAccounts } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
 import { useSupportUnread } from "@/components/SupportChat";
 import { NAV_REVEAL } from "@/lib/onboarding";
+import { BlockedScreen } from "@/components/Blocked";
 
 type Item = { href: string; label: string };
 type Group = { label: string; icon: string; items: Item[] };
@@ -177,11 +178,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const supportUnread = useSupportUnread(!!user, path);
   // The weekly summary goes out Monday morning in the person's own time zone.
-  const signedIn = !!user;
+  const signedIn = !!user && !user.blocked;
   useEffect(() => { if (signedIn) syncTimeZone(); }, [signedIn]);
 
   useEffect(() => { if (user === null) window.location.replace(accountUrl("login", path)); }, [user, path, router]);
   if (!user) return <p className="wrap muted" style={{ paddingTop: 48 }}>Loading…</p>;
+  // A blocked account sees only the notice and the Contact us chat, on every dashboard page.
+  if (user.blocked) return <BlockedScreen />;
 
   const role = current?.role ?? "";
   // Who sees what: AI helper and AI month planner while switched on, Reviews once a location is connected, Usage & billing

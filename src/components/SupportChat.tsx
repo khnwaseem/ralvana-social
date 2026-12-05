@@ -12,6 +12,9 @@ type Att = { id: string; type: string; bytes: number };
 type Msg = { id: string; from: "customer" | "team"; name: string; body: string; at: string; attachments?: Att[] };
 type Row = { id: string; ref: string; subject: string; status: "open" | "closed"; updatedAt: string; createdAt: string; lastFrom: "customer" | "team"; preview: string; unread: boolean; workspaceName: string };
 type Conversation = Row & { messages: Msg[]; full: boolean };
+// A blocked account (admin → Blocked accounts) can send a few messages in total; the API says how many are left.
+type Blocked = { limit: number; used: number; left: number };
+type WithBlock<T> = T & { blocked?: Blocked };
 
 export const SUPPORT_EVENT = "support-changed";
 const changed = () => window.dispatchEvent(new Event(SUPPORT_EVENT));
@@ -133,17 +136,26 @@ export function SupportChat({ product, workspaceId }: { product: "social" | "acc
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const seen = useCallback((r: { blocked?: Blocked }) => setBlocked(r.blocked ?? null), []);
 
-  const load = useCallback(() => api<{ conversations: Row[] }>("/support/conversations").then((r) => { setRows(r.conversations); if (!r.conversations.length) setNewOpen(true); }).catch((e) => setErr((e as Error).message)), []);
+  const load = useCallback(() => api<WithBlock<{ conversations: Row[] }>>("/support/conversations").then((r) => { setRows(r.conversations); seen(r); if (!r.conversations.length) setNewOpen(true); }).catch((e) => setErr((e as Error).message)), [seen]);
   useEffect(() => { load(); }, [load]);
   const pick = (id: string) => { setNewOpen(false); router.replace(id ? `${path}?c=${id}` : path, { scroll: false }); };
 
   return (
     <div className="stack" style={{ gap: 18 }}>
       {err && <p className="notice" role="alert">{err}</p>}
+      {blocked && (
+        <p className="notice" role="status">
+          {blocked.left
+            ? `While your account is blocked you can send ${blocked.left} more message${blocked.left === 1 ? "" : "s"} (${blocked.limit} in total). Tell us who you are and what you use Ralvana for.`
+            : `You've sent the ${blocked.limit} messages allowed while your account is blocked. Our team will read them and answer here and by email.`}
+        </p>
+      )}
       <div className={`chat-grid${selected || newOpen ? " has-open" : ""}`}>
         <section className="chat-list stack" aria-label="Your conversations" style={{ gap: 10 }}>
-          <button className="btn primary" onClick={() => { router.replace(path, { scroll: false }); setNewOpen(true); }}>+ New message</button>
+          <button className="btn primary" disabled={blocked?.left === 0} onClick={() => { router.replace(path, { scroll: false }); setNewOpen(true); }}>+ New message</button>
           {rows === null ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted" style={{ fontSize: 14 }}>No conversations yet.</p> : (
             <ul className="chat-rows">
               {rows.map((r) => (
@@ -159,8 +171,8 @@ export function SupportChat({ product, workspaceId }: { product: "social" | "acc
           )}
         </section>
         <section className="chat-thread" aria-label="Conversation">
-          {selected ? <Thread key={selected} id={selected} onBack={() => pick("")} onChange={load} />
-            : newOpen ? <NewConversation product={product} workspaceId={workspaceId} canCancel={!!rows?.length} onCancel={() => setNewOpen(false)} onStarted={(c) => { load(); pick(c.id); }} />
+          {selected ? <Thread key={selected} id={selected} onBack={() => pick("")} onChange={load} onBlocked={seen} canWrite={blocked?.left !== 0} />
+            : newOpen && blocked?.left !== 0 ? <NewConversation product={product} workspaceId={workspaceId} canCancel={!!rows?.length} onCancel={() => setNewOpen(false)} onStarted={(c) => { seen(c); load(); pick(c.id); }} />
             : <div className="card flat stack chat-empty"><h2>Pick a conversation</h2><p className="muted">Or start a new message. We answer here and by email.</p></div>}
         </section>
       </div>
@@ -168,7 +180,7 @@ export function SupportChat({ product, workspaceId }: { product: "social" | "acc
   );
 }
 
-function NewConversation({ product, workspaceId, canCancel, onCancel, onStarted }: { product: "social" | "account"; workspaceId?: string; canCancel: boolean; onCancel: () => void; onStarted: (c: Conversation) => void }) {
+function NewConversation({ product, workspaceId, canCancel, onCancel, onStarted }: { product: "social" | "account"; workspaceId?: string; canCancel: boolean; onCancel: () => void; onStarted: (c: WithBlock<Conversation>) => void }) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -176,7 +188,7 @@ function NewConversation({ product, workspaceId, canCancel, onCancel, onStarted 
   const att = useAttachments("/support/attachments");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr("");
-    try { onStarted(await api<Conversation>("/support/conversations", { body: { subject, body, product, workspaceId, attachments: att.ids } })); att.clear(); }
+    try { onStarted(await api<WithBlock<Conversation>>("/support/conversations", { body: { subject, body, product, workspaceId, attachments: att.ids } })); att.clear(); }
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -199,7 +211,7 @@ function NewConversation({ product, workspaceId, canCancel, onCancel, onStarted 
   );
 }
 
-function Thread({ id, onBack, onChange }: { id: string; onBack: () => void; onChange: () => void }) {
+function Thread({ id, onBack, onChange, onBlocked, canWrite }: { id: string; onBack: () => void; onChange: () => void; onBlocked: (r: { blocked?: Blocked }) => void; canWrite: boolean }) {
   const [c, setC] = useState<Conversation | null>(null);
   const [err, setErr] = useState("");
   const [body, setBody] = useState("");
@@ -217,7 +229,7 @@ function Thread({ id, onBack, onChange }: { id: string; onBack: () => void; onCh
     e?.preventDefault();
     if ((!body.trim() && !att.ids.length) || att.busy) return;
     setBusy(true); setErr("");
-    try { setC(await api<Conversation>(`/support/conversations/${id}/messages`, { body: { body, attachments: att.ids } })); setBody(""); att.clear(); onChange(); }
+    try { const r = await api<WithBlock<Conversation>>(`/support/conversations/${id}/messages`, { body: { body, attachments: att.ids } }); setC(r); onBlocked(r); setBody(""); att.clear(); onChange(); }
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   };
 
@@ -246,7 +258,7 @@ function Thread({ id, onBack, onChange }: { id: string; onBack: () => void; onCh
         <div ref={end} />
       </div>
       {err && <p className="notice" role="alert">{err}</p>}
-      {c.full ? <p className="notice">This conversation is full. Please start a new message.</p> : (
+      {!canWrite ? null : c.full ? <p className="notice">This conversation is full. Please start a new message.</p> : (
         <form className="stack" style={{ gap: 10 }} onSubmit={send}>
           <label className="field">{c.status === "closed" ? "Write again to reopen it" : "Your reply"}
             <textarea className="input" rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)}

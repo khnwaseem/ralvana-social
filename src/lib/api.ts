@@ -16,6 +16,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     signal: init.signal,
   });
   const data = await res.json().catch(() => ({}));
+  // Blocked while signed in (admin → Blocked accounts): the account context reloads and shows the blocked screen.
+  if (!res.ok && data.code === "account_blocked" && typeof window !== "undefined") window.dispatchEvent(new Event("account-blocked"));
   if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, res.status, data.code ?? "");
   return data as T;
 }
