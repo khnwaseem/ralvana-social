@@ -162,12 +162,12 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
       <details className="card" style={{ padding: 16 }}>
         <summary style={{ cursor: "pointer", fontWeight: 700 }}>How the wallet works</summary>
         <ul className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "10px 0 0", paddingLeft: 18 }}>
-          <li>Every workspace has its own wallet in its own currency. An agency can keep one per client.</li>
-          <li>Ralvana Social is prepaid. Connecting accounts and team seats are free, and each social account you connect gets its first few posts free, once. Paid work, such as published posts (X posts and videos cost more) and AI credits, is paid from this wallet at the rates on the pricing page.</li>
+          <li>One wallet for your whole Ralvana account. Social, Reach and Bio all take what you use from it, so you recharge once. Workspaces you help run for someone else use their wallet.</li>
+          <li>Ralvana is prepaid. In Social, connecting accounts and team seats are free, and each social account you connect gets its first few posts free, once. Paid work, such as published posts (X posts and videos cost more) and AI credits, is paid from this wallet at the rates on the pricing page.</li>
           <li>Each paid post and AI use comes off the balance the moment it happens, so the balance is always what you have left. Compose shows the price before you post.</li>
           <li>When the balance can&apos;t cover a paid post or AI, it pauses (free posts still go out), and a scheduled post that comes due without enough money waits as &quot;Not published&quot; until you add money and press Retry.</li>
           <li>Nothing is billed later. Each month you get a statement of what was taken, already paid. You never owe more than you added.</li>
-          <li>Wallet money never expires while the workspace is active. Your first payment fixes the workspace&apos;s currency.</li>
+          <li>Wallet money never expires while your account is active. Your first payment fixes the wallet&apos;s currency.</li>
         </ul>
       </details>
 
