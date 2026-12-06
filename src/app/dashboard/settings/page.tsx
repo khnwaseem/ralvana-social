@@ -18,6 +18,7 @@ import { InlineMsg } from "@/components/InlineMsg";
 import { AccessControls, NO_ACCESS, RoleGuide, clientsLabel, limitable } from "@/components/TeamAccess";
 import { usePortfolios } from "@/lib/portfolios";
 import type { MemberAccess } from "@/lib/types";
+import { ProductSettings } from "@/components/Products";
 
 type Member = { userId: string; email: string; name: string; role: string; roleLabel: string; seat: boolean; access?: MemberAccess };
 type Invite = { id: string; email: string; role: string; roleLabel: string; seat: boolean; invitedByName: string; createdAt: string; sentAt: string; expiresAt: string; access?: MemberAccess };
@@ -76,6 +77,8 @@ export default function Settings() {
     <>
       <div className="page-h"><div className="stack" style={{ gap: 6 }}><span className="label">{w.name}</span><h1>Settings</h1></div></div>
       {!manager && <p className="notice">You are a {w.role}. Only the owner or an admin can change these settings.</p>}
+
+      <ProductSettings />
 
       <Suspense><ConnectedAccounts /></Suspense>
 

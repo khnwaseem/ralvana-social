@@ -13,6 +13,8 @@ import { PlatformLogo } from "@/components/PlatformLogo";
 import { canApprove, canPost, useAccounts, usePosts, type Post } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
 import { trackOnce } from "@/lib/track";
+import { ProductCards } from "@/components/Products";
+import { appOn } from "@/lib/apps";
 
 const DAY = 86_400_000;
 
@@ -83,15 +85,25 @@ function Home() {
           <span className="label">{w.name} · {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
           <h1>{greeting(new Date())}, {first}</h1>
         </div>
-        <div className="row" style={{ gap: 10 }}>
+        {appOn(w, "social") && <div className="row" style={{ gap: 10 }}>
           <Link className="btn" href="/dashboard/calendar">Calendar</Link>
           {canPost(w.role) && <Link className="btn primary" href="/dashboard/compose">New post →</Link>}
-        </div>
+        </div>}
       </div>
       {params.get("welcome") && user?.emailVerified && <p className="notice ok">Your account is ready. Connect your first social account to start planning.</p>}
       {params.get("joined") && <p className="notice ok">You joined your company&apos;s Enterprise workspace as a viewer. Ask a workspace admin for an editor seat.</p>}
       {error && <p className="error">{error}</p>}
 
+      {/* Social switched off (Settings → Products): Home shows the products and the wallet only. */}
+      {!appOn(w, "social") ? (
+        <>
+          <ProductCards />
+          <section className="home-sec" aria-labelledby="h-wallet">
+            <div className="row between"><h2 id="h-wallet" className="home-h">Wallet</h2><Link className="link" href="/dashboard/billing">Usage & billing →</Link></div>
+            {usage ? <Wallet usage={usage} cur={w.currency} manager={w.role === "owner" || w.role === "admin"} /> : <div className="card"><p className="muted">Loading…</p></div>}
+          </section>
+        </>
+      ) : <>
       <GetStarted key={w.id} workspace={w} />
 
       <section className="home-sec" aria-labelledby="h-attention">
@@ -145,6 +157,9 @@ function Home() {
           {usage ? <Wallet usage={usage} cur={w.currency} manager={w.role === "owner" || w.role === "admin"} /> : <div className="card"><p className="muted">Loading…</p></div>}
         </section>
       </div>
+
+      <ProductCards />
+      </>}
     </>
   );
 }

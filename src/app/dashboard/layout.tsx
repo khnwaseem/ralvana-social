@@ -15,11 +15,13 @@ import { syncTimeZone, useAlerts } from "@/lib/notifications";
 import { PortfolioProvider } from "@/lib/portfolios";
 import { PortfolioSwitch } from "@/components/PortfolioSwitch";
 import { hasAi, useAiView } from "@/components/AiCaption";
-import { isLimited, reviewsMine, useAccounts } from "@/lib/social";
+import { isLimited, reviewsMine } from "@/lib/social";
 import { inboxCount } from "@/lib/inbox";
 import { useSupportUnread } from "@/components/SupportChat";
 import { NAV_REVEAL } from "@/lib/onboarding";
 import { BlockedScreen } from "@/components/Blocked";
+import { ProductSwitch } from "@/components/Products";
+import { APP_HOME, appOfHref, appsOf, turnOnApp, type AppKey } from "@/lib/apps";
 
 type Item = { href: string; label: string };
 type Group = { label: string; icon: string; items: Item[] };
@@ -158,9 +160,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // The AI helper is in the menu only while replies or ideas are switched on for this workspace.
   const ai = useAiView(user ? current?.id ?? "" : "");
   const aiHelper = hasAi(ai, "replies") || hasAi(ai, "ideas");
-  // Reviews (Google Business Profile) is in the menu once a location is connected.
-  const { accounts } = useAccounts(user ? current?.id : undefined);
-  const reviews = !!accounts?.some((a) => a.network === "gbp");
   // On phones the menu folds away behind a Menu button, so each page starts with its content.
   const [menu, setMenu] = useState(false);
   useEffect(() => { setMenu(false); }, [path]);
@@ -187,12 +186,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (user.blocked) return <BlockedScreen />;
 
   const role = current?.role ?? "";
-  // Who sees what: AI helper and AI month planner while switched on, Reviews once a location is connected, Usage & billing
+  // Ralvana products switched on in this workspace (Settings → Products): a page that belongs to a
+  // product that's off leaves the menu (it still opens from a link, with a note to switch it on).
+  const onApps = appsOf(current);
+  const appShows = (href: string) => { const a = appOfHref(href); return !a || onApps.includes(a); };
+  // Who sees what: AI helper and AI month planner while switched on, Reviews while Ralvana Reviews is on, Usage & billing
   // for owners, admins and editors, Approvals where posts can need approval.
-  const show = (href: string) =>
+  const show = (href: string) => appShows(href) && roleShows(href);
+  const roleShows = (href: string) =>
     href === "/dashboard/ai" ? aiHelper
     : href === "/dashboard/planner" ? hasAi(ai, "planner") || path === href
-    : href === "/dashboard/reviews" ? reviews || path === href
     : href === "/dashboard/billing" ? ["owner", "admin", "editor"].includes(role)
     : href === "/dashboard/referrals" ? ["owner", "admin"].includes(role)
     : href === "/dashboard/approvals" ? role === "approver" || !!current?.approvalRequired || current?.accountType !== "personal" || reviewsMine(current)
@@ -220,6 +223,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         ) : current && <span style={{ fontWeight: 600 }}>{current.name}</span>}
         {current && <span className="badge" style={{ alignSelf: "flex-start" }}>{TYPE_LABEL[current.accountType]} · {current.currency}</span>}
         <div id="dash-menu" className="side-menu">
+        {current && <ProductSwitch />}
         {current && <PortfolioSwitch />}
         <SideNav path={path} show={show} counts={{ "/dashboard/alerts": unread, "/dashboard/inbox": inboxOpen }} />
         <div className="stack" style={{ marginTop: "auto", gap: 8, fontSize: 13 }}>
@@ -242,10 +246,43 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
         <VerifyBanner />
         {current && user.emailVerified && <WalletBanner key={current.id} workspaceId={current.id} manager={current.role === "owner" || current.role === "admin"} />}
+        {current && <ProductOff path={path} />}
         {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
       </main>
     </div>
     </PortfolioProvider>
+  );
+}
+
+const APP_LABEL: Record<AppKey, string> = { social: "Ralvana Social", reviews: "Ralvana Reviews", listen: "Ralvana Listen" };
+/**
+ * A page of a product that's off in this workspace (opened from a link or bookmark): says so, with a
+ * button to switch it on for owners and admins. ?product=reviews (from a product page on ralvana.com,
+ * after sign-in) switches that product on by itself for owners and admins.
+ */
+function ProductOff({ path }: { path: string }) {
+  const { current, refresh } = useAuth();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const manager = current?.role === "owner" || current?.role === "admin";
+  const app = appOfHref(path);
+  const on = appsOf(current);
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("product") as AppKey | null;
+    if (!want || !current || !APP_HOME[want]) return;
+    const go = () => router.replace(APP_HOME[want]);
+    if (on.includes(want)) { go(); return; }
+    if (!manager) return;
+    turnOnApp(current.id, want).then(refresh).then(go).catch((e) => setError((e as Error).message));
+  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <p className="notice">{error}</p>;
+  if (!app || on.includes(app)) return null;
+  return (
+    <div className="notice stack" style={{ gap: 8, marginBottom: 16 }}>
+      <b>{APP_LABEL[app]} is switched off in this workspace.</b>
+      <span>{manager ? "Switch it on to use this page. It shares your accounts, team and wallet." : "Ask an owner or admin to switch it on in Settings → Products."}</span>
+      {manager && <div><button type="button" className="btn sm primary" onClick={() => turnOnApp(current!.id, app).then(refresh).catch((e) => setError((e as Error).message))}>Switch on {APP_LABEL[app]}</button></div>}
+    </div>
   );
 }
 
