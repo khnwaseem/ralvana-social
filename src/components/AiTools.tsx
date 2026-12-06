@@ -183,7 +183,7 @@ function Repurpose({ view, workspaceId, text, networks, onUse, onClose }: { view
   return (
     <Box title="Repurpose a long post" onClose={onClose}>
       <label className="field">The long post or article
-        <textarea className="input" rows={5} value={src} onChange={(e) => setSrc(e.target.value)} placeholder="Paste a blog post, newsletter or long caption" />
+        <textarea className="input" rows={5} value={src} onChange={(e) => setSrc(e.target.value)} maxLength={20000} placeholder="Paste a blog post, newsletter or long caption" />
       </label>
       <div className="seg" role="group" aria-label="Turn it into" style={{ alignSelf: "flex-start" }}>
         {Object.entries(formats).map(([k, l]) => <button key={k} type="button" aria-pressed={format === k} onClick={() => { setFormat(k); setOut(null); }}>{l}</button>)}
@@ -272,8 +272,8 @@ export function RepliesTool({ workspaceId }: { workspaceId: string }) {
   return (
     <Box title="Reply to a comment">
       <p className="muted" style={{ margin: 0, fontSize: 14 }}>Paste a comment someone left on your post. You get three replies to pick from, edit and post yourself.</p>
-      <label className="field">The comment<textarea className="input" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Loved the kaju katli! Do you deliver to Gachibowli?" /></label>
-      <label className="field">Your post (optional, helps the reply fit)<textarea className="input" rows={2} value={post} onChange={(e) => setPost(e.target.value)} /></label>
+      <label className="field">The comment<textarea className="input" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder="Loved the kaju katli! Do you deliver to Gachibowli?" /></label>
+      <label className="field">Your post (optional, helps the reply fit)<textarea className="input" rows={2} value={post} maxLength={5000} onChange={(e) => setPost(e.target.value)} /></label>
       <div className="ai-grid">
         <label className="field">Network<select className="input" value={network} onChange={(e) => setNetwork(e.target.value as Network | "")}><option value="">Any</option>{(Object.keys(NETWORK_LABEL) as Network[]).map((n) => <option key={n} value={n}>{NETWORK_LABEL[n]}</option>)}</select></label>
         <label className="field">Tone<select className="input" value={tone} onChange={(e) => setTone(e.target.value)}>{view.tones.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></label>
@@ -319,8 +319,8 @@ export function IdeasTool({ workspaceId, onUse }: { workspaceId: string; onUse: 
   return (
     <Box title="Weekly content ideas">
       <p className="muted" style={{ margin: 0, fontSize: 14 }}>A week of post ideas with captions to edit, in your voice. The AI also reads your recent posts so it doesn&apos;t repeat them.</p>
-      <label className="field">About the business<textarea className="input" rows={3} value={about} onChange={(e) => { setAbout(e.target.value); try { localStorage.setItem("ralvana-ai-about", e.target.value); } catch { /* private mode */ } }} placeholder="A family sweet shop in Hyderabad. Fresh mithai daily, delivery across the city." /></label>
-      <label className="field">This week&apos;s goal (optional)<input className="input" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="More Diwali gift box orders" /></label>
+      <label className="field">About the business<textarea className="input" rows={3} value={about} maxLength={1500} onChange={(e) => { setAbout(e.target.value); try { localStorage.setItem("ralvana-ai-about", e.target.value); } catch { /* private mode */ } }} placeholder="A family sweet shop in Hyderabad. Fresh mithai daily, delivery across the city." /></label>
+      <label className="field">This week&apos;s goal (optional)<input className="input" value={goal} maxLength={300} onChange={(e) => setGoal(e.target.value)} placeholder="More Diwali gift box orders" /></label>
       <fieldset className="stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
         <legend className="label">For</legend>
         <div className="row" style={{ gap: 6 }}>{(Object.keys(NETWORK_LABEL) as Network[]).map((n) => <button key={n} type="button" className="chip-btn" aria-pressed={nets.includes(n)} onClick={() => setNets((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]))}>{NETWORK_LABEL[n]}</button>)}</div>
