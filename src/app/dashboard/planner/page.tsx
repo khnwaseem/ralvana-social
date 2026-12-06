@@ -179,18 +179,18 @@ export default function PlannerPage() {
             </fieldset>
 
             <label className="field">What does the business do? <span className="muted" style={{ fontWeight: 400 }}>(required)</span>
-              <textarea rows={3} value={brief.about} onChange={(e) => set({ about: e.target.value })} maxLength={1500} placeholder="A family sweet shop in Hyderabad since 1985. Kaju katli, laddoos and gift boxes; we deliver across the city." />
+              <textarea rows={3} value={brief.about} onChange={(e) => set({ about: e.target.value })} placeholder="A family sweet shop in Hyderabad since 1985. Kaju katli, laddoos and gift boxes; we deliver across the city." />
             </label>
             <div className="plan-grid two">
               <label className="field">Who is it for?
-                <input value={brief.audience} onChange={(e) => set({ audience: e.target.value })} maxLength={400} placeholder="Families and office teams in Hyderabad" />
+                <input value={brief.audience} onChange={(e) => set({ audience: e.target.value })} placeholder="Families and office teams in Hyderabad" />
               </label>
               <label className="field">Goals this month
-                <input value={brief.goals} onChange={(e) => set({ goals: e.target.value })} maxLength={400} placeholder="More gift-box orders, more followers" />
+                <input value={brief.goals} onChange={(e) => set({ goals: e.target.value })} placeholder="More gift-box orders, more followers" />
               </label>
             </div>
             <label className="field">Dates, offers and events <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
-              <textarea rows={2} value={brief.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={1500} placeholder="New Year boxes from 26 Dec. 15% off orders over ₹2,000 until 31 Dec. Closed on 25 Dec." />
+              <textarea rows={2} value={brief.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="New Year boxes from 26 Dec. 15% off orders over ₹2,000 until 31 Dec. Closed on 25 Dec." />
             </label>
             <div className="row" style={{ gap: 18 }}>
               <label className="check"><input type="checkbox" checked={brief.hashtags} onChange={(e) => set({ hashtags: e.target.checked })} /> Hashtags</label>

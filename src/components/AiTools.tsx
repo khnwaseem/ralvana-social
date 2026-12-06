@@ -248,7 +248,7 @@ export function AiImageButton({ workspaceId, postText, onUse }: { workspaceId: s
   if (!open) return <button type="button" className="btn ai-open" style={{ alignSelf: "flex-start" }} onClick={() => { setPrompt((p) => p || postText.slice(0, 300)); setOpen(true); }}><Spark /> Create with AI</button>;
   return (
     <Box title="Create an image with AI" onClose={() => setOpen(false)}>
-      <label className="field">Describe the image<textarea className="input" rows={3} value={prompt} maxLength={2000} onChange={(e) => setPrompt(e.target.value)} placeholder="A tray of colourful Diwali sweets on a brass plate, warm evening light" /></label>
+      <label className="field">Describe the image<textarea className="input" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A tray of colourful Diwali sweets on a brass plate, warm evening light" /></label>
       <div className="ai-grid">
         <label className="field">Shape<select className="input" value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(view?.imageSizes ?? { square: "Square (1:1)" }).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field">Style<select className="input" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">Any</option>{(view?.imageStyles ?? []).map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></label>
