@@ -5,7 +5,7 @@ import { COMPANY_URL, SUPPORT_EMAIL } from "@/lib/site";
 import { SalesForm } from "@/components/SalesForm";
 import { PageHero } from "@/components/SitePage";
 
-export const metadata: Metadata = pageMeta({ title: "Contact", description: `Contact the Ralvana Social team for support, sales, privacy or data deletion at ${SUPPORT_EMAIL}.`, path: "/contact" });
+export const metadata: Metadata = pageMeta({ title: "Contact Ralvana Social support", description: `Contact the Ralvana Social team for support, sales, privacy or data deletion at ${SUPPORT_EMAIL}.`, path: "/contact" });
 
 export default function Contact() {
   return (

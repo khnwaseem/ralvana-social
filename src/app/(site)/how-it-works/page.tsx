@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/seo";
 import { COMPANY_URL } from "@/lib/site";
 import { Cta, PageHero } from "@/components/SitePage";
 
-export const metadata: Metadata = pageMeta({ title: "How it works", description: "Connect your social accounts, plan on the content calendar, write once for every network, and Ralvana Social publishes on time and tells you if anything fails.", path: "/how-it-works" });
+export const metadata: Metadata = pageMeta({ title: "How social media scheduling works", description: "Connect your social accounts, plan on the content calendar, write once for every network, and Ralvana Social publishes on time and tells you if anything fails.", path: "/how-it-works" });
 
 const DETAIL: { more: string; link: string; label: string }[] = [
   { more: "You sign in on Facebook, LinkedIn, Google, Pinterest, Bluesky or X itself, and pick the accounts to share. Ralvana never sees your passwords.", link: "/platforms", label: "Supported platforms" },

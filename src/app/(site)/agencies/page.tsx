@@ -8,7 +8,7 @@ import { SalesForm } from "@/components/SalesForm";
 import { PageHero } from "@/components/SitePage";
 
 export const revalidate = 600;
-export const metadata: Metadata = pageMeta({ title: "For agencies", description: "Social media management for agencies and freelancers: a portfolio per client, filtered calendar, queue and analytics, team roles, client approvals, failure alerts, and pay per post.", path: "/agencies" });
+export const metadata: Metadata = pageMeta({ title: "Social media scheduler for agencies", description: "Social media management for agencies and freelancers: a portfolio per client, filtered calendar, queue and analytics, team roles, client approvals, failure alerts, and pay per post.", path: "/agencies" });
 
 export default async function Agencies() {
   const f = priceFacts(await getPricing());
