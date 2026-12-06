@@ -26,6 +26,8 @@ export type Workspace = {
   approvalRequired?: boolean;
   /** The signed-in person's access, set by owners and admins in Settings → Team. */
   access?: MemberAccess;
+  /** Ralvana products switched on in this workspace: social, reviews, listen (lib/apps.ts). */
+  apps?: string[];
 };
 /** reviewPosts: an editor whose posts always wait for approval. portfolioIds: the clients
  * (portfolios) they work on; empty means every account. */

@@ -1254,3 +1254,27 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .prose img, .prose video, .prose iframe { max-width: 100%; height: auto; }
 .prose figure { margin: 0 0 18px; }
 .prose figcaption { font-size: 14px; color: var(--ink-2); }
+
+/* Ralvana products in one workspace (components/Products.tsx) */
+.product-switch { display: flex; flex-wrap: nowrap; gap: 6px; }
+.product-switch a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; border: 1.5px solid rgba(255, 255, 255, .45); color: #fff; text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.product-switch a[aria-current="true"] { background: #fff; color: var(--midnight); border-color: #fff; }
+.product-switch a.add { min-width: 34px; padding: 0; justify-content: center; border-style: dashed; font-size: 18px; }
+.product-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.product-card { display: flex; flex-direction: column; gap: 10px; box-shadow: none; background: var(--soft); border-style: dashed; }
+.product-card.on { box-shadow: var(--shadow-sm); background: var(--paper); border-style: solid; }
+.product-card .btn { align-self: flex-start; margin-top: auto; }
+.product-ico { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none; border: 2px solid var(--rule); color: #fff; background: var(--blue); }
+.product-ico.reviews { background: #0F766E; }
+.product-ico.listen { background: var(--midnight); }
+.product-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.product-rows > li { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; border: 2px dashed var(--line); padding: 14px; }
+.product-rows > li.on { border: 2px solid var(--rule); }
+.product-confirm { flex-basis: 100%; }
+.switch { all: unset; box-sizing: border-box; cursor: pointer; width: 54px; height: 30px; border: 2px solid var(--rule); position: relative; background: var(--paper); flex: none; }
+.switch > span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: var(--midnight); transition: left .15s; }
+.switch.on { background: var(--blue); }
+.switch.on > span { left: 28px; background: #fff; }
+.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.switch:disabled { opacity: .5; cursor: not-allowed; }
+:root[data-theme="dark"] .switch > span { background: var(--ink); }
