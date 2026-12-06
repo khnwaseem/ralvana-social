@@ -1,6 +1,23 @@
 const { site } = require("./_site");
+const base = site("/dashboard/reports");
+// Tracked links are made by eSkillsfy's link service, which the demo can't reach, so its answers are
+// played here: the link is "made" in the browser, with a few clicks to show.
+async function signIn(ctx) {
+  await base.signIn(ctx);
+  const made = [];
+  await ctx.route(/\/api\/v1\/social\/[^/]+\/links(\/quote)?(\?.*)?$/, async (r) => {
+    const req = r.request(); const quote = req.url().includes("/links/quote");
+    if (req.method() === "GET") { const res = await r.fetch(); const j = await res.json(); j.prices = { ...j.prices, ready: true }; j.links = [...made, ...(j.links ?? [])]; return r.fulfill({ response: res, json: j }); }
+    const body = JSON.parse(req.postData() || "{}"); const url = body.urls?.[0] ?? "";
+    const prices = { ready: true, currency: "INR", linkMinor: 100, clickMinor: 5, linkRate: 1, clickRate: 0.05 };
+    if (quote) return r.fulfill({ json: { ...prices, links: [{ url, host: new globalThis.URL(url).host, inputs: [url], existing: null }], newCount: 1, addMinor: 100, allowed: true } });
+    const link = { code: "xmas24", shortUrl: "https://qrfy.cc/xmas24", url, host: new globalThis.URL(url).host, title: body.title ?? "", status: "active", clicks: 0, missed: 0, postIds: [], accountIds: [], createdAt: new Date().toISOString(), createdByName: "Aisha Khan", chargedMinor: 100, syncedAt: null };
+    made.unshift(link);
+    return r.fulfill({ json: { links: [link], failed: [], created: 1, chargedMinor: 100, currency: "INR" } });
+  });
+}
 module.exports = {
-  ...site("/dashboard/reports"),
+  ...base, signIn,
   slug: "social-reports", order: 16, category: "Results",
   title: "Client reports and tracked links",
   summary: "Send each client a branded PDF report, and make tracked links to see how many people click from your posts.",

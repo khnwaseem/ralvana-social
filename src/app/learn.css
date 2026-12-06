@@ -36,5 +36,7 @@
   .learn-body { grid-template-columns: 1fr; overflow-y: auto; }
   .learn-list { border-left: 0; border-top: 2px solid var(--rule); overflow: visible; }
   .learn-list ul { overflow: visible; }
+  .learn-body { flex: 1; }
+  .learn-player { overflow: visible; }
   .learn-count { display: none; }
 }

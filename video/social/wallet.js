@@ -14,7 +14,7 @@ module.exports = {
       await h.go("/dashboard/settings#wallet"); await h.page.getByRole("heading", { name: /^Wallet/ }).last().scrollIntoViewIfNeeded(); await h.wait(400);
       await h.tour([h.page.getByRole("button", { name: /₹500/ }), h.page.getByRole("button", { name: /₹2,000/ }), h.page.getByRole("button", { name: /₹10,000/ })], 700); await h.hover(h.page.getByRole("button", { name: "Recharge", exact: true }));
     } },
-    { say: "To stay in control, set a monthly spending cap. You'll get a warning as you get close, and posts that cost money pause when you reach it.", do: async (h) => { await h.page.getByRole("heading", { name: /Spending cap/ }).scrollIntoViewIfNeeded(); await h.wait(300); await h.type(h.page.getByLabel(/Monthly cap/), "1500", 80); await h.hover(h.page.getByRole("button", { name: "Save cap" })); } },
+    { say: "To stay in control, set a monthly spending cap. You'll get a warning as you get close, and posts that cost money pause when you reach it.", do: async (h) => { await h.page.getByRole("heading", { name: /Spending cap/ }).scrollIntoViewIfNeeded(); await h.wait(300); await h.fill(h.page.getByLabel(/Monthly cap/), "1500", 80); await h.hover(h.page.getByRole("button", { name: "Save cap" })); } },
     { say: "If your wallet runs low, a banner at the top of the dashboard tells you, so your posts never stop by surprise.", do: async (h) => { await h.scroll(-3000, 900); } },
   ],
 };

@@ -5,6 +5,7 @@
 // Videos for the page you're on come first. Watched videos are remembered on this browser.
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
@@ -34,7 +35,8 @@ export function LearnButton({ fallback = null, phone = false }: { fallback?: Rea
       {phone
         ? <button type="button" className="btn sm learn-btn learn-phone" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="How-to videos" title="How-to videos"><PlayIcon /></button>
         : <button type="button" className="btn sm learn-btn" onClick={() => setOpen(true)} aria-haspopup="dialog"><PlayIcon />How-to videos</button>}
-      {open && <LearnLibrary videos={videos} onClose={() => setOpen(false)} />}
+      {/* On the page body, not inside the menu (on phones the button sits in the dark sidebar). */}
+      {open && createPortal(<LearnLibrary videos={videos} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
