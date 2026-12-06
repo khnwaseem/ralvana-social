@@ -4,7 +4,7 @@ import { NETWORKS } from "@/lib/site";
 import { Platforms } from "@/components/Platforms";
 import { Cta, PageHero } from "@/components/SitePage";
 
-export const metadata: Metadata = pageMeta({ title: "Platforms", description: `Schedule and auto-publish to ${NETWORKS.join(", ")} from one calendar, through each network's official API and sign-in.`, path: "/platforms" });
+export const metadata: Metadata = pageMeta({ title: "Supported social networks", description: `Schedule and auto-publish to ${NETWORKS.join(", ")} from one calendar, through each network's official API and sign-in.`, path: "/platforms" });
 
 export default function PlatformsPage() {
   return (
