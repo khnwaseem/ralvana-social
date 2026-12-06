@@ -257,7 +257,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 const APP_LABEL: Record<AppKey, string> = { social: "Ralvana Social", reviews: "Ralvana Reviews", listen: "Ralvana Listen" };
 /**
  * A page of a product that's off in this workspace (opened from a link or bookmark): says so, with a
- * button to switch it on for owners and admins. ?product=reviews (from a product page on ralvana.com,
+ * button to switch it on for owners and admins. ?app=reviews (from a product card on ralvana.com,
  * after sign-in) switches that product on by itself for owners and admins.
  */
 function ProductOff({ path }: { path: string }) {
@@ -268,7 +268,7 @@ function ProductOff({ path }: { path: string }) {
   const app = appOfHref(path);
   const on = appsOf(current);
   useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get("product") as AppKey | null;
+    const want = new URLSearchParams(window.location.search).get("app") as AppKey | null;
     if (!want || !current || !APP_HOME[want]) return;
     const go = () => router.replace(APP_HOME[want]);
     if (on.includes(want)) { go(); return; }
