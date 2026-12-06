@@ -1,8 +1,8 @@
 // Meta (Facebook/Instagram) Pixel for Ralvana's ads. Loads only on the live site (LIVE_HOSTS), never on
 // localhost, previews or staging. The ID is Ralvana's own pixel, separate from Eskillsfy's. Set
-// NEXT_PUBLIC_META_PIXEL_ID to override; with no ID nothing loads. Events go through src/lib/track.ts.
+// NEXT_PUBLIC_META_PIXEL_ID to override (default: Ralvana pixel 1908542970394839, ad account act_980468034876587). Events go through src/lib/track.ts.
 // Never also add this pixel as a tag in Google Tag Manager (that would count every event twice).
-export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "1908542970394839";
 const LIVE_HOSTS = ["social.ralvana.com"];
 const VALID = /^\d{10,20}$/;
 
