@@ -687,7 +687,7 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .msg-images a { display: block; border: 2px solid var(--rule); background: var(--paper); }
 .msg-images img { display: block; width: 160px; height: 120px; object-fit: cover; }
 @media (max-width: 640px) { .msg-images img { width: 120px; height: 90px; } }
-/* "Contact us" at the top right of every dashboard page (on phones: next to the Menu button) */
+/* "How-to videos" and "Contact us" at the top right of every dashboard page (on phones: next to the Menu button) */
 .dash-top { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: -8px; }
 .tutorial-btn { gap: 8px; background: var(--paper); box-shadow: var(--shadow-sm); }
 .tutorial-btn:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--rule); }
