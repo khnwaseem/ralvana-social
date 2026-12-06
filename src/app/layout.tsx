@@ -6,6 +6,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import { GoogleTagManager, GoogleTagManagerNoScript, getGtmId } from "@/components/GoogleTagManager";
 import { DEFAULT_TITLE } from "@/lib/seo";
 import { Pulse } from "@/components/Pulse";
+import { MetaPixel } from "@/components/MetaPixel";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" suppressHydrationWarning>
       <head>
         <GoogleTagManager id={gtm} />
+        <MetaPixel />
         {/* Pinterest domain verification for social.ralvana.com */}
         <meta name="p:domain_verify" content="4ec1c92cc8d4649270c89ecd7b06b372" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

@@ -12,6 +12,7 @@ import { PAYMENT_STATUS, checkout, type Invoice, type Order, type PaymentOptions
 import { InlineMsg } from "@/components/InlineMsg";
 import { RECHARGE_EVENT, WALLET_PAID_EVENT } from "@/lib/wallet";
 import { COMPANY_URL } from "@/lib/site";
+import { track } from "@/lib/track";
 
 type Props = { workspaceId: string; currency: Currency; manager: boolean; onPaid?: () => void; footer?: React.ReactNode };
 
@@ -34,9 +35,14 @@ export function WalletPanel({ workspaceId, currency, manager, onPaid, footer }: 
   const pay = async (key: string, start: () => Promise<Order>, done: string) => {
     setMsg(null); setBusy(key);
     try {
-      const r = await checkout(await start());
+      const order = await start();
+      const value = order.amount / 100, currency = order.currency;
+      const purpose = key === "custom" || key.startsWith("pack") ? "recharge" : "invoice";
+      track("begin_checkout", { value, currency, purpose });
+      const r = await checkout(order);
       if (!r) { setMsg({ ok: false, text: "Payment cancelled. Nothing was charged." }); return; }
       const v = await api<{ status: string }>(`/workspaces/${workspaceId}/payments/verify`, { body: r });
+      track("purchase", { value, currency, transaction_id: r.razorpay_order_id, purpose });
       setMsg({ ok: true, text: v.status === "paid" ? done : "Payment received. It will show here in a minute or two." });
       setAmount("");
       onPaid?.();
