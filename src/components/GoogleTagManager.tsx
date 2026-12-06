@@ -5,7 +5,7 @@
 import { API_BASE } from "@/lib/api";
 
 /** Used when the API can't be reached, so a site never goes out without its tags. */
-export const DEFAULT_GTM_ID = "GTM-K4QBCB8K";
+export const DEFAULT_GTM_ID = "GTM-NJ66W3PX";
 const VALID = /^GTM-[A-Z0-9]{4,12}$/;
 
 /** The container to load, or null when it is switched off in the admin panel. Read again every 10 minutes. */
