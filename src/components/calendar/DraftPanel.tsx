@@ -144,7 +144,7 @@ export function DraftPanel({ draft: d, workspaceId, canEdit, onClose, onChanged 
                 <button type="button" className="btn sm" onClick={() => setRedo(false)}>Close</button>
               </div>
               <label className="field">What should change? <span className="muted">(optional)</span>
-                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="More about the weekend offer, and shorter" />
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="More about the weekend offer, and shorter" />
               </label>
               <div className="row between" style={{ gap: 10 }}>
                 <span className="cost-line" style={{ flex: 1 }} role="status">{ai.quote ? <span>Costs <b>{ai.priceText}</b></span> : ai.quoteErr ? <span className="error">{ai.quoteErr}</span> : <span className="muted">Working out the price…</span>}</span>

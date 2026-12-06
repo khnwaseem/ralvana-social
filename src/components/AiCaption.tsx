@@ -142,7 +142,7 @@ export function AiCaption({ workspaceId, text, networks, variants = false, onUse
       </div>
       {action === "write"
         ? <label className="field">What is the post about?
-            <textarea rows={2} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Diwali sale from Friday, 30% off all sweets, link in bio" maxLength={5000} />
+            <textarea rows={2} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Diwali sale from Friday, 30% off all sweets, link in bio" />
           </label>
         : <p className="muted" style={{ fontSize: 13, margin: 0 }}>Rewrites the text above. Facts, prices, dates and links are kept.</p>}
 
