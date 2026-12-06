@@ -10,7 +10,17 @@ export const DEFAULT_TITLE = `${SITE_NAME} · Plan once, post everywhere`;
 // app/opengraph-image.tsx. Listed explicitly: a page's own openGraph would otherwise drop it.
 const OG_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: DEFAULT_TITLE };
 
-export function pageMeta({ title, description, path, noindex = false }: { title?: string; description: string; path: string; noindex?: boolean }): Metadata {
+/** Search results show about 160 characters: cut at a word and end with a full stop. */
+export function clampDescription(d: string, max = 160): string {
+  if (d.length <= max) return d;
+  const cut = d.slice(0, max - 1);
+  const dot = cut.lastIndexOf(". ");
+  if (dot > max * 0.6) return cut.slice(0, dot + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "…";
+}
+
+export function pageMeta({ title, description: raw, path, noindex = false }: { title?: string; description: string; path: string; noindex?: boolean }): Metadata {
+  const description = clampDescription(raw);
   const full = title ? `${title} · ${SITE_NAME}` : DEFAULT_TITLE;
   return {
     ...(title ? { title } : {}),
@@ -78,5 +88,19 @@ export function faqLd(faqs: { q: string; a: string }[]) {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
+}
+
+/** A product page about one part of Ralvana Social, tied to the app for AI search and rich results. */
+export function webPageLd(name: string, path: string, description: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name,
+    url: `${SITE_URL}${path}`,
+    description,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    about: { "@type": "SoftwareApplication", "@id": SOFTWARE_ID, name: SITE_NAME, applicationCategory: "BusinessApplication", operatingSystem: "Web", url: SITE_URL },
+    publisher: { "@type": "Organization", "@id": ORG_ID, name: "Ralvana", url: COMPANY_URL },
   };
 }

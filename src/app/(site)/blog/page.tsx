@@ -13,7 +13,7 @@ const DESCRIPTION = "Practical guides on social media planning and scheduling: c
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const n = Number.parseInt((await searchParams).page ?? "1", 10) || 1;
-  return pageMeta({ title: n > 1 ? `Blog, page ${n}` : "Blog", description: DESCRIPTION, path: `/blog${n > 1 ? `?page=${n}` : ""}` });
+  return pageMeta({ title: n > 1 ? `Social media marketing blog, page ${n}` : "Social media marketing blog", description: DESCRIPTION, path: `/blog${n > 1 ? `?page=${n}` : ""}` });
 }
 
 export default async function Blog({ searchParams }: Props) {

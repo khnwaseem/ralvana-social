@@ -8,7 +8,7 @@ import { Cta, PageHero } from "@/components/SitePage";
 
 // The pricing answers come from the live price book; read again every 10 minutes.
 export const revalidate = 600;
-export const metadata: Metadata = pageMeta({ title: "FAQ", description: "Answers about Ralvana Social: supported networks, automatic posting, failed posts, pricing and the prepaid wallet, agencies, team roles, sign-in and your data.", path: "/faq" });
+export const metadata: Metadata = pageMeta({ title: "Social media scheduler FAQ", description: "Answers about Ralvana Social: supported networks, automatic posting, failed posts, pricing and the prepaid wallet, agencies, team roles, sign-in and your data.", path: "/faq" });
 
 export default async function Faq() {
   const list = faqs(priceFacts(await getPricing()));

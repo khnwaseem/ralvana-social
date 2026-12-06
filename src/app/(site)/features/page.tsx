@@ -6,7 +6,7 @@ import { pageMeta } from "@/lib/seo";
 import { Platforms } from "@/components/Platforms";
 import { Cta, PageHero } from "@/components/SitePage";
 
-export const metadata: Metadata = pageMeta({ title: "Features", description: "Content calendar, one composer for every network, auto-publishing, failure alerts with retry, analytics, approvals, client portfolios and a prepaid wallet.", path: "/features" });
+export const metadata: Metadata = pageMeta({ title: "Social media scheduler features", description: "Content calendar, one composer for every network, auto-publishing, failure alerts with retry, analytics, approvals, client portfolios and a prepaid wallet.", path: "/features" });
 
 export const revalidate = 600;
 
