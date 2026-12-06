@@ -247,7 +247,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <VerifyBanner />
         {current && user.emailVerified && <WalletBanner key={current.id} workspaceId={current.id} manager={current.role === "owner" || current.role === "admin"} />}
         {current && <ProductOff path={path} />}
-        {current ? children : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
+        {current ? (pageOff(current, path) ? null : children) : <div className="card stack"><h2>No Social workspace yet</h2><p className="muted">Your Ralvana account doesn&apos;t have a Ralvana Social workspace.</p><CreateWorkspace /></div>}
       </main>
     </div>
     </PortfolioProvider>
@@ -260,6 +260,9 @@ const APP_LABEL: Record<AppKey, string> = { social: "Ralvana Social", reviews: "
  * button to switch it on for owners and admins. ?app=reviews (from a product card on ralvana.com,
  * after sign-in) switches that product on by itself for owners and admins.
  */
+/** The page belongs to a product that is switched off: show only the switch-on card, not the page. */
+function pageOff(w: Parameters<typeof appsOf>[0], path: string) { const app = appOfHref(path); return !!app && !appsOf(w).includes(app); }
+
 function ProductOff({ path }: { path: string }) {
   const { current, refresh } = useAuth();
   const router = useRouter();

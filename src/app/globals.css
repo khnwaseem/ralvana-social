@@ -1256,10 +1256,10 @@ input[type="color"] { width: 34px; height: 34px; padding: 0; border: 2px solid v
 .prose figcaption { font-size: 14px; color: var(--ink-2); }
 
 /* Ralvana products in one workspace (components/Products.tsx) */
-.product-switch { display: flex; flex-wrap: wrap; gap: 6px; }
-.product-switch a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1.5px solid rgba(255, 255, 255, .45); color: #fff; text-decoration: none; font-weight: 600; font-size: 13.5px; }
+.product-switch { display: flex; flex-wrap: nowrap; gap: 6px; }
+.product-switch a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; border: 1.5px solid rgba(255, 255, 255, .45); color: #fff; text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
 .product-switch a[aria-current="true"] { background: #fff; color: var(--midnight); border-color: #fff; }
-.product-switch a.add { min-width: 34px; justify-content: center; border-style: dashed; font-size: 18px; }
+.product-switch a.add { min-width: 34px; padding: 0; justify-content: center; border-style: dashed; font-size: 18px; }
 .product-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .product-card { display: flex; flex-direction: column; gap: 10px; box-shadow: none; background: var(--soft); border-style: dashed; }
 .product-card.on { box-shadow: var(--shadow-sm); background: var(--paper); border-style: solid; }
